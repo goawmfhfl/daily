@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Sidebar, BottomNav, MobileTopBar } from "./nav";
+import { SpaceTabs } from "./space-nav";
 import { cn } from "@/lib/utils";
 
 export function AppShell({
@@ -20,6 +21,7 @@ export function AppShell({
             wide ? "max-w-[1400px]" : "max-w-5xl",
           )}
         >
+          <SpaceTabs />
           {children}
         </main>
       </div>

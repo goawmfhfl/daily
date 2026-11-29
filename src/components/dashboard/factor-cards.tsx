@@ -1,34 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RotateCcw } from "lucide-react";
-import { api } from "@/lib/api";
+import { useFactorInsight, useGenerateFactorInsight } from "@/lib/query/hooks";
 import { formatDateTimeKo } from "@/lib/utils";
-import type { EntryWithTags, FactorInsightResponse, FactorItem } from "@/lib/types";
+import type { EntryWithTags, FactorItem } from "@/lib/types";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { MeterList, type MeterRow } from "@/components/charts/meter-list";
-
-/* 이 카드에서만 쓰는 조회. 대시보드를 열 때마다 "그 사이 새 기록이 있었는지"를 서버에 다시 묻는다 */
-const key = (today: string) => ["factor-insight", today] as const;
-
-function useFactorInsight(today: string) {
-  return useQuery({
-    queryKey: key(today),
-    queryFn: () => api<FactorInsightResponse>(`/api/factor-insights?today=${today}`),
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-  });
-}
-
-function useGenerateFactorInsight(today: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => api<FactorInsightResponse>("/api/factor-insights", { method: "POST", body: { today } }),
-    onSuccess: (res) => qc.setQueryData(key(today), res),
-  });
-}
 
 const md = (d: string) => d.slice(5).replace("-", "/");
 

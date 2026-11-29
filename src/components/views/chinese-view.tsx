@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { AlignLeft, BookOpen, BookOpenCheck, EyeOff, Languages, ListOrdered, Search, Sparkles } from "lucide-react";
+import { AlignLeft, EyeOff, Languages, ListOrdered, Search, Sparkles } from "lucide-react";
 import { ZH_LEVELS, ZH_LEVEL_META, ZH_MAX_INPUT, type ZhLevel } from "@/lib/constants";
 import { useMe, useTranslateZh, useZhPhrases, useZhVocab } from "@/lib/query/hooks";
+import { useLocalFlag, useLocalPref } from "@/lib/local-pref";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,148 +18,119 @@ import { PhraseCard } from "@/components/chinese/phrase-card";
 import { VocabPanel } from "@/components/chinese/vocab-panel";
 import { HskPanel } from "@/components/hsk/hsk-panel";
 import type { ZhView } from "@/components/chinese/zh-study";
-import type { ZhPhraseWithTranslations, ZhVocabRow } from "@/lib/types";
+import type { ZhPhraseWithTranslations } from "@/lib/types";
+
+/*
+ * 중국어 공간: 번역(/chinese) · 단어장(/chinese/vocab) · 독해(/chinese/reading).
+ * 탭은 주소로 나뉘고, 병음·가리기·문단/문장 보기는 세 탭이 함께 쓰는 기기별 설정이다.
+ */
 
 const LEVEL_KEY = "daily:zh-level";
 const PINYIN_KEY = "daily:zh-pinyin";
-const TAB_KEY = "daily:zh-tab";
 const VIEW_KEY = "daily:zh-view";
 const HIDE_KEY = "daily:zh-hide";
 const VIEWS = ["paragraph", "sentences"] as const;
-const TABS = ["translate", "vocab", "reading"] as const;
-type Tab = (typeof TABS)[number];
 
-/** 기기별 편의 설정: 마지막 난이도, 병음 보기 */
-function readLocal<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
-  try {
-    const v = localStorage.getItem(key) as T | null;
-    return v && allowed.includes(v) ? v : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function writeLocal(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {}
+function useZhPrefs() {
+  const [showPinyin, togglePinyin] = useLocalFlag(PINYIN_KEY, true);
+  const [hide, toggleHide] = useLocalFlag(HIDE_KEY, false);
+  const [view, setView] = useLocalPref<ZhView>(VIEW_KEY, "paragraph", VIEWS);
+  return { showPinyin, togglePinyin, hide, toggleHide, view, setView };
 }
 
-export function ChineseView() {
-  const phrases = useZhPhrases();
-  const vocab = useZhVocab();
-  const failed = [phrases, vocab].find((q) => q.isError);
-  if (failed) {
-    return (
-      <QueryError
-        error={failed.error}
-        onRetry={() => {
-          void phrases.refetch();
-          void vocab.refetch();
-        }}
-      />
-    );
-  }
-  if (!phrases.data || !vocab.data) return <PageSkeleton />;
-  return <Chinese phrases={phrases.data} vocab={vocab.data} />;
-}
-
-function Chinese({ phrases, vocab }: { phrases: ZhPhraseWithTranslations[]; vocab: ZhVocabRow[] }) {
-  const me = useMe();
-  const [tab, setTab] = React.useState<Tab>("translate");
-  const [showPinyin, setShowPinyin] = React.useState(true);
-  const [view, setView] = React.useState<ZhView>("paragraph");
-  const [hide, setHide] = React.useState(false);
-
-  // 저장된 기기 설정은 화면이 뜬 뒤 읽는다 (정적 HTML 과 어긋나지 않게)
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTab(readLocal(TAB_KEY, "translate", TABS));
-    setShowPinyin(readLocal(PINYIN_KEY, "on", ["on", "off"] as const) === "on");
-    setView(readLocal(VIEW_KEY, "paragraph", VIEWS));
-    setHide(readLocal(HIDE_KEY, "off", ["on", "off"] as const) === "on");
-  }, []);
-
-  const aiAvailable = me.data?.aiAvailable ?? true;
-
-  function changeTab(t: Tab) {
-    setTab(t);
-    writeLocal(TAB_KEY, t);
-  }
-  function togglePinyin() {
-    setShowPinyin((v) => {
-      writeLocal(PINYIN_KEY, v ? "off" : "on");
-      return !v;
-    });
-  }
-
-  function changeView(v: ZhView) {
-    setView(v);
-    writeLocal(VIEW_KEY, v);
-  }
-  function toggleHide() {
-    setHide((v) => {
-      writeLocal(HIDE_KEY, v ? "off" : "on");
-      return !v;
-    });
-  }
-
-  // 가리기: 한국어만 보고 중국어를 떠올린 뒤 눌러서 확인 / 병음: 한자 아래 발음
-  const pinyinToggle = (
+/** 가리기: 한국어만 보고 중국어를 떠올린 뒤 눌러서 확인 / 병음: 한자 아래 발음 */
+function PrefChips({ prefs }: { prefs: ReturnType<typeof useZhPrefs> }) {
+  return (
     <div className="flex items-center gap-1.5">
-      <Chip size="sm" selected={hide} onClick={toggleHide} title="모든 카드의 중국어 가리기 · 카드마다 눈 아이콘으로 따로 바꿀 수 있어요">
+      <Chip
+        size="sm"
+        selected={prefs.hide}
+        onClick={prefs.toggleHide}
+        title="모든 카드의 중국어 가리기 · 카드마다 눈 아이콘으로 따로 바꿀 수 있어요"
+      >
         <EyeOff className="size-3.5" /> 중국어 가리기
       </Chip>
-      <Chip size="sm" selected={showPinyin} onClick={togglePinyin}>
+      <Chip size="sm" selected={prefs.showPinyin} onClick={prefs.togglePinyin}>
         병음 보기
       </Chip>
     </div>
   );
+}
+
+const PAGE = "space-y-8";
+
+/** 번역 */
+export function ZhTranslateView() {
+  const me = useMe();
+  const phrases = useZhPhrases();
+  // 문장 저장 여부 표시용. 함께 받아 두되 기다리지는 않는다
+  useZhVocab();
+  const prefs = useZhPrefs();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className={PAGE}>
       <PageHeader
-        title="중국어"
-        description={
-          tab === "translate"
-            ? "한국어로 쓰면 원하는 난이도의 중국어로 바꿔 줍니다. 번역한 문장은 아래에 쌓입니다."
-            : tab === "vocab"
-              ? "외우고 싶은 단어·숙어·문장을 모아 둡니다. 뜻과 해석, 예문은 AI가 만들어 줍니다."
-              : "AI가 만든 HSK 독해 문제(빈칸 채우기·문장 고르기·독해 이해)를 풀고, 틀린 문제는 오답노트로 다시 풉니다."
-        }
-        action={
-          <Segmented<Tab>
-            value={tab}
-            onChange={changeTab}
-            options={[
-              { value: "translate", label: "번역", icon: <Languages className="size-4" /> },
-              { value: "vocab", label: `단어장 ${vocab.length}`, icon: <BookOpen className="size-4" /> },
-              { value: "reading", label: "독해", icon: <BookOpenCheck className="size-4" /> },
-            ]}
-          />
-        }
+        title="말하고 싶은 문장을 중국어로"
+        description="한국어로 쓰면 원하는 난이도의 중국어로 바꿔 줍니다. 번역한 문장은 아래에 쌓입니다."
       />
-
-      {tab === "translate" ? (
-        <TranslatePanel
-          phrases={phrases}
-          showPinyin={showPinyin}
-          view={view}
-          onViewChange={changeView}
-          hide={hide}
-          pinyinToggle={pinyinToggle}
-          aiAvailable={aiAvailable}
-        />
-      ) : tab === "reading" ? (
-        <HskPanel aiAvailable={aiAvailable} />
+      {phrases.isError ? (
+        <QueryError error={phrases.error} onRetry={() => void phrases.refetch()} />
+      ) : !phrases.data ? (
+        <PageSkeleton />
       ) : (
-        <VocabPanel
-          items={vocab}
-          showPinyin={showPinyin}
-          hide={hide}
-          pinyinToggle={pinyinToggle}
-          aiAvailable={aiAvailable}
+        <TranslatePanel
+          phrases={phrases.data}
+          showPinyin={prefs.showPinyin}
+          view={prefs.view}
+          onViewChange={prefs.setView}
+          hide={prefs.hide}
+          pinyinToggle={<PrefChips prefs={prefs} />}
+          aiAvailable={me.data?.aiAvailable ?? true}
         />
       )}
+    </div>
+  );
+}
+
+/** 단어장 */
+export function ZhVocabView() {
+  const me = useMe();
+  const vocab = useZhVocab();
+  const prefs = useZhPrefs();
+
+  return (
+    <div className={PAGE}>
+      <PageHeader
+        title="모아 둔 단어와 문장"
+        description="외우고 싶은 단어·숙어·문장을 모아 둡니다. 뜻과 해석, 예문은 AI가 만들어 줍니다."
+      />
+      {vocab.isError ? (
+        <QueryError error={vocab.error} onRetry={() => void vocab.refetch()} />
+      ) : !vocab.data ? (
+        <PageSkeleton />
+      ) : (
+        <VocabPanel
+          items={vocab.data}
+          showPinyin={prefs.showPinyin}
+          hide={prefs.hide}
+          pinyinToggle={<PrefChips prefs={prefs} />}
+          aiAvailable={me.data?.aiAvailable ?? true}
+        />
+      )}
+    </div>
+  );
+}
+
+/** HSK 독해 */
+export function ZhReadingView() {
+  const me = useMe();
+  return (
+    <div className={PAGE}>
+      <PageHeader
+        title="HSK 독해 연습"
+        description="AI가 만든 HSK 독해 문제(빈칸 채우기·문장 고르기·독해 이해)를 풀고, 틀린 문제는 오답노트로 다시 풉니다."
+      />
+      <HskPanel aiAvailable={me.data?.aiAvailable ?? true} />
     </div>
   );
 }
@@ -183,23 +155,13 @@ function TranslatePanel({
   const toast = useToast();
   const translate = useTranslateZh();
 
-  const [level, setLevel] = React.useState<ZhLevel>("conversation");
+  const [level, changeLevel] = useLocalPref<ZhLevel>(LEVEL_KEY, "conversation", ZH_LEVELS);
   const [text, setText] = React.useState("");
   const [lastId, setLastId] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
   const [onlyFav, setOnlyFav] = React.useState(false);
 
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLevel(readLocal(LEVEL_KEY, "conversation", ZH_LEVELS));
-  }, []);
-
   const trimmed = text.trim();
-
-  function changeLevel(l: ZhLevel) {
-    setLevel(l);
-    writeLocal(LEVEL_KEY, l);
-  }
 
   function submit() {
     if (!trimmed || translate.isPending) return;

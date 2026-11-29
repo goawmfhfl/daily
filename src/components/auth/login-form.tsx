@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { clearPersistedCache } from "@/lib/query/persist";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 
@@ -16,6 +17,11 @@ export function LoginForm({ next }: { next: string }) {
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+
+  // 로그인 화면에 오면(로그아웃·세션 만료) 이 기기에 저장된 캐시를 모두 지운다
+  React.useEffect(() => {
+    void clearPersistedCache().then(() => queryClient.clear());
+  }, [queryClient]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

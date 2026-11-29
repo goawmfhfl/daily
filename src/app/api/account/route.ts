@@ -19,10 +19,16 @@ export const DELETE = handler(async () => {
     supabase.from("zh_phrases").delete().eq("user_id", user.id),
     // 풀이·오답노트는 세트 삭제 시 cascade
     supabase.from("hsk_sets").delete().eq("user_id", user.id),
+    // 구절은 책 삭제 시 cascade
+    supabase.from("books").delete().eq("user_id", user.id),
   ];
+  // 표지 파일 (책 행을 지우기 전에 경로를 모아 둔다)
+  const { data: covers } = await supabase.from("books").select("cover_path").not("cover_path", "is", null);
   for (const s of steps) {
     const { error } = await s;
     if (error) return fail(error.message, 500);
   }
+  const paths = (covers ?? []).map((c) => c.cover_path as string);
+  if (paths.length) await supabase.storage.from("book-covers").remove(paths);
   return json({ ok: true });
 });

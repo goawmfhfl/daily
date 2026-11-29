@@ -23,3 +23,11 @@ export async function api<T = unknown>(
   if (!res.ok) throw new ApiError(data?.error ?? `요청 실패 (${res.status})`, res.status);
   return data;
 }
+
+/** 파일 올리기 (multipart). JSON 머리를 붙이지 않는다 */
+export async function apiForm<T = unknown>(url: string, form: FormData, method: "POST" | "PUT" = "PUT"): Promise<T> {
+  const res = await fetch(url, { method, body: form });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new ApiError(data?.error ?? `요청 실패 (${res.status})`, res.status);
+  return data;
+}

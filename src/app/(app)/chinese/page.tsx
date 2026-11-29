@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ChineseView } from "@/components/views/chinese-view";
+import { ZhTranslateView } from "@/components/views/chinese-view";
 
-export const metadata: Metadata = { title: "중국어" };
+export const metadata: Metadata = { title: "번역 · 중국어" };
 
-export default function ChinesePage() {
-  return <ChineseView />;
+export default function ChineseTranslatePage() {
+  return <ZhTranslateView />;
 }

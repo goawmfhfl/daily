@@ -3,45 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  PenLine,
-  LayoutDashboard,
-  Activity,
-  FileText,
-  ListFilter,
-  Languages,
-  Settings,
-  Pin,
-  PanelLeftClose,
-  type LucideIcon,
-} from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Settings, Pin, PanelLeftClose } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { prefetchRoute } from "@/lib/query/hooks";
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-}
-
-export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "기록", icon: PenLine },
-  { href: "/dashboard", label: "대시보드", icon: LayoutDashboard },
-  { href: "/timeline", label: "타임라인", icon: Activity },
-  { href: "/reports", label: "리포트", icon: FileText },
-  { href: "/entries", label: "기록 목록", icon: ListFilter },
-  { href: "/chinese", label: "중국어", icon: Languages },
-];
-
-/** 메뉴에 손이 가는 순간(hover·focus·touch) 그 화면의 데이터를 미리 받아 둔다. 이미 캐시에 있으면 요청하지 않는다 */
-function usePrefetchData() {
-  const qc = useQueryClient();
-  return (href: string) => {
-    const run = () => prefetchRoute(qc, href);
-    return { onMouseEnter: run, onFocus: run, onTouchStart: run };
-  };
-}
+import { SPACES, locate, type Space } from "./spaces";
+import { usePrefetchData, useSpaceHref } from "./space-nav";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -221,30 +186,11 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
         </button>
       </div>
 
-      <nav className="mt-8 flex flex-1 flex-col gap-0.5">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              {...prefetch(href)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-10 items-center gap-3 rounded-md px-3 text-body font-medium transition-colors",
-                active
-                  ? "bg-surface text-foreground shadow-sm"
-                  : "text-muted hover:bg-surface-2 hover:text-foreground",
-              )}
-            >
-              <Icon
-                className={cn("size-[18px]", active ? "text-accent" : "")}
-                strokeWidth={active ? 2.2 : 1.8}
-              />
-              {label}
-            </Link>
-          );
-        })}
+      {/* 세 공간. 지금 있는 공간만 펼쳐서 그 안의 탭을 보여 준다 */}
+      <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="공간">
+        {SPACES.map((space) => (
+          <SpaceGroup key={space.id} space={space} pathname={pathname} prefetch={prefetch} />
+        ))}
       </nav>
 
       <Link
@@ -265,33 +211,106 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
   );
 }
 
+function SpaceGroup({
+  space,
+  pathname,
+  prefetch,
+}: {
+  space: Space;
+  pathname: string;
+  prefetch: ReturnType<typeof usePrefetchData>;
+}) {
+  const loc = locate(pathname);
+  const here = loc?.space.id === space.id;
+  const href = useSpaceHref(space, pathname);
+  const Icon = space.icon;
+  return (
+    <div>
+      <Link
+        href={href}
+        {...prefetch(href)}
+        aria-current={here && loc?.exact && loc.tab.href === space.tabs[0].href ? "page" : undefined}
+        className={cn(
+          "flex h-11 items-center gap-3 rounded-md px-3 transition-colors",
+          here ? "text-foreground" : "text-muted hover:bg-surface-2 hover:text-foreground",
+        )}
+      >
+        <Icon className={cn("size-[18px] shrink-0", here && "text-accent")} strokeWidth={here ? 2.2 : 1.8} />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block text-body font-semibold">{space.label}</span>
+          {!here && <span className="block truncate text-micro font-normal text-subtle">{space.hint}</span>}
+        </span>
+      </Link>
+      {here && (
+        <ul className="mb-2 ml-[1.3rem] mt-0.5 space-y-0.5 border-l border-border pl-2.5 animate-fade-in">
+          {space.tabs.map((t) => {
+            const active = loc?.tab.href === t.href;
+            return (
+              <li key={t.href}>
+                <Link
+                  href={t.href}
+                  {...prefetch(t.href)}
+                  aria-current={active && loc?.exact ? "page" : undefined}
+                  className={cn(
+                    "flex h-9 items-center rounded-md px-2.5 text-body transition-colors",
+                    active
+                      ? "bg-surface font-medium text-foreground shadow-sm"
+                      : "text-muted hover:bg-surface-2 hover:text-foreground",
+                  )}
+                >
+                  {t.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** 모바일 하단: 세 공간. 공간 안 탭은 본문 위 탭 막대로 */
 export function BottomNav() {
   const pathname = usePathname();
   const prefetch = usePrefetchData();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/90 backdrop-blur safe-bottom md:hidden">
-      <ul className="mx-auto grid max-w-lg grid-cols-6">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                {...prefetch(href)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-1 text-micro font-medium transition-colors",
-                  active ? "text-accent" : "text-subtle hover:text-foreground",
-                )}
-              >
-                <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} />
-                {label}
-              </Link>
-            </li>
-          );
-        })}
+      <ul className="mx-auto grid max-w-lg grid-cols-3">
+        {SPACES.map((space) => (
+          <BottomItem key={space.id} space={space} pathname={pathname} prefetch={prefetch} />
+        ))}
       </ul>
     </nav>
+  );
+}
+
+function BottomItem({
+  space,
+  pathname,
+  prefetch,
+}: {
+  space: Space;
+  pathname: string;
+  prefetch: ReturnType<typeof usePrefetchData>;
+}) {
+  const here = locate(pathname)?.space.id === space.id;
+  const href = useSpaceHref(space, pathname);
+  const Icon = space.icon;
+  return (
+    <li>
+      <Link
+        href={href}
+        {...prefetch(href)}
+        aria-current={here ? "page" : undefined}
+        className={cn(
+          "flex h-14 flex-col items-center justify-center gap-1 text-micro font-medium transition-colors",
+          here ? "text-accent" : "text-subtle hover:text-foreground",
+        )}
+      >
+        <Icon className="size-[22px]" strokeWidth={here ? 2.2 : 1.8} />
+        {space.label}
+      </Link>
+    </li>
   );
 }
 

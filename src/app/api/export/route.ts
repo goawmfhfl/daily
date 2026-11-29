@@ -3,7 +3,7 @@ import { handler, requireUser } from "@/lib/api-server";
 /** GET /api/export — 내 데이터 전체를 JSON 으로 내려받기 */
 export const GET = handler(async () => {
   const { supabase, user } = await requireUser();
-  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong] = await Promise.all([
+  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong, books, bookNotes] = await Promise.all([
     supabase.from("entries").select("*").order("entry_date"),
     supabase.from("entry_tags").select("*"),
     supabase.from("habits").select("*"),
@@ -16,6 +16,8 @@ export const GET = handler(async () => {
     supabase.from("hsk_sets").select("*").order("created_at"),
     supabase.from("hsk_attempts").select("*").order("created_at"),
     supabase.from("hsk_wrong").select("*").order("created_at"),
+    supabase.from("books").select("*").order("created_at"),
+    supabase.from("book_notes").select("*").order("created_at"),
   ]);
   const payload = {
     exported_at: new Date().toISOString(),
@@ -32,6 +34,8 @@ export const GET = handler(async () => {
     hsk_sets: hskSets.data ?? [],
     hsk_attempts: hskAttempts.data ?? [],
     hsk_wrong: hskWrong.data ?? [],
+    books: books.data ?? [],
+    book_notes: bookNotes.data ?? [],
   };
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {

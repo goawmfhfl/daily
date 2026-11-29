@@ -9,7 +9,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { api, ApiError } from "@/lib/api";
+import { api, apiForm, ApiError } from "@/lib/api";
 import type { ReportJob } from "@/lib/report-store";
 import { entryTime, todayKey } from "@/lib/utils";
 import type { PeriodKey, UserSettings } from "@/lib/constants";
@@ -31,6 +31,10 @@ import type {
   HskSummary,
   ZhTranslationRow,
   ZhVocabRow,
+  BookNoteRow,
+  BookRow,
+  BookStatus,
+  FactorInsightResponse,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, type ReviewAction } from "@/lib/zh-review";
@@ -74,6 +78,12 @@ const fetchers = {
     ).then((r) => r.checks),
   reports: () => api<{ reports: ReportRow[] }>("/api/reports").then((r) => r.reports),
   report: (id: string) => api<{ report: ReportRow }>(`/api/reports/${id}`).then((r) => r.report),
+  zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
+  zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
+  hsk: (level: number) => api<HskSummary>(`/api/hsk?level=${level}`),
+  books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
+  bookNotes: () => api<{ notes: BookNoteRow[] }>("/api/book-notes").then((r) => r.notes),
+  weather: () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather),
   semantic: (q: string) =>
     api<{ results: { entry_id: string; similarity: number }[] }>("/api/search", {
       method: "POST",
@@ -208,51 +218,62 @@ function staleBrief(qc: QueryClient) {
 
 /* ───────────────────────── 탭 이동 전 미리 받기 ───────────────────────── */
 
-/** 메뉴에 마우스를 올리거나 터치하는 순간 그 화면에 필요한 데이터만 미리 받는다 */
+/** HSK 독해는 6급만 연다 */
+export const HSK_LEVEL = 6;
+
+/**
+ * 메뉴·탭에 마우스를 올리거나 터치하는 순간 그 화면에 필요한 데이터만 미리 받는다.
+ * 상세 화면 주소(/entries/…, /library/…)는 그 공간의 목록 데이터로 그리므로 목록을 받는다.
+ */
 export function prefetchRoute(qc: QueryClient, href: string) {
   const today = todayKey();
   const w = checksWindow(today);
   const p = <T,>(queryKey: readonly unknown[], queryFn: () => Promise<T>) =>
     void qc.prefetchQuery({ queryKey, queryFn });
+  const path = href.split("?")[0];
+  const under = (base: string) => path === base || path.startsWith(base + "/");
 
-  switch (href) {
-    case "/":
-      p(qk.weather, () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather));
-      p(qk.settings, fetchers.settings);
-      p(qk.habits, fetchers.habits);
-      p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
-      p(qk.entries, fetchers.entries);
-      p(qk.me, fetchers.me);
-      break;
-    case "/dashboard":
-      p(qk.entries, fetchers.entries);
-      p(qk.habits, fetchers.habits);
-      p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
-      p(qk.reports, fetchers.reports);
-      break;
-    case "/timeline":
-      p(qk.entries, fetchers.entries);
-      p(qk.reports, fetchers.reports);
-      break;
-    case "/reports":
-      p(qk.entries, fetchers.entries);
-      p(qk.reports, fetchers.reports);
-      p(qk.me, fetchers.me);
-      break;
-    case "/entries":
-      p(qk.entries, fetchers.entries);
-      p(qk.me, fetchers.me);
-      break;
-    case "/chinese":
-      p(qk.chinese, () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases));
-      p(qk.zhVocab, () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items));
-      p(qk.me, fetchers.me);
-      break;
-    case "/settings":
-      p(qk.settings, fetchers.settings);
-      p(qk.habits, fetchers.habits);
-      p(qk.me, fetchers.me);
-      break;
+  if (path === "/") {
+    p(qk.weather, fetchers.weather);
+    p(qk.settings, fetchers.settings);
+    p(qk.habits, fetchers.habits);
+    p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
+    p(qk.entries, fetchers.entries);
+    p(qk.me, fetchers.me);
+  } else if (under("/dashboard")) {
+    p(qk.entries, fetchers.entries);
+    p(qk.habits, fetchers.habits);
+    p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
+    p(qk.reports, fetchers.reports);
+  } else if (under("/timeline")) {
+    p(qk.entries, fetchers.entries);
+    p(qk.reports, fetchers.reports);
+  } else if (under("/reports")) {
+    p(qk.entries, fetchers.entries);
+    p(qk.reports, fetchers.reports);
+    p(qk.me, fetchers.me);
+  } else if (under("/entries")) {
+    p(qk.entries, fetchers.entries);
+    p(qk.me, fetchers.me);
+  } else if (under("/chinese/vocab")) {
+    p(qk.zhVocab, fetchers.zhVocab);
+    p(qk.me, fetchers.me);
+  } else if (under("/chinese/reading")) {
+    p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
+    p(qk.zhVocab, fetchers.zhVocab);
+    p(qk.me, fetchers.me);
+  } else if (under("/chinese")) {
+    p(qk.chinese, fetchers.zhPhrases);
+    p(qk.zhVocab, fetchers.zhVocab);
+    p(qk.me, fetchers.me);
+  } else if (under("/library")) {
+    p(qk.books, fetchers.books);
+    p(qk.bookNotes, fetchers.bookNotes);
+    p(qk.me, fetchers.me);
+  } else if (under("/settings")) {
+    p(qk.settings, fetchers.settings);
+    p(qk.habits, fetchers.habits);
+    p(qk.me, fetchers.me);
   }
 }
 
@@ -669,7 +690,7 @@ export function useDeleteZhPhrase() {
 export function useZhVocab() {
   return useQuery({
     queryKey: qk.zhVocab,
-    queryFn: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
+    queryFn: fetchers.zhVocab,
   });
 }
 
@@ -836,7 +857,7 @@ export function useReviewZhVocab() {
 export function useHskSummary(level: number) {
   return useQuery({
     queryKey: qk.hsk(level),
-    queryFn: () => api<HskSummary>(`/api/hsk?level=${level}`),
+    queryFn: () => fetchers.hsk(level),
   });
 }
 
@@ -922,9 +943,176 @@ export function useReportHsk() {
 export function useWeather() {
   return useQuery({
     queryKey: qk.weather,
-    queryFn: () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather),
+    queryFn: fetchers.weather,
     staleTime: 10 * 60 * 1000,
     refetchInterval: 15 * 60 * 1000,
     retry: 1,
   });
+}
+
+/* ───────────────────────── 대시보드 요인 분석 ───────────────────────── */
+
+/** 최근 30일 요인 분석. 대시보드를 열 때마다 "그 사이 새 기록이 있었는지"를 서버에 다시 묻는다 */
+export function useFactorInsight(today: string) {
+  return useQuery({
+    queryKey: qk.factorInsight(today),
+    queryFn: () => api<FactorInsightResponse>(`/api/factor-insights?today=${today}`),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useGenerateFactorInsight(today: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<FactorInsightResponse>("/api/factor-insights", { method: "POST", body: { today } }),
+    onSuccess: (res) => qc.setQueryData(qk.factorInsight(today), res),
+  });
+}
+
+/* ───────────────────────── 도서관 ───────────────────────── */
+
+export function useBooks() {
+  return useQuery({ queryKey: qk.books, queryFn: fetchers.books });
+}
+
+export function useBookNotes() {
+  return useQuery({ queryKey: qk.bookNotes, queryFn: fetchers.bookNotes });
+}
+
+const byUpdatedDesc = (a: BookRow, b: BookRow) => b.updated_at.localeCompare(a.updated_at);
+
+/** 책 하나를 목록 캐시에 넣거나 바꾼다 (최근에 손댄 책이 위로) */
+function upsertBook(qc: QueryClient, book: BookRow) {
+  qc.setQueryData<BookRow[]>(qk.books, (list) =>
+    list ? [book, ...list.filter((b) => b.id !== book.id)].sort(byUpdatedDesc) : [book],
+  );
+}
+
+export interface BookInput {
+  title: string;
+  author: string;
+  status: BookStatus;
+  started_on?: string | null;
+  finished_on?: string | null;
+}
+
+export function useCreateBook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BookInput) => api<{ book: BookRow }>("/api/books", { method: "POST", body }).then((r) => r.book),
+    onSuccess: (book) => upsertBook(qc, book),
+  });
+}
+
+export type BookPatch = Partial<BookInput> & { review?: string };
+
+/** 책 고치기: 화면 먼저 바꾸고, 실패하면 되돌린다 (독후감 자동 저장도 이걸 쓴다) */
+export function useUpdateBook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: BookPatch & { id: string }) =>
+      api<{ book: BookRow }>(`/api/books/${id}`, { method: "PATCH", body }).then((r) => r.book),
+    onMutate: async ({ id, ...patch }) => {
+      await qc.cancelQueries({ queryKey: qk.books });
+      const prev = qc.getQueryData<BookRow[]>(qk.books);
+      qc.setQueryData<BookRow[]>(qk.books, (list) => list?.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(qk.books, ctx.prev),
+    onSuccess: (book) => upsertBook(qc, book),
+  });
+}
+
+export function useDeleteBook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/books/${id}`, { method: "DELETE" }),
+    onSuccess: (_r, id) => {
+      qc.setQueryData<BookRow[]>(qk.books, (list) => list?.filter((b) => b.id !== id));
+      // 구절은 서버에서 cascade 로 함께 지워진다
+      qc.setQueryData<BookNoteRow[]>(qk.bookNotes, (list) => list?.filter((n) => n.book_id !== id));
+    },
+  });
+}
+
+/** 표지 올리기·빼기. blob 이 null 이면 빼기 */
+export function useSetBookCover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, blob }: { id: string; blob: Blob | null }) => {
+      if (!blob) return api<{ book: BookRow }>(`/api/books/${id}/cover`, { method: "DELETE" }).then((r) => r.book);
+      const form = new FormData();
+      form.append("file", blob, `cover.${blob.type.split("/")[1] ?? "jpg"}`);
+      return apiForm<{ book: BookRow }>(`/api/books/${id}/cover`, form).then((r) => r.book);
+    },
+    onSuccess: (book) => upsertBook(qc, book),
+  });
+}
+
+export function useCreateBookNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { book_id: string; quote: string; thought: string; page: string }) =>
+      api<{ note: BookNoteRow; book: BookRow | null }>("/api/book-notes", { method: "POST", body }),
+    onSuccess: ({ note, book }) => {
+      qc.setQueryData<BookNoteRow[]>(qk.bookNotes, (list) => (list ? [note, ...list] : [note]));
+      if (book) upsertBook(qc, book);
+    },
+  });
+}
+
+export function useUpdateBookNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; quote?: string; thought?: string; page?: string }) =>
+      api<{ note: BookNoteRow }>(`/api/book-notes/${id}`, { method: "PATCH", body }).then((r) => r.note),
+    onMutate: async ({ id, ...patch }) => {
+      await qc.cancelQueries({ queryKey: qk.bookNotes });
+      const prev = qc.getQueryData<BookNoteRow[]>(qk.bookNotes);
+      qc.setQueryData<BookNoteRow[]>(qk.bookNotes, (list) => list?.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(qk.bookNotes, ctx.prev),
+    onSuccess: (note) =>
+      qc.setQueryData<BookNoteRow[]>(qk.bookNotes, (list) => list?.map((n) => (n.id === note.id ? note : n))),
+  });
+}
+
+export function useDeleteBookNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/book-notes/${id}`, { method: "DELETE" }),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.bookNotes });
+      const prev = qc.getQueryData<BookNoteRow[]>(qk.bookNotes);
+      qc.setQueryData<BookNoteRow[]>(qk.bookNotes, (list) => list?.filter((n) => n.id !== id));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(qk.bookNotes, ctx.prev),
+  });
+}
+
+/** AI 인사이트 정리 요청을 앱 전체에서 보기 위한 키 (정리 중에 화면을 떠났다 와도 진행 상태가 보이게) */
+export const BOOK_INSIGHT_KEY = ["books", "insight"] as const;
+
+/** AI 인사이트 정리 (20~60초). 화면을 떠나도 끝나면 캐시에 저장된다 */
+export function useGenerateBookInsight() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: BOOK_INSIGHT_KEY,
+    mutationFn: (id: string) =>
+      api<{ book: BookRow }>(`/api/books/${id}/insight`, { method: "POST" }).then((r) => r.book),
+    onSuccess: (book) => upsertBook(qc, book),
+  });
+}
+
+/** 지금 정리 중인 책 id 들 */
+export function useBookInsightPending(): Set<string> {
+  const ids = useMutationState({
+    filters: { mutationKey: BOOK_INSIGHT_KEY, status: "pending" },
+    select: (m) => m.state.variables as string,
+  });
+  return React.useMemo(() => new Set(ids), [ids]);
 }

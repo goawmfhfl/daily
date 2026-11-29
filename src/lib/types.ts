@@ -442,3 +442,58 @@ export interface HskGraded {
   answer: number;
   correct: boolean;
 }
+
+/* ───────── 도서관 ───────── */
+
+export type BookStatus = "want" | "reading" | "done";
+
+/** AI 인사이트 정리의 한 항목. 구절은 내가 남긴 글을 그대로 붙인다 */
+export interface BookInsightItem {
+  note_id: string;
+  quote: string;
+  page: string;
+  /** 핵심 한 줄 */
+  title: string;
+  /** 이 구절에서 얻은 생각 (내 생각·독후감 근거) */
+  insight: string;
+  /** 삶에 옮길 점. 없으면 빈 문자열 */
+  apply: string;
+}
+
+export interface BookInsight {
+  /** 이 책이 나에게 남긴 것 한 문장 */
+  headline: string;
+  insights: BookInsightItem[];
+  themes: string[];
+  /** 앞으로 붙들고 갈 질문 */
+  question: string;
+}
+
+export interface BookRow {
+  id: string;
+  user_id: string;
+  title: string;
+  author: string;
+  status: BookStatus;
+  started_on: string | null;
+  finished_on: string | null;
+  cover_path: string | null;
+  review: string;
+  review_updated_at: string | null;
+  insight: BookInsight | null;
+  insight_at: string | null;
+  insight_model: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookNoteRow {
+  id: string;
+  user_id: string;
+  book_id: string;
+  quote: string;
+  thought: string;
+  page: string;
+  created_at: string;
+  updated_at: string;
+}

@@ -5,6 +5,7 @@
  * - entries: 전체 기록(태그 포함). 대시보드·타임라인·목록·리포트 기간별 개수가 모두 여기서 파생
  * - reports: 리포트 목록(본문 포함). 상세·대시보드 최신 리포트·타임라인 변화 구간이 여기서 파생
  * - habitChecks: 최근 30일 체크. 기록 화면의 "오늘" 체크도 여기서 파생
+ * - books / bookNotes: 도서관 전체. 서재·구절 모음·독후감·책 상세가 모두 여기서 파생
  */
 export const qk = {
   me: ["me"] as const,
@@ -28,6 +29,12 @@ export const qk = {
   zhVocab: ["zh-vocab"] as const,
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
   hsk: (level: number) => ["hsk", level] as const,
+  /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */
+  factorInsight: (today: string) => ["factor-insight", today] as const,
+  /** 도서관: 내 책 전체 (독후감·AI 정리 포함) */
+  books: ["books"] as const,
+  /** 도서관: 모든 책의 구절과 생각 */
+  bookNotes: ["book-notes"] as const,
   /** 고양시 현재 날씨 */
   weather: ["weather"] as const,
 };
