@@ -21,8 +21,31 @@ interface Answer {
 
 const passed = (a: Answer) => a.overridden || a.grade.verdict === "correct";
 
-/** "1) … 2) …" 처럼 이어 쓴 뜻을 줄로 나눈다 */
-const splitMeaning = (m: string) => m.replace(/\s+(?=\d\)\s)/g, "\n").trim();
+/** "1) … 2) …" 처럼 이어 쓴 뜻을 뜻풀이 하나씩 나눈다 */
+function senses(m: string) {
+  const list = m
+    .split(/(?:^|\s+)\d+\)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length ? list : [m.trim()];
+}
+
+/** 뜻풀이 하나: 괄호 속 보충 설명은 흐리고 작게 (예: 참지 못하고, 절로 (어떤 감정이 나옴)) */
+function Gloss({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\([^()]*\))/).map((part, i) =>
+        /^\(.*\)$/.test(part) ? (
+          <span key={i} className="text-[0.8em] font-normal text-muted">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
 
 /**
  * 단어 시험: 한국어 뜻을 보고 중국어를 입력한다 (HSK IBT 처럼 병음으로 친다).
@@ -229,6 +252,7 @@ const passedOf = (a: Answer | undefined) => !!a && passed(a);
 function Question({ item, today }: { item: ZhVocabRow; today: string }) {
   const status = vocabStatus(item, today);
   const n = hanCount(item.hanzi);
+  const list = senses(maskAnswer(item.meaning, item.hanzi));
   return (
     <div className="text-center">
       <div className="flex flex-wrap items-center justify-center gap-2 text-micro">
@@ -238,9 +262,26 @@ function Question({ item, today }: { item: ZhVocabRow; today: string }) {
         </span>
         <span className={cn("rounded-full px-2 py-0.5 font-semibold", STATUS_META[status].tone)}>{STATUS_META[status].short}</span>
       </div>
-      <p className="mx-auto mt-5 max-w-md whitespace-pre-line text-[1.375rem] font-semibold leading-snug sm:text-[1.5rem]">
-        {splitMeaning(maskAnswer(item.meaning, item.hanzi))}
-      </p>
+      {list.length > 1 ? (
+        // 뜻이 여러 개면 번호 칸을 두고 왼쪽 정렬: 둘째 줄도 글머리에 맞춰 떨어진다
+        <ol className="mx-auto mt-5 w-fit max-w-md space-y-2.5 text-left">
+          {list.map((s, i) => (
+            <li
+              key={i}
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-1.5 text-[1.1875rem] font-semibold leading-snug [text-wrap:pretty] sm:text-[1.3125rem]"
+            >
+              <span className="text-caption font-bold tabular text-accent">{i + 1}</span>
+              <span>
+                <Gloss text={s} />
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mx-auto mt-5 max-w-md text-[1.375rem] font-semibold leading-snug text-balance sm:text-[1.5rem]">
+          <Gloss text={list[0]} />
+        </p>
+      )}
       {n > 0 && (
         <p className="mt-4 inline-flex items-center gap-1.5 text-caption text-subtle" aria-label={`한자 ${n}글자`}>
           {n <= 8 ? (
