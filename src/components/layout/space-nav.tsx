@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { usePrefRaw, writePref } from "@/lib/local-pref";
+import { readPref, usePrefRaw, writePref } from "@/lib/local-pref";
 import { prefetchRoute, useBookNotes, useBooks, useZhVocab } from "@/lib/query/hooks";
-import { locate, spaceMemoryKey, validSpacePath, type Space } from "./spaces";
+import { SPACES, locate, spaceMemoryKey, validSpacePath, type Space } from "./spaces";
 
 /** 메뉴에 손이 가는 순간(hover·focus·touch) 그 화면의 데이터를 미리 받아 둔다. 이미 캐시에 있으면 요청하지 않는다 */
 export function usePrefetchData() {
@@ -23,9 +23,49 @@ export function usePrefetchData() {
  * 이미 그 공간 안이면 첫 탭 (모바일 탭바처럼 다시 누르면 처음으로).
  */
 export function useSpaceHref(space: Space, pathname: string) {
-  const saved = usePrefRaw(spaceMemoryKey(space.id));
+  return spaceHref(space, pathname, usePrefRaw(spaceMemoryKey(space.id)));
+}
+
+function spaceHref(space: Space, pathname: string, saved: string | null) {
   if (locate(pathname)?.space.id === space.id) return space.tabs[0].href;
   return validSpacePath(space, saved) ? saved : space.tabs[0].href;
+}
+
+const isMac = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+const noSubscribe = () => () => {};
+
+/** 단축키 표시용 수식 키: 맥은 ⌘, 그 밖은 Ctrl. 정적 HTML 단계에서는 null (화면이 뜬 뒤 그린다) */
+export function useModKeyLabel() {
+  return React.useSyncExternalStore(noSubscribe, () => (isMac() ? "⌘" : "Ctrl "), () => null);
+}
+
+/**
+ * ⌘1 · ⌘2 · ⌘3 (Windows·Linux 는 Ctrl): 기록 · 중국어 · 도서관으로.
+ * 사이드바의 공간 항목을 누른 것과 같은 곳으로 간다 (마지막으로 본 화면, 이미 그 공간이면 첫 탭).
+ * 시험·확인 창처럼 모달이 열려 있으면 그 창을 먼저 끝내도록 움직이지 않는다.
+ */
+export function SpaceShortcuts() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const qc = useQueryClient();
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.isComposing) return;
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : null);
+      const space = digit ? SPACES[Number(digit) - 1] : undefined;
+      if (!space) return;
+      // 브라우저 탭 전환(⌘1~3) 대신 공간 이동
+      e.preventDefault();
+      if (e.repeat || document.querySelector("dialog[open]")) return;
+      const href = spaceHref(space, pathname, readPref(spaceMemoryKey(space.id)));
+      if (href === pathname) return;
+      prefetchRoute(qc, href);
+      router.push(href);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, pathname, qc]);
+  return null;
 }
 
 /** 지금 공간에서 보고 있는 화면을 기억해 둔다 */

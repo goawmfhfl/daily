@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Settings, Pin, PanelLeftClose } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPACES, locate, type Space } from "./spaces";
-import { usePrefetchData, useSpaceHref } from "./space-nav";
+import { useModKeyLabel, usePrefetchData, useSpaceHref } from "./space-nav";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -188,8 +188,8 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
 
       {/* 세 공간. 지금 있는 공간만 펼쳐서 그 안의 탭을 보여 준다 */}
       <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="공간">
-        {SPACES.map((space) => (
-          <SpaceGroup key={space.id} space={space} pathname={pathname} prefetch={prefetch} />
+        {SPACES.map((space, i) => (
+          <SpaceGroup key={space.id} space={space} shortcut={i + 1} pathname={pathname} prefetch={prefetch} />
         ))}
       </nav>
 
@@ -213,25 +213,31 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
 
 function SpaceGroup({
   space,
+  shortcut,
   pathname,
   prefetch,
 }: {
   space: Space;
+  /** ⌘ + 이 숫자로 이동 */
+  shortcut: number;
   pathname: string;
   prefetch: ReturnType<typeof usePrefetchData>;
 }) {
   const loc = locate(pathname);
   const here = loc?.space.id === space.id;
   const href = useSpaceHref(space, pathname);
+  const mod = useModKeyLabel();
   const Icon = space.icon;
   return (
     <div>
       <Link
         href={href}
         {...prefetch(href)}
+        title={mod ? `${space.label} (${mod}${shortcut})` : undefined}
+        aria-keyshortcuts={`Meta+${shortcut} Control+${shortcut}`}
         aria-current={here && loc?.exact && loc.tab.href === space.tabs[0].href ? "page" : undefined}
         className={cn(
-          "flex h-11 items-center gap-3 rounded-md px-3 transition-colors",
+          "group flex h-11 items-center gap-3 rounded-md px-3 transition-colors",
           here ? "text-foreground" : "text-muted hover:bg-surface-2 hover:text-foreground",
         )}
       >
@@ -240,6 +246,12 @@ function SpaceGroup({
           <span className="block text-body font-semibold">{space.label}</span>
           {!here && <span className="block truncate text-micro font-normal text-subtle">{space.hint}</span>}
         </span>
+        {mod && (
+          <kbd className="shrink-0 rounded border border-border px-1 font-sans text-micro tabular text-subtle opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            {mod}
+            {shortcut}
+          </kbd>
+        )}
       </Link>
       {here && (
         <ul className="mb-2 ml-[1.3rem] mt-0.5 space-y-0.5 border-l border-border pl-2.5 animate-fade-in">

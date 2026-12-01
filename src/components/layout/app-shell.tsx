@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Sidebar, BottomNav, MobileTopBar } from "./nav";
-import { SpaceTabs } from "./space-nav";
+import { SpaceShortcuts, SpaceTabs } from "./space-nav";
 import { cn } from "@/lib/utils";
 
 export function AppShell({
@@ -12,6 +12,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-dvh">
+      <SpaceShortcuts />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileTopBar />
