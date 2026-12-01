@@ -21,7 +21,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { SectionTitle } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,13 +30,15 @@ import { Pagination } from "@/components/ui/pagination";
 import { useToast } from "@/components/ui/toast";
 import { VocabCard } from "./vocab-card";
 import { SelectToVocab } from "./select-to-vocab";
-import { ReviewSummary, buildQueue } from "./review-summary";
-import { ReviewSession } from "./review-session";
-import { vocabStatus, type VocabStatus } from "@/lib/zh-review";
+import { VocabTestSetup, shuffle } from "./vocab-test-setup";
+import { VocabTest } from "./vocab-test";
+import { STATUS_META, vocabStatus, type VocabStatus } from "@/lib/zh-review";
 import { todayKey } from "@/lib/utils";
 import { nonKoreanFields } from "@/lib/zh-lang";
 
 type Filter = "all" | ZhVocabKind;
+
+const STATUS_ORDER: VocabStatus[] = ["new", "learning", "due", "scheduled", "mastered"];
 
 /** 단어장 한 쪽에 보여 줄 카드 수 */
 const PAGE_SIZE = 20;
@@ -63,8 +65,8 @@ export function VocabPanel({
   const [filter, setFilter] = React.useState<Filter>("all");
   const [q, setQ] = React.useState("");
   const [status, setStatus] = React.useState<VocabStatus | null>(null);
-  /** 진행 중인 외우기 세션 (시작할 때 순서를 고정) */
-  const [session, setSession] = React.useState<{ key: number; queue: string[] } | null>(null);
+  /** 진행 중인 단어 시험 (시작할 때 문제 순서를 고정) */
+  const [session, setSession] = React.useState<{ key: number; queue: string[]; tones: boolean } | null>(null);
   const today = useToday() ?? todayKey();
   /** 중복 입력으로 찾아간 카드 (언제 찾아갔는지와 함께) */
   const [jump, setJump] = React.useState<{ id: string; at: number } | null>(null);
@@ -171,10 +173,11 @@ export function VocabPanel({
     });
   }
 
-  function startSession() {
-    const queue = buildQueue(items, today);
-    if (queue.length) setSession({ key: Date.now(), queue });
-  }
+  const statusCounts = React.useMemo(() => {
+    const c: Record<VocabStatus, number> = { new: 0, learning: 0, due: 0, scheduled: 0, mastered: 0 };
+    for (const v of items) c[vocabStatus(v, today)] += 1;
+    return c;
+  }, [items, today]);
 
   return (
     <div className="space-y-8">
@@ -211,23 +214,21 @@ export function VocabPanel({
       <NotKoreanBanner items={items} />
 
       {items.length > 0 && (
-        <ReviewSummary
+        <VocabTestSetup
           items={items}
           today={today}
-          status={status}
-          onStatusChange={setStatus}
-          onStart={startSession}
+          onStart={(queue, tones) => setSession({ key: Date.now(), queue, tones })}
         />
       )}
       {session && (
-        <ReviewSession
+        <VocabTest
           key={session.key}
-          open
-          onClose={() => setSession(null)}
           queue={session.queue}
           items={items}
           today={today}
-          showPinyin={showPinyin}
+          tones={session.tones}
+          onClose={() => setSession(null)}
+          onRetry={(ids) => setSession((s) => s && { key: Date.now(), queue: shuffle(ids), tones: s.tones })}
         />
       )}
 
@@ -249,6 +250,19 @@ export function VocabPanel({
                 ...ZH_VOCAB_KINDS.map((k) => ({ value: k, label: `${ZH_VOCAB_KIND_LABEL[k]} ${counts[k]}` })),
               ]}
             />
+            <Select
+              value={status ?? ""}
+              onChange={(e) => setStatus((e.target.value || null) as VocabStatus | null)}
+              aria-label="외운 정도로 거르기"
+              className="sm:w-40"
+            >
+              <option value="">모든 상태</option>
+              {STATUS_ORDER.map((s) => (
+                <option key={s} value={s} disabled={!statusCounts[s] && status !== s}>
+                  {STATUS_META[s].label} {statusCounts[s]}
+                </option>
+              ))}
+            </Select>
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
               <Input

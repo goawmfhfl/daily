@@ -2,14 +2,13 @@ import { addDaysKey } from "@/lib/utils";
 
 /**
  * 단어장 복습 규칙 (서버·클라이언트가 같은 함수로 계산해 낙관적 업데이트와 결과가 같다).
- * 시험 없이 스스로 "외웠어요 / 아직"을 체크하면 다음 복습 날짜가 정해진다.
+ * 단어 시험에서 맞히면(know) 다음 복습 날짜로, 틀리면(again) 외우는 중으로 간다.
+ * 카드에서 직접 "외웠어요 / 다시 외우기"를 눌러도 같은 규칙을 쓴다.
  */
 
 /** 외움 단계별 다음 복습까지의 일수. stage 1 → 1일 … stage 6 → 90일 */
 export const REVIEW_INTERVALS = [1, 3, 7, 14, 30, 90] as const;
 export const MASTERED_STAGE = 7;
-/** 한 번에 새로 외울 단어 수 (복습·외우는 중은 제한 없음) */
-export const NEW_PER_SESSION = 20;
 
 export type ReviewAction = "know" | "again" | "reset" | "master";
 export const REVIEW_ACTIONS = ["know", "again", "reset", "master"] as const;
@@ -34,7 +33,7 @@ export function applyReview(cur: ReviewFields, action: ReviewAction, today: stri
       };
     }
     case "again":
-      // 아직이면 처음 단계로. 오늘 외울 목록에 남아 다시 나온다
+      // 틀리면 처음 단계로. 외우는 중 묶음에 남아 다시 시험에 나온다
       return { stage: 0, due_on: today, review_count: cur.review_count + 1, last_reviewed_at: at };
     case "master":
       return { stage: MASTERED_STAGE, due_on: null, review_count: cur.review_count, last_reviewed_at: at };
