@@ -7,7 +7,7 @@ Daily를 성격이 다른 세 공간으로 나눈다. 각 공간 안에서 다�
 | 공간 | 성격 | 탭 (주소) |
 | --- | --- | --- |
 | **기록** | 나를 연구하는 일기 | 쓰기 `/` · 대시보드 `/dashboard` · 타임라인 `/timeline` · 리포트 `/reports` · 기록 목록 `/entries` |
-| **중국어** | 언어 학습 | 번역 `/chinese` · 단어장 `/chinese/vocab` · 독해 `/chinese/reading` |
+| **중국어** | 언어 학습 | 단어장 `/chinese/vocab` · 번역 `/chinese/translate` · HSK `/chinese/hsk` (영역: 독해, 이후 듣기·쓰기·말하기) |
 | **도서관** | 독서와 인사이트 | 서재 `/library` · 구절 `/library/quotes` · 독후감 `/library/reviews` |
 
 설정은 어느 공간에도 속하지 않는다. 데스크톱은 사이드바 맨 아래, 모바일은 위쪽 막대에 둔다.

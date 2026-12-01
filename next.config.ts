@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_CACHE_BUSTER: Date.now().toString(36) },
   // 모든 화면이 로그인 사용자 기준의 동적 데이터이므로 Cache Components는 사용하지 않습니다.
   cacheComponents: false,
+  // 중국어 탭 순서를 단어장 · 번역 · HSK 로 바꾸며 옮긴 주소 (예전 즐겨찾기·링크용)
+  async redirects() {
+    return [
+      { source: "/chinese", destination: "/chinese/vocab", permanent: false },
+      { source: "/chinese/reading", destination: "/chinese/hsk", permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -255,15 +255,17 @@ export function prefetchRoute(qc: QueryClient, href: string) {
   } else if (under("/entries")) {
     p(qk.entries, fetchers.entries);
     p(qk.me, fetchers.me);
-  } else if (under("/chinese/vocab")) {
+  } else if (under("/chinese/translate")) {
+    p(qk.chinese, fetchers.zhPhrases);
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
-  } else if (under("/chinese/reading")) {
+  } else if (under("/chinese/hsk")) {
+    // HSK 독해. 듣기·쓰기·말하기를 열면 영역별로 나눈다
     p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
   } else if (under("/chinese")) {
-    p(qk.chinese, fetchers.zhPhrases);
+    // /chinese/vocab (/chinese 는 단어장으로 넘어간다)
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
   } else if (under("/library")) {

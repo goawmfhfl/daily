@@ -21,7 +21,7 @@ import type { ZhView } from "@/components/chinese/zh-study";
 import type { ZhPhraseWithTranslations } from "@/lib/types";
 
 /*
- * 중국어 공간: 번역(/chinese) · 단어장(/chinese/vocab) · 독해(/chinese/reading).
+ * 중국어 공간: 단어장(/chinese/vocab) · 번역(/chinese/translate) · HSK(/chinese/hsk, 영역별 틀은 HskShell).
  * 탭은 주소로 나뉘고, 병음·가리기·문단/문장 보기는 세 탭이 함께 쓰는 기기별 설정이다.
  */
 
@@ -121,18 +121,10 @@ export function ZhVocabView() {
   );
 }
 
-/** HSK 독해 */
+/** HSK 독해 (제목과 영역 탭은 HSK 레이아웃이 그린다) */
 export function ZhReadingView() {
   const me = useMe();
-  return (
-    <div className={PAGE}>
-      <PageHeader
-        title="HSK 독해 연습"
-        description="AI가 만든 HSK 독해 문제(빈칸 채우기·문장 고르기·독해 이해)를 풀고, 틀린 문제는 오답노트로 다시 풉니다."
-      />
-      <HskPanel aiAvailable={me.data?.aiAvailable ?? true} />
-    </div>
-  );
+  return <HskPanel aiAvailable={me.data?.aiAvailable ?? true} />;
 }
 
 function TranslatePanel({

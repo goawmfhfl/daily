@@ -12,6 +12,7 @@ import {
   Quote,
   type LucideIcon,
 } from "lucide-react";
+import { HSK_HOME, HSK_SECTION_PATHS } from "@/lib/hsk-sections";
 
 /**
  * Daily 의 세 공간. 성격이 다른 일을 공간으로 나누고, 공간 안에서 다시 탭으로 나눈다.
@@ -24,6 +25,8 @@ export interface SpaceTab {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** 탭 안의 영역 주소: 상세 화면이 아니라 탭 첫 화면처럼 탭 막대를 보여 준다 (HSK 듣기·쓰기 등) */
+  sections?: string[];
 }
 
 export interface Space {
@@ -55,13 +58,13 @@ export const SPACES: Space[] = [
   {
     id: "chinese",
     label: "중국어",
-    hint: "번역 · 단어 · 독해",
+    hint: "단어 · 번역 · HSK",
     icon: Languages,
     width: "mx-auto max-w-3xl",
     tabs: [
-      { href: "/chinese", label: "번역", icon: Languages },
       { href: "/chinese/vocab", label: "단어장", icon: BookOpen },
-      { href: "/chinese/reading", label: "독해", icon: BookOpenCheck },
+      { href: "/chinese/translate", label: "번역", icon: Languages },
+      { href: HSK_HOME, label: "HSK", icon: BookOpenCheck, sections: HSK_SECTION_PATHS },
     ],
   },
   {
@@ -90,14 +93,14 @@ export interface SpaceLocation {
   exact: boolean;
 }
 
-/** 경로가 속한 공간과 탭. 가장 길게 맞는 탭을 고른다 (/chinese/vocab 은 번역이 아니라 단어장) */
+/** 경로가 속한 공간과 탭. 가장 길게 맞는 탭을 고른다 (/library/quotes 는 서재가 아니라 구절) */
 export function locate(pathname: string): SpaceLocation | null {
   let best: SpaceLocation | null = null;
   for (const space of SPACES) {
     for (const tab of space.tabs) {
       if (!matches(pathname, tab.href)) continue;
       if (!best || tab.href.length > best.tab.href.length) {
-        best = { space, tab, exact: pathname === tab.href };
+        best = { space, tab, exact: pathname === tab.href || !!tab.sections?.includes(pathname) };
       }
     }
   }
