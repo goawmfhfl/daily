@@ -144,3 +144,72 @@ export function maskAnswer(meaning: string, hanzi: string) {
 export function hanCount(hanzi: string) {
   return [...hanzi].filter((ch) => HAN.test(ch)).length;
 }
+
+/* ───────── 예문 빈칸 ───────── */
+
+export interface ClozePart {
+  text: string;
+  /** 정답 단어 자리 */
+  answer: boolean;
+}
+
+export interface Cloze {
+  example: { hanzi: string; pinyin: string; ko: string };
+  /** 예문 한자를 정답 자리와 나머지로 나눈 조각 */
+  hanzi: ClozePart[];
+  /** 예문 병음 음절 (문장부호는 앞뒤 음절에 붙어 있음). 한자와 짝이 맞지 않으면 null */
+  pinyin: ClozePart[] | null;
+}
+
+/** 예문에서 단어가 나오는 자리를 모두 나눈다 */
+function splitOn(text: string, word: string): ClozePart[] | null {
+  if (!word || !text.includes(word)) return null;
+  const parts: ClozePart[] = [];
+  text.split(word).forEach((rest, i) => {
+    if (i > 0) parts.push({ text: word, answer: true });
+    if (rest) parts.push({ text: rest, answer: false });
+  });
+  return parts;
+}
+
+/** 한자 조각마다 그 글자 수만큼 병음 음절을 붙인다. 음절 수가 한자 수와 다르면 짝짓지 않는다 */
+function alignPinyin(pinyin: string, parts: ClozePart[]): ClozePart[] | null {
+  const tokens = pinyin.trim().split(/\s+/).filter(Boolean);
+  const isSyllable = (t: string) => /[a-zà-ɏ]/i.test(t.normalize("NFC"));
+  if (tokens.filter(isSyllable).length !== parts.reduce((n, p) => n + hanCount(p.text), 0)) return null;
+
+  const out: ClozePart[] = [];
+  let k = 0;
+  for (const p of parts) {
+    let need = hanCount(p.text);
+    while (need > 0 && k < tokens.length) {
+      const t = tokens[k++];
+      out.push({ text: t, answer: p.answer && isSyllable(t) });
+      if (isSyllable(t)) need--;
+    }
+  }
+  while (k < tokens.length) out.push({ text: tokens[k++], answer: false });
+  return out;
+}
+
+/**
+ * 문제에 보여 줄 예문: 정답 단어가 들어 있는 첫 예문을 골라 그 자리를 빈칸으로 만든다.
+ * 단어가 예문을 거의 다 차지하면(문장 카드) 빈칸 문제가 되지 않으므로 다른 글자가 2자 이상 남는 예문만 쓴다.
+ * 自然而然地 처럼 끝의 地·的 가 예문에서 빠지기도 해서, 못 찾으면 그것을 떼고 한 번 더 찾는다.
+ */
+export function findCloze(hanzi: string, examples: { hanzi: string; pinyin: string; ko: string }[]): Cloze | null {
+  const word = [...hanzi].filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
+  const variants = [word];
+  if (hanCount(word) >= 3 && /[地的得]$/.test(word)) variants.push(word.slice(0, -1));
+
+  for (const w of variants) {
+    for (const ex of examples) {
+      const parts = splitOn(ex.hanzi, w);
+      if (!parts) continue;
+      const others = parts.filter((p) => !p.answer).reduce((n, p) => n + hanCount(p.text), 0);
+      if (others < 2) continue;
+      return { example: ex, hanzi: parts, pinyin: alignPinyin(ex.pinyin, parts) };
+    }
+  }
+  return null;
+}

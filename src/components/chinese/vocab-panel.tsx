@@ -227,6 +227,7 @@ export function VocabPanel({
           items={items}
           today={today}
           tones={session.tones}
+          showPinyin={showPinyin}
           onClose={() => setSession(null)}
           onRetry={(ids) => setSession((s) => s && { key: Date.now(), queue: shuffle(ids), tones: s.tones })}
         />

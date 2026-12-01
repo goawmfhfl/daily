@@ -7,7 +7,7 @@ import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useReviewZhVocab } from "@/lib/query/hooks";
 import { nextKnowLabel, STATUS_META, vocabStatus } from "@/lib/zh-review";
-import { gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Grade } from "@/lib/zh-answer";
+import { findCloze, gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { StageDots } from "./stage-dots";
@@ -57,6 +57,7 @@ export function VocabTest({
   items,
   today,
   tones,
+  showPinyin,
   onClose,
   onRetry,
 }: {
@@ -67,6 +68,8 @@ export function VocabTest({
   today: string;
   /** 성조까지 채점 */
   tones: boolean;
+  /** 문제 예문에 병음을 보일지 (단어장의 병음 보기 설정) */
+  showPinyin: boolean;
   onClose: () => void;
   /** 틀린 문제만 다시 */
   onRetry: (ids: string[]) => void;
@@ -87,6 +90,8 @@ export function VocabTest({
   const questions = React.useMemo(() => queue.map((id) => snapshot.get(id)).filter((v): v is ZhVocabRow => !!v), [queue, snapshot]);
   const item = questions[pos];
   const done = pos >= questions.length;
+  /** 정답 단어를 빈칸으로 만든 예문 (없으면 null) */
+  const cloze = React.useMemo(() => (item ? findCloze(item.hanzi, item.examples) : null), [item]);
 
   React.useEffect(() => {
     const el = ref.current;
@@ -178,8 +183,8 @@ export function VocabTest({
         ) : (
           <>
             <div key={item.id} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8 animate-fade-in">
-              <Question item={item} today={today} />
-              {current && <Result item={item} answer={current} tones={tones} />}
+              <Question item={item} today={today} cloze={cloze} revealed={!!current} showPinyin={showPinyin} />
+              {current && <Result item={item} answer={current} tones={tones} showExample={!cloze} />}
             </div>
 
             <footer className="border-t border-border px-4 py-4 safe-bottom sm:px-5">
@@ -248,8 +253,21 @@ export function VocabTest({
 
 const passedOf = (a: Answer | undefined) => !!a && passed(a);
 
-/** 문제: 뜻과 품사, 글자 수 */
-function Question({ item, today }: { item: ZhVocabRow; today: string }) {
+/** 문제: 뜻과 품사, 정답 자리가 빈칸인 예문 (예문이 없으면 글자 수) */
+function Question({
+  item,
+  today,
+  cloze,
+  revealed,
+  showPinyin,
+}: {
+  item: ZhVocabRow;
+  today: string;
+  cloze: Cloze | null;
+  /** 채점 뒤: 빈칸을 채운 완성 문장으로 */
+  revealed: boolean;
+  showPinyin: boolean;
+}) {
   const status = vocabStatus(item, today);
   const n = hanCount(item.hanzi);
   const list = senses(maskAnswer(item.meaning, item.hanzi));
@@ -282,7 +300,9 @@ function Question({ item, today }: { item: ZhVocabRow; today: string }) {
           <Gloss text={list[0]} />
         </p>
       )}
-      {n > 0 && (
+      {cloze ? (
+        <ClozeExample cloze={cloze} revealed={revealed} showPinyin={showPinyin} />
+      ) : n > 0 && (
         <p className="mt-4 inline-flex items-center gap-1.5 text-caption text-subtle" aria-label={`한자 ${n}글자`}>
           {n <= 8 ? (
             <span className="flex gap-1" aria-hidden>
@@ -298,14 +318,98 @@ function Question({ item, today }: { item: ZhVocabRow; today: string }) {
   );
 }
 
+/** 앞뒤 문장부호와 음절을 나눈다: "“hǎo，" → ["“", "hǎo", "，"] */
+const EDGE_PUNCT = /^([^\p{L}\p{M}]*)(.*?)([^\p{L}\p{M}]*)$/u;
+
+/** 이어진 정답 음절을 한 덩이로 */
+function runsOf(parts: ClozePart[]) {
+  const runs: { answer: boolean; tokens: string[] }[] = [];
+  for (const p of parts) {
+    const last = runs.at(-1);
+    if (last && last.answer === p.answer) last.tokens.push(p.text);
+    else runs.push({ answer: p.answer, tokens: [p.text] });
+  }
+  return runs;
+}
+
+/** 한자 빈칸: 글자 수만큼 점선 칸 (8자가 넘으면 긴 칸 하나) */
+function HanBlank({ n }: { n: number }) {
+  const box = "inline-block h-[1.05em] rounded-[3px] border border-dashed border-accent/70 bg-accent-soft/40";
+  return (
+    <span className="mx-0.5 inline-flex gap-0.5 align-[-0.15em]" aria-label={`빈칸 ${n}글자`}>
+      {n > 8 ? (
+        <span className={box} style={{ width: `${Math.min(n, 14) * 0.7}em` }} />
+      ) : (
+        Array.from({ length: n }, (_, i) => <span key={i} className={cn(box, "w-[1.05em]")} />)
+      )}
+    </span>
+  );
+}
+
+/**
+ * 예문 빈칸 문제: 정답 단어 자리만 비운 예문과 한국어 해석.
+ * 채점하면 같은 자리에서 빈칸이 채워진 완성 문장으로 바뀐다.
+ */
+function ClozeExample({ cloze, revealed, showPinyin }: { cloze: Cloze; revealed: boolean; showPinyin: boolean }) {
+  const filled = "rounded-[4px] bg-accent-soft px-0.5 font-semibold text-accent";
+  return (
+    <div className="mx-auto mt-6 w-full max-w-md rounded-xl bg-surface-2 px-4 py-3.5 text-left">
+      <p className="text-micro font-semibold text-subtle">{revealed ? "완성된 예문" : "예문 · 빈칸에 들어갈 말"}</p>
+      <p lang="zh-CN" className="mt-1.5 text-[1.125rem] font-medium leading-relaxed">
+        {cloze.hanzi.map((p, i) =>
+          !p.answer ? (
+            <React.Fragment key={i}>{p.text}</React.Fragment>
+          ) : revealed ? (
+            <span key={i} className={cn(filled, "animate-fade-in")}>
+              {p.text}
+            </span>
+          ) : (
+            <HanBlank key={i} n={hanCount(p.text)} />
+          ),
+        )}
+      </p>
+      {cloze.pinyin && (revealed || showPinyin) && (
+        <p className="mt-0.5 text-caption text-subtle">
+          {runsOf(cloze.pinyin).map((r, i) => {
+            const sep = i > 0 ? " " : "";
+            if (!r.answer) return sep + r.tokens.join(" ");
+            if (revealed)
+              return (
+                <React.Fragment key={i}>
+                  {sep}
+                  <span className="font-semibold text-accent">{r.tokens.join(" ")}</span>
+                </React.Fragment>
+              );
+            const lead = EDGE_PUNCT.exec(r.tokens[0])?.[1] ?? "";
+            const trail = EDGE_PUNCT.exec(r.tokens[r.tokens.length - 1])?.[3] ?? "";
+            return (
+              <React.Fragment key={i}>
+                {sep}
+                {lead}
+                <span
+                  className="inline-block h-[1em] border-b border-dashed border-accent/70 align-[-0.2em]"
+                  style={{ width: `${r.tokens.length * 1.75}em` }}
+                  aria-label="빈칸"
+                />
+                {trail}
+              </React.Fragment>
+            );
+          })}
+        </p>
+      )}
+      <p className="mt-1.5 text-caption text-muted">{cloze.example.ko}</p>
+    </div>
+  );
+}
+
 const VERDICT_META = {
   correct: { label: "정답", icon: Check, tone: "bg-success-soft text-success" },
   tone: { label: "성조가 달라요", icon: CircleHelp, tone: "bg-warning-soft text-warning" },
   wrong: { label: "오답", icon: X, tone: "bg-danger-soft text-danger" },
 } as const;
 
-/** 채점 결과: 정답(한자·병음·예문), 내 답, 다음 복습 */
-function Result({ item, answer, tones }: { item: ZhVocabRow; answer: Answer; tones: boolean }) {
+/** 채점 결과: 정답(한자·병음), 내 답, 다음 복습. 문제에 빈칸 예문이 없었을 때만 예문을 여기서 보여 준다 */
+function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer: Answer; tones: boolean; showExample: boolean }) {
   const { grade, text, overridden } = answer;
   const giveUp = !text;
   const meta = VERDICT_META[grade.verdict];
@@ -354,7 +458,7 @@ function Result({ item, answer, tones }: { item: ZhVocabRow; answer: Answer; ton
         {tones && <p className="mt-0.5 text-micro tabular text-subtle">{numberedPinyin(item.pinyin)}</p>}
       </div>
 
-      {item.examples[0] && (
+      {showExample && item.examples[0] && (
         <div className="mt-5 rounded-lg bg-surface-2 px-4 py-3 text-left">
           <p lang="zh-CN" className="text-body font-medium">{item.examples[0].hanzi}</p>
           <p className="mt-0.5 text-micro text-subtle">{item.examples[0].pinyin}</p>
