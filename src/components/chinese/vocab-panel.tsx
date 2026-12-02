@@ -21,7 +21,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { SectionTitle } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -33,7 +33,7 @@ import { SelectToVocab } from "./select-to-vocab";
 import { VocabTestSetup, shuffle } from "./vocab-test-setup";
 import { VocabTest } from "./vocab-test";
 import { STATUS_META, vocabStatus, wrongCount, type VocabStatus } from "@/lib/zh-review";
-import { todayKey } from "@/lib/utils";
+import { cn, todayKey } from "@/lib/utils";
 import { nonKoreanFields } from "@/lib/zh-lang";
 
 type Filter = "all" | ZhVocabKind;
@@ -253,42 +253,27 @@ export function VocabPanel({
         </SectionTitle>
 
         {items.length > 0 && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Segmented<Filter>
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: `전체 ${counts.all}` },
-                ...ZH_VOCAB_KINDS.map((k) => ({ value: k, label: `${ZH_VOCAB_KIND_LABEL[k]} ${counts[k]}` })),
-              ]}
-            />
-            <Select
-              value={status ?? ""}
-              onChange={(e) => setStatus((e.target.value || null) as StatusFilter | null)}
-              aria-label="외운 정도나 틀린 단어로 거르기"
-              className="sm:w-44"
-            >
-              <option value="">모든 상태</option>
-              {STATUS_ORDER.map((s) => (
-                <option key={s} value={s} disabled={!statusCounts[s] && status !== s}>
-                  {STATUS_META[s].label} {statusCounts[s]}
-                </option>
-              ))}
-              <optgroup label="오답">
-                <option value="wrong" disabled={!statusCounts.wrong && status !== "wrong"}>
-                  틀린 단어 {statusCounts.wrong} · 많이 틀린 순
-                </option>
-              </optgroup>
-            </Select>
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="한자, 병음, 뜻으로 찾기"
-                className="pl-9"
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Segmented<Filter>
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: `전체 ${counts.all}` },
+                  ...ZH_VOCAB_KINDS.map((k) => ({ value: k, label: `${ZH_VOCAB_KIND_LABEL[k]} ${counts[k]}` })),
+                ]}
               />
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+                <Input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="한자, 병음, 뜻으로 찾기"
+                  className="pl-9"
+                />
+              </div>
             </div>
+            <StatusChips value={status} counts={statusCounts} onChange={setStatus} />
           </div>
         )}
 
@@ -310,7 +295,9 @@ export function VocabPanel({
           />
         ) : filtered.length === 0 && items.length > 0 ? (
           <p className="rounded-lg border border-dashed border-border-strong/70 px-4 py-8 text-center text-caption text-muted">
-            조건에 맞는 항목이 없습니다.
+            {status === "wrong" && statusCounts.wrong === 0
+              ? "아직 시험에서 틀린 단어가 없어요. 단어 시험에서 틀리면 여기에 많이 틀린 순으로 모여요."
+              : "조건에 맞는 항목이 없습니다."}
           </p>
         ) : (
           <div ref={listTopRef} className="scroll-mt-16 space-y-4 md:scroll-mt-6">
@@ -346,6 +333,91 @@ export function VocabPanel({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * 목록 위 거르기: 외운 정도별·틀린 단어 칩. 개수가 바로 보이고, 누른 칩을 다시 누르면(또는 ✕) 풀린다.
+ * 0개인 상태는 숨긴다. 틀린 단어 칩은 0개여도 남겨 두어 어디에 모이는지 알 수 있게 한다.
+ */
+function StatusChips({
+  value,
+  counts,
+  onChange,
+}: {
+  value: StatusFilter | null;
+  counts: Record<StatusFilter, number>;
+  onChange: (v: StatusFilter | null) => void;
+}) {
+  const toggle = (v: StatusFilter) => onChange(value === v ? null : v);
+  const shown = STATUS_ORDER.filter((s) => counts[s] > 0 || value === s);
+  return (
+    // 칩이 많지 않아 옆으로 숨기지 않고 줄을 바꿔 다 보이게 한다
+    <div role="group" aria-label="외운 정도·틀린 단어로 거르기" className="flex flex-wrap items-center gap-1.5">
+      {shown.map((s) => (
+        <FilterChip
+          key={s}
+          on={value === s}
+          onClick={() => toggle(s)}
+          dot={STATUS_META[s].bar}
+          label={STATUS_META[s].label}
+          n={counts[s]}
+        />
+      ))}
+      {/* 줄이 바뀌는 휴대폰에서는 구분선이 줄 끝에 남지 않게 뺀다 */}
+      <span aria-hidden className="mx-1 hidden h-4 w-px shrink-0 bg-border-strong sm:block" />
+      <FilterChip
+        on={value === "wrong"}
+        onClick={() => toggle("wrong")}
+        dot="var(--danger)"
+        label="틀린 단어"
+        n={counts.wrong}
+        danger
+      />
+      {value === "wrong" && counts.wrong > 0 && (
+        <span className="shrink-0 whitespace-nowrap pl-1 text-micro text-subtle">많이 틀린 순</span>
+      )}
+    </div>
+  );
+}
+
+function FilterChip({
+  on,
+  onClick,
+  dot,
+  label,
+  n,
+  danger,
+}: {
+  on: boolean;
+  onClick: () => void;
+  dot: string;
+  label: string;
+  n: number;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      title={on ? "누르면 거르기를 풀어요" : undefined}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border pl-2.5 text-caption font-medium transition-colors",
+        on ? "pr-2" : "pr-3",
+        on
+          ? danger
+            ? "border-transparent bg-danger text-background"
+            : "border-transparent bg-primary text-primary-foreground"
+          : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground",
+      )}
+    >
+      {/* 칩이 칠해져도 점이 묻히지 않게 둘레를 두른다 */}
+      <span className="size-2 rounded-full ring-2 ring-surface" style={{ background: dot }} aria-hidden />
+      {label}
+      <span className={cn("tabular", on ? "opacity-70" : "text-subtle")}>{n}</span>
+      {on && <X className="size-3.5 opacity-70" aria-hidden />}
+    </button>
   );
 }
 
