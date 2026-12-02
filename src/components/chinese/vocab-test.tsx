@@ -6,7 +6,7 @@ import type { ZhVocabRow } from "@/lib/types";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useReviewZhVocab } from "@/lib/query/hooks";
-import { nextKnowLabel, STATUS_META, vocabStatus } from "@/lib/zh-review";
+import { nextKnowLabel, STATUS_META, vocabStatus, wrongCount, wrongOrdinal } from "@/lib/zh-review";
 import { findCloze, gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -120,7 +120,15 @@ function Verdict({ item, answer, onOverride, nextButton }: { item: ZhVocabRow; a
           </span>
         </span>
         <div className="min-w-0">
-          <p className={cn("text-[1.1875rem] font-bold leading-tight", ui.text)}>{ui.title}</p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={cn("text-[1.1875rem] font-bold leading-tight", ui.text)}>{ui.title}</span>
+            {outcome !== "correct" && (
+              // 이번 결과가 저장되면 몇 번째로 틀린 건지
+              <span className="rounded-full bg-danger px-2 py-0.5 text-micro font-bold text-background tabular">
+                {wrongOrdinal(wrongCount(item) + 1)}
+              </span>
+            )}
+          </p>
           <p className="mt-0.5 truncate text-caption text-foreground/75">{sub}</p>
         </div>
       </div>
@@ -222,7 +230,8 @@ export function VocabTest({
   const commit = React.useCallback(
     (id: string, a: Answer) => {
       review.mutate(
-        { id, action: passed(a) ? "know" : "again" },
+        // 틀리면 외우는 중으로 옮기고 틀린 횟수를 하나 올린다
+        { id, action: passed(a) ? "know" : "miss" },
         { onError: (e) => toast.push({ tone: "error", title: "결과를 저장하지 못했습니다", description: e.message }) },
       );
     },
@@ -419,6 +428,15 @@ function Question({
           {item.part_of_speech && item.part_of_speech !== ZH_VOCAB_KIND_LABEL[item.kind] && ` · ${item.part_of_speech}`}
         </span>
         <span className={cn("rounded-full px-2 py-0.5 font-semibold", STATUS_META[status].tone)}>{STATUS_META[status].short}</span>
+        {wrongCount(item) > 0 && (
+          <span
+            className="inline-flex items-center gap-0.5 rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger tabular"
+            title="지금까지 시험에서 틀린 횟수"
+          >
+            <X className="size-3" strokeWidth={3} />
+            틀림 {wrongCount(item)}회
+          </span>
+        )}
       </div>
       {list.length > 1 ? (
         // 뜻이 여러 개면 번호 칸을 두고 왼쪽 정렬: 둘째 줄도 글머리에 맞춰 떨어진다
@@ -625,7 +643,7 @@ function Finished({
           정답률 {rate}%{toneOnly > 0 && ` · 성조만 틀린 문제 ${toneOnly}개`}
         </p>
         <p className="mx-auto mt-2 max-w-xs text-caption text-subtle">
-          맞은 단어는 다음 복습 날짜로, 틀린 단어는 외우는 중으로 옮겼어요.
+          맞은 단어는 다음 복습 날짜로, 틀린 단어는 외우는 중으로 옮기고 틀린 횟수를 남겼어요.
         </p>
       </div>
 
@@ -642,8 +660,13 @@ function Finished({
                     <span className="block text-caption text-muted">{q.pinyin}</span>
                     <span className="block truncate text-micro text-subtle">{q.meaning}</span>
                   </span>
-                  <span className={cn("shrink-0 text-micro", a.grade.verdict === "tone" ? "text-warning" : "text-danger")}>
-                    {a.text ? (a.grade.verdict === "tone" ? "성조" : a.text) : "모름"}
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 self-center">
+                    <span className={cn("text-micro", a.grade.verdict === "tone" ? "text-warning" : "text-danger")}>
+                      {a.text ? (a.grade.verdict === "tone" ? "성조" : a.text) : "모름"}
+                    </span>
+                    <span className="rounded-full bg-danger-soft px-1.5 text-[0.625rem] font-semibold text-danger tabular">
+                      {wrongOrdinal(wrongCount(q) + 1)}
+                    </span>
                   </span>
                 </li>
               );

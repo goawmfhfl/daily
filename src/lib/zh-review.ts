@@ -2,26 +2,31 @@ import { addDaysKey } from "@/lib/utils";
 
 /**
  * 단어장 복습 규칙 (서버·클라이언트가 같은 함수로 계산해 낙관적 업데이트와 결과가 같다).
- * 단어 시험에서 맞히면(know) 다음 복습 날짜로, 틀리면(again) 외우는 중으로 간다.
- * 카드에서 직접 "외웠어요 / 다시 외우기"를 눌러도 같은 규칙을 쓴다.
+ * 단어 시험에서 맞히면(know) 다음 복습 날짜로, 틀리면(miss) 외우는 중으로 가고 틀린 횟수가 하나 는다.
+ * 카드에서 직접 "외웠어요 / 아직 · 다시 외우기(again)"를 눌러도 같은 규칙을 쓰지만, 스스로 고른 거라 틀린 횟수는 세지 않는다.
  */
 
 /** 외움 단계별 다음 복습까지의 일수. stage 1 → 1일 … stage 6 → 90일 */
 export const REVIEW_INTERVALS = [1, 3, 7, 14, 30, 90] as const;
 export const MASTERED_STAGE = 7;
 
-export type ReviewAction = "know" | "again" | "reset" | "master";
-export const REVIEW_ACTIONS = ["know", "again", "reset", "master"] as const;
+export type ReviewAction = "know" | "again" | "miss" | "reset" | "master";
+export const REVIEW_ACTIONS = ["know", "again", "miss", "reset", "master"] as const;
 
 export interface ReviewFields {
   stage: number;
   due_on: string | null;
   review_count: number;
   last_reviewed_at: string | null;
+  /** 단어 시험에서 틀린 횟수 (맞혀도 줄지 않는다) */
+  wrong_count: number;
+  last_wrong_at: string | null;
 }
 
 export function applyReview(cur: ReviewFields, action: ReviewAction, today: string, now = new Date()): ReviewFields {
   const at = now.toISOString();
+  // 기기에 저장된 옛 목록에는 틀린 횟수가 없을 수 있다
+  const wrong = { wrong_count: cur.wrong_count ?? 0, last_wrong_at: cur.last_wrong_at ?? null };
   switch (action) {
     case "know": {
       const stage = Math.min(cur.stage + 1, MASTERED_STAGE);
@@ -30,16 +35,37 @@ export function applyReview(cur: ReviewFields, action: ReviewAction, today: stri
         due_on: stage >= MASTERED_STAGE ? null : addDaysKey(today, REVIEW_INTERVALS[stage - 1]),
         review_count: cur.review_count + 1,
         last_reviewed_at: at,
+        ...wrong,
       };
     }
     case "again":
-      // 틀리면 처음 단계로. 외우는 중 묶음에 남아 다시 시험에 나온다
-      return { stage: 0, due_on: today, review_count: cur.review_count + 1, last_reviewed_at: at };
+      // 처음 단계로. 외우는 중 묶음에 남아 다시 시험에 나온다
+      return { stage: 0, due_on: today, review_count: cur.review_count + 1, last_reviewed_at: at, ...wrong };
+    case "miss":
+      // 시험에서 틀림: again 과 같고 틀린 횟수를 남긴다
+      return {
+        stage: 0,
+        due_on: today,
+        review_count: cur.review_count + 1,
+        last_reviewed_at: at,
+        wrong_count: wrong.wrong_count + 1,
+        last_wrong_at: at,
+      };
     case "master":
-      return { stage: MASTERED_STAGE, due_on: null, review_count: cur.review_count, last_reviewed_at: at };
+      return { stage: MASTERED_STAGE, due_on: null, review_count: cur.review_count, last_reviewed_at: at, ...wrong };
     case "reset":
-      return { stage: 0, due_on: null, review_count: 0, last_reviewed_at: null };
+      return { stage: 0, due_on: null, review_count: 0, last_reviewed_at: null, wrong_count: 0, last_wrong_at: null };
   }
+}
+
+/** 틀린 횟수 (기기에 저장된 옛 목록엔 없을 수 있어 0으로) */
+export function wrongCount(v: Pick<ReviewFields, "wrong_count">) {
+  return v.wrong_count ?? 0;
+}
+
+/** 이번이 몇 번째로 틀린 건지 (1번째는 "처음") */
+export function wrongOrdinal(n: number) {
+  return n <= 1 ? "처음 틀림" : `${n}번째 틀림`;
 }
 
 export type VocabStatus = "new" | "learning" | "due" | "scheduled" | "mastered";

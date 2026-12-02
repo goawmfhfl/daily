@@ -32,13 +32,16 @@ import { VocabCard } from "./vocab-card";
 import { SelectToVocab } from "./select-to-vocab";
 import { VocabTestSetup, shuffle } from "./vocab-test-setup";
 import { VocabTest } from "./vocab-test";
-import { STATUS_META, vocabStatus, type VocabStatus } from "@/lib/zh-review";
+import { STATUS_META, vocabStatus, wrongCount, type VocabStatus } from "@/lib/zh-review";
 import { todayKey } from "@/lib/utils";
 import { nonKoreanFields } from "@/lib/zh-lang";
 
 type Filter = "all" | ZhVocabKind;
 
 const STATUS_ORDER: VocabStatus[] = ["new", "learning", "due", "scheduled", "mastered"];
+
+/** 목록 거르기: 외운 정도 하나, 또는 시험에서 틀린 적 있는 단어(많이 틀린 순) */
+type StatusFilter = VocabStatus | "wrong";
 
 /** 단어장 한 쪽에 보여 줄 카드 수 */
 const PAGE_SIZE = 20;
@@ -64,7 +67,7 @@ export function VocabPanel({
   const [text, setText] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [q, setQ] = React.useState("");
-  const [status, setStatus] = React.useState<VocabStatus | null>(null);
+  const [status, setStatus] = React.useState<StatusFilter | null>(null);
   /** 진행 중인 단어 시험 (시작할 때 문제 순서를 고정) */
   const [session, setSession] = React.useState<{ key: number; queue: string[]; tones: boolean } | null>(null);
   const today = useToday() ?? todayKey();
@@ -147,9 +150,9 @@ export function VocabPanel({
 
   const filtered = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return items.filter((v) => {
+    const list = items.filter((v) => {
       if (filter !== "all" && v.kind !== filter) return false;
-      if (status && vocabStatus(v, today) !== status) return false;
+      if (status === "wrong" ? wrongCount(v) === 0 : status && vocabStatus(v, today) !== status) return false;
       if (!needle) return true;
       return (
         v.hanzi.includes(needle) ||
@@ -158,6 +161,11 @@ export function VocabPanel({
         v.input.toLowerCase().includes(needle)
       );
     });
+    // 틀린 단어는 많이 틀린 순, 같으면 최근에 틀린 순
+    if (status === "wrong") {
+      list.sort((a, b) => wrongCount(b) - wrongCount(a) || (b.last_wrong_at ?? "").localeCompare(a.last_wrong_at ?? ""));
+    }
+    return list;
   }, [items, filter, q, status, today]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -174,8 +182,11 @@ export function VocabPanel({
   }
 
   const statusCounts = React.useMemo(() => {
-    const c: Record<VocabStatus, number> = { new: 0, learning: 0, due: 0, scheduled: 0, mastered: 0 };
-    for (const v of items) c[vocabStatus(v, today)] += 1;
+    const c: Record<StatusFilter, number> = { new: 0, learning: 0, due: 0, scheduled: 0, mastered: 0, wrong: 0 };
+    for (const v of items) {
+      c[vocabStatus(v, today)] += 1;
+      if (wrongCount(v) > 0) c.wrong += 1;
+    }
     return c;
   }, [items, today]);
 
@@ -253,9 +264,9 @@ export function VocabPanel({
             />
             <Select
               value={status ?? ""}
-              onChange={(e) => setStatus((e.target.value || null) as VocabStatus | null)}
-              aria-label="외운 정도로 거르기"
-              className="sm:w-40"
+              onChange={(e) => setStatus((e.target.value || null) as StatusFilter | null)}
+              aria-label="외운 정도나 틀린 단어로 거르기"
+              className="sm:w-44"
             >
               <option value="">모든 상태</option>
               {STATUS_ORDER.map((s) => (
@@ -263,6 +274,11 @@ export function VocabPanel({
                   {STATUS_META[s].label} {statusCounts[s]}
                 </option>
               ))}
+              <optgroup label="오답">
+                <option value="wrong" disabled={!statusCounts.wrong && status !== "wrong"}>
+                  틀린 단어 {statusCounts.wrong} · 많이 틀린 순
+                </option>
+              </optgroup>
             </Select>
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />

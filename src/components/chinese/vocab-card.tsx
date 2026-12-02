@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Check, ChevronDown, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import type { ZhVocabRow } from "@/lib/types";
 import { cn, relativeDayLabel, todayKey } from "@/lib/utils";
 import { useDeleteZhVocab, useRegenerateZhVocab, useRegeneratingIds, useReviewZhVocab } from "@/lib/query/hooks";
 import { nonKoreanFields } from "@/lib/zh-lang";
 import { Spinner } from "@/components/ui/spinner";
-import { dueLabel, isStudyToday, nextKnowLabel, STATUS_META, vocabStatus, type ReviewAction } from "@/lib/zh-review";
+import { dueLabel, isStudyToday, nextKnowLabel, STATUS_META, vocabStatus, wrongCount, type ReviewAction } from "@/lib/zh-review";
 import { StageDots } from "./stage-dots";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export const VocabCard = React.forwardRef<
   const notKorean = canRegen && nonKoreanFields(item).length > 0;
   const status = vocabStatus(item, today);
   const meta = STATUS_META[status];
+  const wrong = wrongCount(item);
 
   function mark(action: ReviewAction, done?: string) {
     review.mutate(
@@ -75,34 +76,49 @@ export const VocabCard = React.forwardRef<
       aria-busy={regenerating || undefined}
     >
       <div className="px-5 pt-4">
-        <div className="flex items-center gap-2">
-          <Badge tone={KIND_TONE[item.kind]}>{ZH_VOCAB_KIND_LABEL[item.kind]}</Badge>
-          <span className={cn("rounded-full px-2 py-0.5 text-micro font-semibold", meta.tone)}>{meta.short}</span>
-          {item.part_of_speech && <span className="text-micro text-subtle">{item.part_of_speech}</span>}
-          <span className="ml-auto text-micro text-subtle">
-            {relativeDayLabel(todayKey(new Date(item.created_at)), todayKey())}
-          </span>
-          <CardHideToggle hide={hide} onToggle={toggleHide} />
-          {canRegen && (
+        {/* 좁은 화면에서 표시가 많으면 글자를 쪼개지 않고 다음 줄로 넘긴다 (오른쪽 버튼은 첫 줄에) */}
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap pt-1">
+            <Badge tone={KIND_TONE[item.kind]}>{ZH_VOCAB_KIND_LABEL[item.kind]}</Badge>
+            <span className={cn("rounded-full px-2 py-0.5 text-micro font-semibold", meta.tone)}>{meta.short}</span>
+            {wrong > 0 && (
+              // 단어 시험에서 틀린 횟수. 맞혀도 줄지 않는다
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full bg-danger-soft px-2 py-0.5 text-micro font-semibold text-danger tabular"
+                title={`시험에서 ${wrong}번 틀림${item.last_wrong_at ? ` · 마지막 ${relativeDayLabel(todayKey(new Date(item.last_wrong_at)), todayKey())}` : ""}`}
+              >
+                <X className="size-3" strokeWidth={3} />
+                틀림 {wrong}회
+              </span>
+            )}
+            {item.part_of_speech && <span className="text-micro text-subtle">{item.part_of_speech}</span>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="whitespace-nowrap text-micro text-subtle">
+              {relativeDayLabel(todayKey(new Date(item.created_at)), todayKey())}
+            </span>
+            <CardHideToggle hide={hide} onToggle={toggleHide} />
+            {canRegen && (
+              <button
+                type="button"
+                onClick={regenerate}
+                disabled={regenerating}
+                aria-label="카드 다시 만들기"
+                title="뜻·해석·예문을 AI로 다시 만들기"
+                className="rounded-md p-1.5 text-subtle transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-60"
+              >
+                {regenerating ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
+              </button>
+            )}
             <button
               type="button"
-              onClick={regenerate}
-              disabled={regenerating}
-              aria-label="카드 다시 만들기"
-              title="뜻·해석·예문을 AI로 다시 만들기"
-              className="rounded-md p-1.5 text-subtle transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-60"
+              onClick={() => setConfirm(true)}
+              aria-label="삭제"
+              className="-mr-1.5 rounded-md p-1.5 text-subtle transition-colors hover:bg-surface-2 hover:text-danger"
             >
-              {regenerating ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
+              <Trash2 className="size-3.5" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setConfirm(true)}
-            aria-label="삭제"
-            className="-mr-1.5 rounded-md p-1.5 text-subtle transition-colors hover:bg-surface-2 hover:text-danger"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
+          </div>
         </div>
 
         {/* 뜻·해석이 한국어로 만들어지지 않은 카드 */}

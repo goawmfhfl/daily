@@ -9,7 +9,7 @@ const Review = z.object({
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-/** PATCH /api/zh-vocab/[id] — 암기 체크: 외웠어요 / 아직 / 처음부터 / 완전히 외움 */
+/** PATCH /api/zh-vocab/[id] — 암기 체크: 외웠어요 / 아직 / 시험에서 틀림(틀린 횟수 +1) / 처음부터 / 완전히 외움 */
 export const PATCH = handler(async (req, { params }) => {
   const { id } = await params;
   const { supabase } = await requireUser();

@@ -259,6 +259,9 @@ export interface ZhVocabRow {
   due_on: string | null;
   review_count: number;
   last_reviewed_at: string | null;
+  /** 단어 시험에서 틀린 횟수 ("모르겠어요" 포함). 맞혀도 줄지 않는다 */
+  wrong_count: number;
+  last_wrong_at: string | null;
   created_at: string;
 }
 
