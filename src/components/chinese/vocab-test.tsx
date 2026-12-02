@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Check, CircleHelp, RotateCcw, Trophy, X } from "lucide-react";
+import { ArrowRight, Check, CircleHelp, Lightbulb, RotateCcw, Trophy, X, type LucideIcon } from "lucide-react";
 import type { ZhVocabRow } from "@/lib/types";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,121 @@ interface Answer {
 }
 
 const passed = (a: Answer) => a.overridden || a.grade.verdict === "correct";
+
+/** 화면에 보여 줄 결과: 정답 · 성조만 틀림 · 오답 · 모르겠어요 */
+type Outcome = "correct" | "tone" | "wrong" | "giveup";
+function outcomeOf(a: Answer): Outcome {
+  if (passed(a)) return "correct";
+  if (!a.text) return "giveup";
+  return a.grade.verdict === "tone" ? "tone" : "wrong";
+}
+
+const OUTCOME_UI: Record<
+  Outcome,
+  { title: string; icon: LucideIcon; panel: string; text: string; solid: string; seg: string; glow: string }
+> = {
+  correct: {
+    title: "정답이에요!",
+    icon: Check,
+    panel: "border-success bg-success-soft",
+    text: "text-success",
+    solid: "bg-success text-background hover:opacity-90",
+    seg: "bg-success",
+    glow: "var(--success)",
+  },
+  tone: {
+    title: "아깝다, 성조가 달라요",
+    icon: CircleHelp,
+    panel: "border-warning bg-warning-soft",
+    text: "text-warning",
+    solid: "bg-warning text-background hover:opacity-90",
+    seg: "bg-warning",
+    glow: "var(--warning)",
+  },
+  wrong: {
+    title: "틀렸어요",
+    icon: X,
+    panel: "border-danger bg-danger-soft",
+    text: "text-danger",
+    solid: "bg-danger text-background hover:opacity-90",
+    seg: "bg-danger",
+    glow: "var(--danger)",
+  },
+  giveup: {
+    title: "정답을 확인해 보세요",
+    icon: Lightbulb,
+    panel: "border-border-strong bg-surface-2",
+    text: "text-foreground",
+    solid: "bg-primary text-primary-foreground hover:opacity-90",
+    seg: "bg-danger/60",
+    glow: "var(--fg-subtle)",
+  },
+};
+
+/** 정답일 때 아이콘 둘레로 튀는 작은 점들 */
+function Burst() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2;
+        const r = i % 2 ? 26 : 34;
+        return (
+          <span
+            key={i}
+            className={cn(
+              "absolute left-1/2 top-1/2 -ml-[3px] -mt-[3px] size-1.5 rounded-full opacity-0 motion-safe:animate-burst",
+              i % 3 === 0 ? "bg-accent" : "bg-success",
+            )}
+            style={{ "--dx": `${Math.cos(a) * r}px`, "--dy": `${Math.sin(a) * r}px`, animationDelay: "120ms" } as React.CSSProperties}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+/** 채점 직후 아래 막대: 결과를 색·아이콘·말로 크게 보여 주고 다음으로 */
+function Verdict({ item, answer, onOverride, nextButton }: { item: ZhVocabRow; answer: Answer; onOverride: () => void; nextButton: React.ReactNode }) {
+  const outcome = outcomeOf(answer);
+  const ui = OUTCOME_UI[outcome];
+  const Icon = ui.icon;
+  const sub =
+    outcome === "correct"
+      ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${nextKnowLabel(item.stage)} 다시 나와요`
+      : outcome === "giveup"
+        ? "외우는 중으로 옮겨서 다시 나와요"
+        : outcome === "tone"
+          ? `칠한 음절의 성조를 확인하세요 · 내 답 ${answer.text}`
+          : `내 답 ${answer.text} · 외우는 중으로 옮겨요`;
+  return (
+    <div className={cn("border-t-2 px-4 py-4 safe-bottom transition-colors sm:px-5 motion-safe:animate-rise", ui.panel)}>
+      <div
+        key={outcome}
+        role="status"
+        className={cn("mb-3 flex items-center gap-3", (outcome === "wrong" || outcome === "tone") && "motion-safe:animate-shake")}
+      >
+        <span className="relative flex size-11 shrink-0 items-center justify-center">
+          {outcome === "correct" && <Burst />}
+          <span className={cn("relative flex size-11 items-center justify-center rounded-full motion-safe:animate-pop-in", ui.solid)}>
+            <Icon className="size-6" strokeWidth={3} />
+          </span>
+        </span>
+        <div className="min-w-0">
+          <p className={cn("text-[1.1875rem] font-bold leading-tight", ui.text)}>{ui.title}</p>
+          <p className="mt-0.5 truncate text-caption text-foreground/75">{sub}</p>
+        </div>
+      </div>
+      <div className={cn("grid gap-2", outcome !== "correct" ? "grid-cols-[auto_1fr]" : "grid-cols-1")}>
+        {outcome !== "correct" && (
+          <Button variant="ghost" size="lg" className="h-12" onClick={onOverride}>
+            <Check className="size-4" /> 맞은 걸로 할게요
+          </Button>
+        )}
+        {nextButton}
+      </div>
+    </div>
+  );
+}
 
 /** "1) … 2) …" 처럼 이어 쓴 뜻을 뜻풀이 하나씩 나눈다 */
 function senses(m: string) {
@@ -147,7 +262,18 @@ export function VocabTest({
       }}
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground backdrop:bg-black/50 open:animate-fade-in sm:m-auto sm:h-[min(44rem,92dvh)] sm:w-[min(40rem,94vw)] sm:rounded-2xl sm:border sm:border-border sm:shadow-lg"
     >
-      <div className="flex h-full flex-col">
+      <div className="relative flex h-full flex-col overflow-hidden">
+        {current && item && (
+          // 채점하는 순간 화면 아래에서 결과 색이 한 번 번진다
+          <div
+            key={`${pos}:${outcomeOf(current)}`}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-10 opacity-0 motion-safe:animate-flash"
+            style={{
+              background: `radial-gradient(130% 75% at 50% 100%, color-mix(in oklab, ${OUTCOME_UI[outcomeOf(current)].glow} 30%, transparent), transparent 70%)`,
+            }}
+          />
+        )}
         <header className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-caption font-semibold">
@@ -157,12 +283,30 @@ export function VocabTest({
               </span>
             </p>
             <div className="mt-1.5 flex items-center gap-2">
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-3">
-                <div
-                  className="h-full rounded-full bg-accent transition-[width] duration-300"
-                  style={{ width: `${total ? (answered / total) * 100 : 0}%` }}
-                />
-              </div>
+              {total <= 60 ? (
+                // 문제마다 한 칸: 맞으면 초록, 성조만 틀리면 노랑, 틀리면 빨강
+                <div className="flex h-1.5 flex-1 gap-[2px]" aria-hidden>
+                  {questions.map((q, i) => {
+                    const a = i === pos ? current : answers.get(q.id);
+                    return (
+                      <span
+                        key={q.id}
+                        className={cn(
+                          "h-full min-w-0 flex-1 rounded-full transition-colors duration-300",
+                          a ? OUTCOME_UI[outcomeOf(a)].seg : i === pos ? "bg-foreground/35" : "bg-surface-3",
+                        )}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-3">
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-300"
+                    style={{ width: `${total ? (answered / total) * 100 : 0}%` }}
+                  />
+                </div>
+              )}
               <span className="text-micro tabular text-subtle">
                 {Math.min(pos + 1, total)}/{total}
               </span>
@@ -187,8 +331,24 @@ export function VocabTest({
               {current && <Result item={item} answer={current} tones={tones} showExample={!cloze} />}
             </div>
 
+            {current ? (
+              <Verdict
+                key={pos}
+                item={item}
+                answer={current}
+                onOverride={() => {
+                  setCurrent({ ...current, overridden: true });
+                  nextRef.current?.focus();
+                }}
+                nextButton={
+                  <Button ref={nextRef} size="lg" className={cn("h-12 font-semibold", OUTCOME_UI[outcomeOf(current)].solid)} onClick={next}>
+                    {pos + 1 >= total ? "결과 보기" : "다음"} <ArrowRight className="size-4" />
+                    <kbd className="ml-1 hidden text-micro opacity-70 sm:inline">Enter</kbd>
+                  </Button>
+                }
+              />
+            ) : (
             <footer className="border-t border-border px-4 py-4 safe-bottom sm:px-5">
-              {!current ? (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -222,28 +382,8 @@ export function VocabTest({
                     </Button>
                   </div>
                 </form>
-              ) : (
-                <div className={cn("grid gap-2", !passed(current) ? "grid-cols-[auto_1fr]" : "grid-cols-1")}>
-                  {!passed(current) && (
-                    <Button
-                      variant="ghost"
-                      size="lg"
-                      className="h-12"
-                      onClick={() => {
-                        setCurrent({ ...current, overridden: true });
-                        nextRef.current?.focus();
-                      }}
-                    >
-                      <Check className="size-4" /> 맞은 걸로 할게요
-                    </Button>
-                  )}
-                  <Button ref={nextRef} variant="accent" size="lg" className="h-12" onClick={next}>
-                    {pos + 1 >= total ? "결과 보기" : "다음"} <ArrowRight className="size-4" />
-                    <kbd className="ml-1 hidden text-micro opacity-70 sm:inline">Enter</kbd>
-                  </Button>
-                </div>
-              )}
             </footer>
+            )}
           </>
         )}
       </div>
@@ -402,46 +542,29 @@ function ClozeExample({ cloze, revealed, showPinyin }: { cloze: Cloze; revealed:
   );
 }
 
-const VERDICT_META = {
-  correct: { label: "정답", icon: Check, tone: "bg-success-soft text-success" },
-  tone: { label: "성조가 달라요", icon: CircleHelp, tone: "bg-warning-soft text-warning" },
-  wrong: { label: "오답", icon: X, tone: "bg-danger-soft text-danger" },
-} as const;
-
-/** 채점 결과: 정답(한자·병음), 내 답, 다음 복습. 문제에 빈칸 예문이 없었을 때만 예문을 여기서 보여 준다 */
+/** 채점 결과(본문): 정답 한자와 병음. 맞았는지는 아래 막대가 크게 알려 준다. 빈칸 예문이 없던 문제만 예문을 여기서 보여 준다 */
 function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer: Answer; tones: boolean; showExample: boolean }) {
-  const { grade, text, overridden } = answer;
-  const giveUp = !text;
-  const meta = VERDICT_META[grade.verdict];
-  const Icon = overridden ? Check : meta.icon;
-  const ok = passed(answer);
-  const miss = new Set(grade.toneMiss);
+  const outcome = outcomeOf(answer);
+  const miss = new Set(answer.grade.toneMiss);
   // 공백으로 나눈 병음 조각마다 번호를 매겨 성조가 다른 음절을 칠한다 (채점과 같은 번호)
   const parts: { text: string; chunk: number }[] = [];
   let n = 0;
   for (const text of item.pinyin.split(/(\s+)/)) parts.push({ text, chunk: text.trim() ? n++ : -1 });
 
   return (
-    <div className="mx-auto mt-6 w-full max-w-md animate-fade-up" aria-live="polite">
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <span
+    <div className="mx-auto mt-6 w-full max-w-md animate-fade-up">
+      <div className="text-center" lang="zh-CN">
+        <p lang="ko" className={cn("text-micro font-semibold", OUTCOME_UI[outcome].text)}>
+          정답
+        </p>
+        <p
+          key={outcome}
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
-            overridden ? VERDICT_META.correct.tone : meta.tone,
+            "mt-1 inline-block font-medium tracking-wide",
+            item.hanzi.length > 8 ? "text-[1.5rem] leading-snug" : "text-[2.5rem] leading-tight",
+            outcome === "correct" ? "text-success motion-safe:animate-pop-in" : "text-foreground",
           )}
         >
-          <Icon className="size-3.5" strokeWidth={2.5} />
-          {overridden ? "맞은 걸로 했어요" : giveUp ? "정답은" : meta.label}
-        </span>
-        {!giveUp && grade.verdict !== "correct" && (
-          <span className={cn("text-caption text-muted", grade.verdict === "wrong" && !overridden && "line-through decoration-danger/60")}>
-            {text}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-5 text-center" lang="zh-CN">
-        <p className={cn("font-medium tracking-wide", item.hanzi.length > 8 ? "text-[1.5rem] leading-snug" : "text-[2.5rem] leading-tight")}>
           {item.hanzi}
         </p>
         <p className="mt-1.5 text-body text-muted">
@@ -467,13 +590,7 @@ function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer
       )}
 
       <p className="mt-4 flex items-center justify-center gap-2 text-micro text-subtle">
-        {ok ? (
-          <>
-            <StageDots stage={Math.min(item.stage + 1, 7)} /> {nextKnowLabel(item.stage)} 다시 나와요
-          </>
-        ) : (
-          "외우는 중으로 옮겨서 다시 나와요"
-        )}
+        <StageDots stage={outcome === "correct" ? Math.min(item.stage + 1, 7) : 0} />
       </p>
     </div>
   );
