@@ -21,6 +21,15 @@ interface Answer {
 
 const passed = (a: Answer) => a.overridden || a.grade.verdict === "correct";
 
+/**
+ * 복습 날짜가 아직인 단어(틀린 단어만 시험에서 나온 외움·완전히 외움)는 맞혀도 일정을 앞당기지 않는다.
+ * 미리 맞힌 걸로 단계를 올리면 실제로 잊을 때쯤보다 훨씬 늦게 다시 나온다.
+ */
+function keepsSchedule(item: ZhVocabRow, today: string) {
+  const s = vocabStatus(item, today);
+  return s === "scheduled" || s === "mastered";
+}
+
 /** 화면에 보여 줄 결과: 정답 · 성조만 틀림 · 오답 · 모르겠어요 */
 type Outcome = "correct" | "tone" | "wrong" | "giveup";
 function outcomeOf(a: Answer): Outcome {
@@ -94,13 +103,26 @@ function Burst() {
 }
 
 /** 채점 직후 아래 막대: 결과를 색·아이콘·말로 크게 보여 주고 다음으로 */
-function Verdict({ item, answer, onOverride, nextButton }: { item: ZhVocabRow; answer: Answer; onOverride: () => void; nextButton: React.ReactNode }) {
+function Verdict({
+  item,
+  answer,
+  keep,
+  onOverride,
+  nextButton,
+}: {
+  item: ZhVocabRow;
+  answer: Answer;
+  /** 맞혀도 복습 일정을 그대로 두는 단어 */
+  keep: boolean;
+  onOverride: () => void;
+  nextButton: React.ReactNode;
+}) {
   const outcome = outcomeOf(answer);
   const ui = OUTCOME_UI[outcome];
   const Icon = ui.icon;
   const sub =
     outcome === "correct"
-      ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${nextKnowLabel(item.stage)} 다시 나와요`
+      ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${keep ? "복습 일정은 그대로예요" : `${nextKnowLabel(item.stage)} 다시 나와요`}`
       : outcome === "giveup"
         ? "외우는 중으로 옮겨서 다시 나와요"
         : outcome === "tone"
@@ -228,14 +250,17 @@ export function VocabTest({
   }, [current, pos]);
 
   const commit = React.useCallback(
-    (id: string, a: Answer) => {
+    (v: ZhVocabRow, a: Answer) => {
+      const ok = passed(a);
+      // 복습 날짜가 아직인 단어를 맞히면 아무것도 바꾸지 않는다
+      if (ok && keepsSchedule(v, today)) return;
       review.mutate(
         // 틀리면 외우는 중으로 옮기고 틀린 횟수를 하나 올린다
-        { id, action: passed(a) ? "know" : "miss" },
+        { id: v.id, action: ok ? "know" : "miss" },
         { onError: (e) => toast.push({ tone: "error", title: "결과를 저장하지 못했습니다", description: e.message }) },
       );
     },
-    [review, toast],
+    [review, toast, today],
   );
 
   function check(answer: string) {
@@ -246,7 +271,7 @@ export function VocabTest({
 
   function next() {
     if (!item || !current) return;
-    commit(item.id, current);
+    commit(item, current);
     setAnswers((m) => new Map(m).set(item.id, current));
     setCurrent(null);
     setText("");
@@ -255,7 +280,7 @@ export function VocabTest({
 
   function close() {
     // 채점만 하고 닫아도 그 문제 결과는 저장한다
-    if (item && current) commit(item.id, current);
+    if (item && current) commit(item, current);
     onClose();
   }
 
@@ -330,6 +355,7 @@ export function VocabTest({
           <Finished
             questions={questions}
             answers={answers}
+            today={today}
             onClose={close}
             onRetry={() => onRetry(questions.filter((q) => !passedOf(answers.get(q.id))).map((q) => q.id))}
           />
@@ -345,6 +371,7 @@ export function VocabTest({
                 key={pos}
                 item={item}
                 answer={current}
+                keep={keepsSchedule(item, today)}
                 onOverride={() => {
                   setCurrent({ ...current, overridden: true });
                   nextRef.current?.focus();
@@ -617,11 +644,13 @@ function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer
 function Finished({
   questions,
   answers,
+  today,
   onClose,
   onRetry,
 }: {
   questions: ZhVocabRow[];
   answers: Map<string, Answer>;
+  today: string;
   onClose: () => void;
   onRetry: () => void;
 }) {
@@ -629,6 +658,8 @@ function Finished({
   const right = questions.length - missed.length;
   const toneOnly = missed.filter((q) => answers.get(q.id)?.grade.verdict === "tone").length;
   const rate = questions.length ? Math.round((right / questions.length) * 100) : 0;
+  /** 맞혔지만 복습 날짜가 아직이라 일정을 그대로 둔 단어 */
+  const kept = questions.filter((q) => passedOf(answers.get(q.id)) && keepsSchedule(q, today)).length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8 animate-fade-up">
@@ -644,6 +675,7 @@ function Finished({
         </p>
         <p className="mx-auto mt-2 max-w-xs text-caption text-subtle">
           맞은 단어는 다음 복습 날짜로, 틀린 단어는 외우는 중으로 옮기고 틀린 횟수를 남겼어요.
+          {kept > 0 && ` 복습 날짜가 아직인 ${kept}개는 일정을 그대로 뒀어요.`}
         </p>
       </div>
 
