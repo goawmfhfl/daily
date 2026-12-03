@@ -37,7 +37,7 @@ import type {
   FactorInsightResponse,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
-import { applyReview, type ReviewAction } from "@/lib/zh-review";
+import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
 import type { WeatherNow } from "@/lib/weather";
 import type { ConfirmedTag } from "@/components/write/tag-confirm";
 import { qk } from "./keys";
@@ -850,6 +850,33 @@ export function useReviewZhVocab() {
     onSuccess: (item) => patch(item.id, () => item),
     onError: (_e, { id }, ctx) => {
       if (ctx?.before) patch(id, () => ctx.before!);
+    },
+  });
+}
+
+/** 외우지 않음 단어 여러 개를 한 번에 외우는 중으로 (외우기 시작) */
+export function useStartZhVocab() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      api<{ items: ZhVocabRow[] }>("/api/zh-vocab/start", { method: "POST", body: { ids, today: todayKey() } }).then(
+        (r) => r.items,
+      ),
+    onMutate: (ids) => {
+      const before = qc.getQueryData<ZhVocabRow[]>(qk.zhVocab);
+      const set = new Set(ids);
+      const fields = startFields(todayKey());
+      qc.setQueryData<ZhVocabRow[]>(qk.zhVocab, (list) =>
+        list?.map((v) => (set.has(v.id) && v.stage === 0 && v.review_count === 0 ? { ...v, ...fields } : v)),
+      );
+      return { before };
+    },
+    onSuccess: (items) => {
+      const byId = new Map(items.map((v) => [v.id, v]));
+      qc.setQueryData<ZhVocabRow[]>(qk.zhVocab, (list) => list?.map((v) => byId.get(v.id) ?? v));
+    },
+    onError: (_e, _ids, ctx) => {
+      if (ctx?.before) qc.setQueryData(qk.zhVocab, ctx.before);
     },
   });
 }

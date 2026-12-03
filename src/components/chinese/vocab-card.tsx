@@ -22,8 +22,16 @@ const KIND_TONE = { word: "accent", idiom: "warning", sentence: "neutral" } as c
 /** 단어장 카드: 앞면은 한자·병음·뜻, 펼치면 해석과 예문 */
 export const VocabCard = React.forwardRef<
   HTMLElement,
-  { item: ZhVocabRow; showPinyin: boolean; hide?: boolean; today: string; highlight?: boolean }
->(function VocabCard({ item, showPinyin, hide: globalHide = false, today, highlight }, ref) {
+  {
+    item: ZhVocabRow;
+    showPinyin: boolean;
+    hide?: boolean;
+    today: string;
+    highlight?: boolean;
+    /** 여러 개 골라 외우기 시작할 때: 고름 칸 */
+    pick?: { on: boolean; onToggle: () => void };
+  }
+>(function VocabCard({ item, showPinyin, hide: globalHide = false, today, highlight, pick }, ref) {
   const toast = useToast();
   // 위쪽 전체 가리기를 따르되, 카드에서 이 카드만 따로 가리거나 보일 수 있다
   const [hide, toggleHide] = useCardHide(globalHide);
@@ -71,6 +79,7 @@ export const VocabCard = React.forwardRef<
       className={cn(
         "surface-card overflow-hidden transition-[border-color,box-shadow]",
         highlight && "border-accent/40 shadow-md",
+        pick?.on && "border-accent/60 bg-accent-soft/20",
         notKorean && "border-warning/40",
       )}
       aria-busy={regenerating || undefined}
@@ -78,6 +87,25 @@ export const VocabCard = React.forwardRef<
       <div className="px-5 pt-4">
         {/* 좁은 화면에서 표시가 많으면 글자를 쪼개지 않고 다음 줄로 넘긴다 (오른쪽 버튼은 첫 줄에) */}
         <div className="flex items-start gap-2">
+          {pick && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={pick.on}
+              aria-label={`${item.hanzi} 고르기`}
+              onClick={pick.onToggle}
+              className="-ml-1 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-2"
+            >
+              <span
+                className={cn(
+                  "flex size-[18px] items-center justify-center rounded-[5px] border transition-colors",
+                  pick.on ? "border-accent bg-accent text-accent-foreground" : "border-border-strong bg-surface",
+                )}
+              >
+                {pick.on && <Check className="size-3" strokeWidth={3} />}
+              </span>
+            </button>
+          )}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap pt-1">
             <Badge tone={KIND_TONE[item.kind]}>{ZH_VOCAB_KIND_LABEL[item.kind]}</Badge>
             <span className={cn("rounded-full px-2 py-0.5 text-micro font-semibold tabular", meta.tone)}>

@@ -136,10 +136,13 @@ export function VocabTestSetup({
   items,
   today,
   onStart,
+  onPickNew,
 }: {
   items: ZhVocabRow[];
   today: string;
   onStart: (queue: string[], tones: boolean) => void;
+  /** 외우지 않음 목록으로 가서 골라 외우기 시작 */
+  onPickNew?: () => void;
 }) {
   const [groups, toggleGroup] = useMultiPref<TestGroup>(GROUPS_KEY, TEST_GROUPS);
   const [kinds, toggleKind] = useMultiPref<ZhVocabKind>(KINDS_KEY, ZH_VOCAB_KINDS);
@@ -246,7 +249,16 @@ export function VocabTestSetup({
             <span className="mt-0.5 block text-micro">틀린 단어는 외우는 중과 따로 모이고, 시험에서 맞히면 복습으로 넘어가요.</span>
             {rest.fresh > 0 && (
               <span className="mt-0.5 block text-micro">
-                외우지 않음 {rest.fresh}개는 단어장 카드에서 ‘외우기 시작’을 누르면 외우는 중으로 들어와요.
+                외우지 않음 {rest.fresh}개는 ‘외우기 시작’을 누르면 외우는 중으로 들어와요.
+                {onPickNew && (
+                  <button
+                    type="button"
+                    onClick={onPickNew}
+                    className="ml-1.5 font-semibold text-accent underline-offset-2 hover:underline"
+                  >
+                    골라서 시작하기 →
+                  </button>
+                )}
               </span>
             )}
             {(rest.scheduled > 0 || rest.mastered > 0) && (

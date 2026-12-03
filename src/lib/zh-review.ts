@@ -59,6 +59,14 @@ export function applyReview(cur: ReviewFields, action: ReviewAction, today: stri
   }
 }
 
+/**
+ * 외우기 시작: 외우지 않음 → 외우는 중. 카드 하나에서 누르는 again 과 같은 값
+ * (처음 단계, 오늘 복습, 한 번 본 것으로). 여러 개를 한 번에 옮길 때 서버·기기가 같이 쓴다.
+ */
+export function startFields(today: string, now = new Date()) {
+  return { stage: 0, due_on: today, review_count: 1, last_reviewed_at: now.toISOString() };
+}
+
 /** 틀린 횟수 (기기에 저장된 옛 목록엔 없을 수 있어 0으로) */
 export function wrongCount(v: Pick<ReviewFields, "wrong_count">) {
   return v.wrong_count ?? 0;

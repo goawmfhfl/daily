@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, AlertTriangle, BookOpen, Plus, RefreshCw, RotateCw, Search, Sparkles, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, BookOpen, Check, Minus, Play, Plus, RefreshCw, RotateCw, Search, Sparkles, X } from "lucide-react";
 import {
   ZH_VOCAB_KINDS,
   ZH_VOCAB_KIND_LABEL,
@@ -15,6 +15,7 @@ import {
   useToday,
   useRegenerateZhVocab,
   useRegeneratingIds,
+  useStartZhVocab,
   useZhVocabJobs,
   type ZhVocabJob,
 } from "@/lib/query/hooks";
@@ -68,6 +69,10 @@ export function VocabPanel({
   const [filter, setFilter] = React.useState<Filter>("all");
   const [q, setQ] = React.useState("");
   const [status, setStatus] = React.useState<StatusFilter | null>(null);
+  /** 외우지 않음을 볼 때: 외우기 시작할 단어 고르기 */
+  const [picked, setPicked] = React.useState<Set<string>>(() => new Set());
+  const start = useStartZhVocab();
+  const sectionRef = React.useRef<HTMLElement>(null);
   /** 진행 중인 단어 시험 (시작할 때 문제 순서를 고정) */
   const [session, setSession] = React.useState<{ key: number; queue: string[]; tones: boolean } | null>(null);
   const today = useToday() ?? todayKey();
@@ -172,6 +177,59 @@ export function VocabPanel({
   const page = paging.key === filterKey ? Math.min(paging.page, pageCount) : 1;
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  // 외우지 않음 칩을 고르면 카드마다 고름 칸이 생겨 여러 개를 한 번에 외우기 시작할 수 있다
+  const pickMode = status === "new";
+  /** 고른 것 중 지금 목록에 있는 외우지 않음 단어만 (옮겨졌거나 찾기로 빠진 건 뺀다) */
+  const pickedNow = React.useMemo(() => {
+    if (!pickMode) return new Set<string>();
+    const visible = new Set(filtered.map((v) => v.id));
+    return new Set([...picked].filter((id) => visible.has(id)));
+  }, [pickMode, filtered, picked]);
+  const pagePicked = paged.filter((v) => pickedNow.has(v.id)).length;
+
+  function changeStatus(next: StatusFilter | null) {
+    setStatus(next);
+    setPicked(new Set());
+  }
+  function togglePick(id: string) {
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function togglePage() {
+    const all = pagePicked === paged.length;
+    setPicked((cur) => {
+      const next = new Set(cur);
+      for (const v of paged) {
+        if (all) next.delete(v.id);
+        else next.add(v.id);
+      }
+      return next;
+    });
+  }
+  function togglePickAll() {
+    setPicked(pickedNow.size === filtered.length ? new Set() : new Set(filtered.map((v) => v.id)));
+  }
+  function startPicked() {
+    const ids = [...pickedNow];
+    if (!ids.length) return;
+    start.mutate(ids, {
+      onSuccess: (items) => {
+        setPicked(new Set());
+        toast.push({ tone: "success", title: `${items.length}개를 외우는 중으로 옮겼어요`, description: "이제 단어 시험에 나와요." });
+      },
+      onError: (e) => toast.push({ tone: "error", title: "옮기지 못했습니다", description: e.message }),
+    });
+  }
+  /** 시험 카드의 "골라서 시작하기": 외우지 않음 목록으로 데려간다 */
+  function pickNew() {
+    changeStatus("new");
+    requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+
   function changePage(next: number) {
     setPaging({ key: filterKey, page: next });
     // 아래쪽에서 쪽을 넘기면 새 쪽의 첫 카드부터 보이게 목록 위로 올린다
@@ -226,6 +284,7 @@ export function VocabPanel({
           items={items}
           today={today}
           onStart={(queue, tones) => setSession({ key: Date.now(), queue, tones })}
+          onPickNew={pickNew}
         />
       )}
       {session && (
@@ -241,7 +300,7 @@ export function VocabPanel({
         />
       )}
 
-      <section className="space-y-3">
+      <section ref={sectionRef} className="scroll-mt-16 space-y-3 md:scroll-mt-6">
         <SectionTitle action={pinyinToggle}>
           {`단어장 ${items.length}`}
           {pendingCount > 0 && (
@@ -270,7 +329,7 @@ export function VocabPanel({
                 />
               </div>
             </div>
-            <StatusChips value={status} counts={statusCounts} onChange={setStatus} />
+            <StatusChips value={status} counts={statusCounts} onChange={changeStatus} />
           </div>
         )}
 
@@ -313,11 +372,24 @@ export function VocabPanel({
                   hide={hide}
                   today={today}
                   highlight={v.id === focusId}
+                  pick={pickMode ? { on: pickedNow.has(v.id), onToggle: () => togglePick(v.id) } : undefined}
                 />
               </li>
             ))}
           </ul>
           </SelectToVocab>
+          {pickMode && (
+            <StartBar
+              total={filtered.length}
+              picked={pickedNow.size}
+              pageSize={paged.length}
+              pagePicked={pagePicked}
+              onTogglePage={togglePage}
+              onTogglePickAll={togglePickAll}
+              onStart={startPicked}
+              loading={start.isPending}
+            />
+          )}
           {pageCount > 1 && (
             <div className="space-y-1.5 pt-2">
               <Pagination page={page} pageCount={pageCount} onChange={changePage} />
@@ -329,6 +401,78 @@ export function VocabPanel({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * 외우지 않음 목록 아래에 붙어 따라오는 막대: 고른 단어를 한 번에 외우는 중으로 옮긴다.
+ * 휴대폰에서는 아래 탭 막대 위에 뜬다.
+ */
+function StartBar({
+  total,
+  picked,
+  pageSize,
+  pagePicked,
+  onTogglePage,
+  onTogglePickAll,
+  onStart,
+  loading,
+}: {
+  total: number;
+  picked: number;
+  pageSize: number;
+  pagePicked: number;
+  onTogglePage: () => void;
+  onTogglePickAll: () => void;
+  onStart: () => void;
+  loading: boolean;
+}) {
+  const pageAll = pageSize > 0 && pagePicked === pageSize;
+  return (
+    <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-30 md:bottom-6">
+      <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface/95 py-2 pl-2 pr-2 shadow-lg backdrop-blur sm:pl-3">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={pageAll ? true : pagePicked > 0 ? "mixed" : false}
+          onClick={onTogglePage}
+          title="이 쪽 카드 모두 고르기"
+          className="flex shrink-0 items-center gap-2 rounded-md p-1.5 text-caption font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+        >
+          <span
+            className={cn(
+              "flex size-[18px] items-center justify-center rounded-[5px] border transition-colors",
+              pagePicked > 0 ? "border-accent bg-accent text-accent-foreground" : "border-border-strong bg-surface",
+            )}
+          >
+            {pageAll ? <Check className="size-3" strokeWidth={3} /> : pagePicked > 0 && <Minus className="size-3" strokeWidth={3} />}
+          </span>
+          <span className="hidden sm:inline">이 쪽 {pageSize}개</span>
+        </button>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-caption font-medium">
+            {picked ? (
+              <>
+                <span className="tabular text-accent">{picked}</span>개 고름
+              </>
+            ) : (
+              <span className="text-muted">외우기 시작할 단어 고르기</span>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={onTogglePickAll}
+            className="text-micro font-medium text-subtle underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {picked === total ? "고름 풀기" : `전부 고르기 · ${total}`}
+          </button>
+        </div>
+        <Button variant="accent" size="sm" className="shrink-0" disabled={!picked} loading={loading} onClick={onStart}>
+          {!loading && <Play className="size-3.5" />}
+          외우기 시작{picked ? ` · ${picked}` : ""}
+        </Button>
+      </div>
     </div>
   );
 }
