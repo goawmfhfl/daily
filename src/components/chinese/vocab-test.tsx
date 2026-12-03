@@ -21,14 +21,6 @@ interface Answer {
 
 const passed = (a: Answer) => a.overridden || a.grade.verdict === "correct";
 
-/**
- * 복습 날짜가 아직인 단어(틀린 단어만 시험에서 나온 외움·완전히 외움)는 맞혀도 일정을 앞당기지 않는다.
- * 미리 맞힌 걸로 단계를 올리면 실제로 잊을 때쯤보다 훨씬 늦게 다시 나온다.
- */
-function keepsSchedule(item: ZhVocabRow, today: string) {
-  const s = vocabStatus(item, today);
-  return s === "scheduled" || s === "mastered";
-}
 
 /** 화면에 보여 줄 결과: 정답 · 성조만 틀림 · 오답 · 모르겠어요 */
 type Outcome = "correct" | "tone" | "wrong" | "giveup";
@@ -106,14 +98,14 @@ function Burst() {
 function Verdict({
   item,
   answer,
-  keep,
+  wasWrong,
   onOverride,
   nextButton,
 }: {
   item: ZhVocabRow;
   answer: Answer;
-  /** 맞혀도 복습 일정을 그대로 두는 단어 */
-  keep: boolean;
+  /** 틀린 단어 묶음에서 나온 문제 */
+  wasWrong: boolean;
   onOverride: () => void;
   nextButton: React.ReactNode;
 }) {
@@ -122,12 +114,14 @@ function Verdict({
   const Icon = ui.icon;
   const sub =
     outcome === "correct"
-      ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${keep ? "복습 일정은 그대로예요" : `${nextKnowLabel(item.stage)} 다시 나와요`}`
+      ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${wasWrong ? "틀린 단어에서 빼서 " : ""}${nextKnowLabel(item.stage)} 다시 나와요`
       : outcome === "giveup"
-        ? "외우는 중으로 옮겨서 다시 나와요"
+        ? wasWrong
+          ? "틀린 단어에 그대로 남아요"
+          : "틀린 단어로 옮겨요"
         : outcome === "tone"
           ? `칠한 음절의 성조를 확인하세요 · 내 답 ${answer.text}`
-          : `내 답 ${answer.text} · 외우는 중으로 옮겨요`;
+          : `내 답 ${answer.text} · ${wasWrong ? "틀린 단어에 남아요" : "틀린 단어로 옮겨요"}`;
   return (
     <div className={cn("border-t-2 px-4 py-4 safe-bottom transition-colors sm:px-5 motion-safe:animate-rise", ui.panel)}>
       <div
@@ -251,16 +245,13 @@ export function VocabTest({
 
   const commit = React.useCallback(
     (v: ZhVocabRow, a: Answer) => {
-      const ok = passed(a);
-      // 복습 날짜가 아직인 단어를 맞히면 아무것도 바꾸지 않는다
-      if (ok && keepsSchedule(v, today)) return;
       review.mutate(
-        // 틀리면 외우는 중으로 옮기고 틀린 횟수를 하나 올린다
-        { id: v.id, action: ok ? "know" : "miss" },
+        // 맞히면 다음 복습 단계로, 틀리면 '틀린 단어'로 옮기고 틀린 횟수를 하나 올린다
+        { id: v.id, action: passed(a) ? "know" : "miss" },
         { onError: (e) => toast.push({ tone: "error", title: "결과를 저장하지 못했습니다", description: e.message }) },
       );
     },
-    [review, toast, today],
+    [review, toast],
   );
 
   function check(answer: string) {
@@ -355,7 +346,6 @@ export function VocabTest({
           <Finished
             questions={questions}
             answers={answers}
-            today={today}
             onClose={close}
             onRetry={() => onRetry(questions.filter((q) => !passedOf(answers.get(q.id))).map((q) => q.id))}
           />
@@ -371,7 +361,7 @@ export function VocabTest({
                 key={pos}
                 item={item}
                 answer={current}
-                keep={keepsSchedule(item, today)}
+                wasWrong={vocabStatus(item, today) === "wrong"}
                 onOverride={() => {
                   setCurrent({ ...current, overridden: true });
                   nextRef.current?.focus();
@@ -454,8 +444,12 @@ function Question({
           {ZH_VOCAB_KIND_LABEL[item.kind]}
           {item.part_of_speech && item.part_of_speech !== ZH_VOCAB_KIND_LABEL[item.kind] && ` · ${item.part_of_speech}`}
         </span>
-        <span className={cn("rounded-full px-2 py-0.5 font-semibold", STATUS_META[status].tone)}>{STATUS_META[status].short}</span>
-        {wrongCount(item) > 0 && (
+        <span className={cn("rounded-full px-2 py-0.5 font-semibold tabular", STATUS_META[status].tone)}>
+          {STATUS_META[status].short}
+          {/* 틀린 단어는 칩 하나에 횟수까지 */}
+          {status === "wrong" && wrongCount(item) > 0 && ` · ${wrongCount(item)}회`}
+        </span>
+        {status !== "wrong" && wrongCount(item) > 0 && (
           <span
             className="inline-flex items-center gap-0.5 rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger tabular"
             title="지금까지 시험에서 틀린 횟수"
@@ -644,13 +638,11 @@ function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer
 function Finished({
   questions,
   answers,
-  today,
   onClose,
   onRetry,
 }: {
   questions: ZhVocabRow[];
   answers: Map<string, Answer>;
-  today: string;
   onClose: () => void;
   onRetry: () => void;
 }) {
@@ -658,8 +650,6 @@ function Finished({
   const right = questions.length - missed.length;
   const toneOnly = missed.filter((q) => answers.get(q.id)?.grade.verdict === "tone").length;
   const rate = questions.length ? Math.round((right / questions.length) * 100) : 0;
-  /** 맞혔지만 복습 날짜가 아직이라 일정을 그대로 둔 단어 */
-  const kept = questions.filter((q) => passedOf(answers.get(q.id)) && keepsSchedule(q, today)).length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8 animate-fade-up">
@@ -674,8 +664,7 @@ function Finished({
           정답률 {rate}%{toneOnly > 0 && ` · 성조만 틀린 문제 ${toneOnly}개`}
         </p>
         <p className="mx-auto mt-2 max-w-xs text-caption text-subtle">
-          맞은 단어는 다음 복습 날짜로, 틀린 단어는 외우는 중으로 옮기고 틀린 횟수를 남겼어요.
-          {kept > 0 && ` 복습 날짜가 아직인 ${kept}개는 일정을 그대로 뒀어요.`}
+          맞은 단어는 다음 복습 날짜로 넘기고, 틀린 단어는 ‘틀린 단어’에 따로 모았어요.
         </p>
       </div>
 

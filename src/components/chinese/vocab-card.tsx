@@ -80,8 +80,12 @@ export const VocabCard = React.forwardRef<
         <div className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap pt-1">
             <Badge tone={KIND_TONE[item.kind]}>{ZH_VOCAB_KIND_LABEL[item.kind]}</Badge>
-            <span className={cn("rounded-full px-2 py-0.5 text-micro font-semibold", meta.tone)}>{meta.short}</span>
-            {wrong > 0 && (
+            <span className={cn("rounded-full px-2 py-0.5 text-micro font-semibold tabular", meta.tone)}>
+              {meta.short}
+              {/* 틀린 단어는 칩 하나에 횟수까지 */}
+              {status === "wrong" && wrong > 0 && ` · ${wrong}회`}
+            </span>
+            {status !== "wrong" && wrong > 0 && (
               // 단어 시험에서 틀린 횟수. 맞혀도 줄지 않는다
               <span
                 className="inline-flex items-center gap-0.5 rounded-full bg-danger-soft px-2 py-0.5 text-micro font-semibold text-danger tabular"
@@ -165,11 +169,13 @@ export const VocabCard = React.forwardRef<
             ? dueLabel(item.due_on, today)
             : status === "mastered"
               ? "더 이상 복습하지 않아요"
-              : status === "learning"
-                ? "오늘 다시 외워 보세요"
-                : status === "due"
-                  ? "복습할 때가 됐어요"
-                  : "아직 외우지 않음"}
+              : status === "wrong"
+                ? "시험에서 맞히면 복습으로 넘어가요"
+                : status === "learning"
+                  ? "오늘 다시 외워 보세요"
+                  : status === "due"
+                    ? "복습할 때가 됐어요"
+                    : "아직 외우지 않음"}
         </span>
         <div className="ml-auto flex items-center gap-1">
           {isStudyToday(status) ? (
@@ -179,7 +185,8 @@ export const VocabCard = React.forwardRef<
                   이미 알아요
                 </Button>
               )}
-              {status !== "new" && (
+              {/* 틀린 단어는 '아직'으로 외우는 중에 섞지 않는다 */}
+              {status !== "new" && status !== "wrong" && (
                 <Button variant="ghost" size="sm" onClick={() => mark("again")} title="외우는 중으로">
                   <RotateCcw className="size-3.5" /> 아직
                 </Button>

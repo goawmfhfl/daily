@@ -38,10 +38,10 @@ import { nonKoreanFields } from "@/lib/zh-lang";
 
 type Filter = "all" | ZhVocabKind;
 
+/** 목록 위 외운 정도 칩 순서 (틀린 단어는 구분선 뒤에 따로) */
 const STATUS_ORDER: VocabStatus[] = ["new", "learning", "due", "scheduled", "mastered"];
 
-/** 목록 거르기: 외운 정도 하나, 또는 시험에서 틀린 적 있는 단어(많이 틀린 순) */
-type StatusFilter = VocabStatus | "wrong";
+type StatusFilter = VocabStatus;
 
 /** 단어장 한 쪽에 보여 줄 카드 수 */
 const PAGE_SIZE = 20;
@@ -152,7 +152,7 @@ export function VocabPanel({
     const needle = q.trim().toLowerCase();
     const list = items.filter((v) => {
       if (filter !== "all" && v.kind !== filter) return false;
-      if (status === "wrong" ? wrongCount(v) === 0 : status && vocabStatus(v, today) !== status) return false;
+      if (status && vocabStatus(v, today) !== status) return false;
       if (!needle) return true;
       return (
         v.hanzi.includes(needle) ||
@@ -182,11 +182,8 @@ export function VocabPanel({
   }
 
   const statusCounts = React.useMemo(() => {
-    const c: Record<StatusFilter, number> = { new: 0, learning: 0, due: 0, scheduled: 0, mastered: 0, wrong: 0 };
-    for (const v of items) {
-      c[vocabStatus(v, today)] += 1;
-      if (wrongCount(v) > 0) c.wrong += 1;
-    }
+    const c: Record<StatusFilter, number> = { new: 0, learning: 0, wrong: 0, due: 0, scheduled: 0, mastered: 0 };
+    for (const v of items) c[vocabStatus(v, today)] += 1;
     return c;
   }, [items, today]);
 
@@ -296,7 +293,7 @@ export function VocabPanel({
         ) : filtered.length === 0 && items.length > 0 ? (
           <p className="rounded-lg border border-dashed border-border-strong/70 px-4 py-8 text-center text-caption text-muted">
             {status === "wrong" && statusCounts.wrong === 0
-              ? "아직 시험에서 틀린 단어가 없어요. 단어 시험에서 틀리면 여기에 많이 틀린 순으로 모여요."
+              ? "틀린 단어가 없어요. 단어 시험에서 틀리면 여기 따로 모이고, 시험에서 맞히면 복습으로 넘어가요."
               : "조건에 맞는 항목이 없습니다."}
           </p>
         ) : (
@@ -339,6 +336,7 @@ export function VocabPanel({
 /**
  * 목록 위 거르기: 외운 정도별·틀린 단어 칩. 개수가 바로 보이고, 누른 칩을 다시 누르면(또는 ✕) 풀린다.
  * 0개인 상태는 숨긴다. 틀린 단어 칩은 0개여도 남겨 두어 어디에 모이는지 알 수 있게 한다.
+ * 틀린 단어를 고르면 많이 틀린 순으로 보여 준다.
  */
 function StatusChips({
   value,
@@ -369,8 +367,8 @@ function StatusChips({
       <FilterChip
         on={value === "wrong"}
         onClick={() => toggle("wrong")}
-        dot="var(--danger)"
-        label="틀린 단어"
+        dot={STATUS_META.wrong.bar}
+        label={STATUS_META.wrong.label}
         n={counts.wrong}
         danger
       />
