@@ -99,9 +99,9 @@ export const STATUS_META: Record<VocabStatus, { label: string; short: string; to
   mastered: { label: "완전히 외움", short: "완전히 외움", tone: "bg-primary text-primary-foreground", bar: "var(--primary)" },
 };
 
-/** 오늘 외울 목록에 들어가는지 */
+/** 오늘 외울(시험에 나오는) 상태인지. 외우지 않음은 '외우기 시작'으로 외우는 중에 옮겨야 들어온다 */
 export function isStudyToday(status: VocabStatus) {
-  return status === "new" || status === "learning" || status === "wrong" || status === "due";
+  return status === "learning" || status === "wrong" || status === "due";
 }
 
 export function intervalLabel(days: number) {

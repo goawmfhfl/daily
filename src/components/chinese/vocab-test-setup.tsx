@@ -12,15 +12,16 @@ import { Card, CardBody } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 
 /**
- * 시험 볼 수 있는 묶음 (외움·완전히 외움은 복습 날짜가 되면 '복습할 때'로 들어온다).
- * 틀린 단어는 외우는 중과 섞이지 않게 따로 모아, 그것만 골라 다시 시험 볼 수 있다.
+ * 시험 볼 수 있는 묶음.
+ * - 외우지 않음은 시험에 내지 않는다. 카드에서 '외우기 시작'으로 외우는 중에 옮겨야 들어온다.
+ * - 외움·완전히 외움은 복습 날짜가 되면 '복습할 때'로 들어온다.
+ * - 틀린 단어는 외우는 중과 섞이지 않게 따로 모아, 그것만 골라 다시 시험 볼 수 있다.
  */
-export const TEST_GROUPS = ["new", "learning", "due", "wrong"] as const;
+export const TEST_GROUPS = ["learning", "due", "wrong"] as const;
 export type TestGroup = (typeof TEST_GROUPS)[number];
 
 const GROUP_HINT: Record<TestGroup, string> = {
-  new: "아직 시험 보지 않은 단어",
-  learning: "막 외우기 시작한 단어",
+  learning: "외우기 시작한 단어",
   due: "복습 날짜가 된 단어",
   wrong: "시험에서 틀린 단어. 맞히면 복습으로",
 };
@@ -62,8 +63,8 @@ export function shuffle<T>(list: T[]) {
 }
 
 /**
- * 고른 묶음에서 문제를 뽑는다. 수를 줄일 때는 복습할 때(오래된 순) → 틀린 단어(많이 틀린 순) → 외우는 중
- * → 외우지 않음(먼저 넣은 순) 차례로 채우고, 뽑은 뒤에는 순서를 섞는다.
+ * 고른 묶음에서 문제를 뽑는다. 수를 줄일 때는 복습할 때(오래된 순) → 틀린 단어(많이 틀린 순)
+ * → 외우는 중(오래 안 본 순) 차례로 채우고, 뽑은 뒤에는 순서를 섞는다.
  */
 function buildTest(pool: ZhVocabRow[], today: string, size: Size) {
   const by = (s: VocabStatus) => pool.filter((v) => vocabStatus(v, today) === s);
@@ -73,7 +74,6 @@ function buildTest(pool: ZhVocabRow[], today: string, size: Size) {
       (a, b) => wrongCount(b) - wrongCount(a) || (a.last_wrong_at ?? "").localeCompare(b.last_wrong_at ?? ""),
     ),
     ...by("learning").sort((a, b) => (a.last_reviewed_at ?? "").localeCompare(b.last_reviewed_at ?? "")),
-    ...by("new").sort((a, b) => a.created_at.localeCompare(b.created_at)),
   ];
   const picked = size === "all" ? ordered : ordered.slice(0, Number(size));
   return shuffle(picked.map((v) => v.id));
@@ -129,7 +129,7 @@ function PickTile({
 }
 
 /**
- * 단어장 위: 단어 시험. 외우지 않음 / 외우는 중 / 복습할 때 / 틀린 단어 중 고른 묶음으로
+ * 단어장 위: 단어 시험. 외우는 중 / 복습할 때 / 틀린 단어 중 고른 묶음으로
  * 뜻을 보고 중국어(병음 또는 한자)를 입력하는 시험을 본다.
  */
 export function VocabTestSetup({
@@ -155,7 +155,7 @@ export function VocabTestSetup({
       c[s] += 1;
       if ((groups as Set<string>).has(s)) p.push(v);
     }
-    return { counts: c, rest: { scheduled: c.scheduled, mastered: c.mastered }, pool: p };
+    return { counts: c, rest: { fresh: c.new, scheduled: c.scheduled, mastered: c.mastered }, pool: p };
   }, [items, today, kinds, groups]);
 
   const total = size === "all" ? pool.length : Math.min(pool.length, Number(size));
@@ -175,8 +175,8 @@ export function VocabTestSetup({
           </div>
         </div>
 
-        {/* 묶음 고르기 (휴대폰에선 2칸씩) */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="시험 볼 단어 묶음">
+        {/* 묶음 고르기 */}
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="시험 볼 단어 묶음">
           {TEST_GROUPS.map((g) => (
             <PickTile
               key={g}
@@ -244,6 +244,11 @@ export function VocabTestSetup({
               "고른 묶음에 시험 볼 단어가 없어요."
             )}
             <span className="mt-0.5 block text-micro">틀린 단어는 외우는 중과 따로 모이고, 시험에서 맞히면 복습으로 넘어가요.</span>
+            {rest.fresh > 0 && (
+              <span className="mt-0.5 block text-micro">
+                외우지 않음 {rest.fresh}개는 단어장 카드에서 ‘외우기 시작’을 누르면 외우는 중으로 들어와요.
+              </span>
+            )}
             {(rest.scheduled > 0 || rest.mastered > 0) && (
               <span className="mt-0.5 block text-micro">
                 외움 {rest.scheduled} · 완전히 외움 {rest.mastered}은 복습 날짜가 되면 ‘복습할 때’로 들어옵니다.

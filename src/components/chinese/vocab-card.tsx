@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Check, ChevronDown, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Play, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import type { ZhVocabRow } from "@/lib/types";
 import { cn, relativeDayLabel, todayKey } from "@/lib/utils";
@@ -175,18 +175,23 @@ export const VocabCard = React.forwardRef<
                   ? "오늘 다시 외워 보세요"
                   : status === "due"
                     ? "복습할 때가 됐어요"
-                    : "아직 외우지 않음"}
+                    : "외우기 시작하면 시험에 나와요"}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          {isStudyToday(status) ? (
+          {status === "new" ? (
+            // 외우지 않은 단어는 외우는 중으로만 옮긴다. 옮겨야 시험에 나온다
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() => mark("again", "외우는 중으로 옮겼어요 · 이제 시험에 나와요")}
+              title="외우는 중으로 옮겨 시험에 나오게"
+            >
+              <Play className="size-3.5" /> 외우기 시작
+            </Button>
+          ) : isStudyToday(status) ? (
             <>
-              {status === "new" && (
-                <Button variant="ghost" size="sm" onClick={() => mark("master", "완전히 외운 단어로 옮겼어요")}>
-                  이미 알아요
-                </Button>
-              )}
               {/* 틀린 단어는 '아직'으로 외우는 중에 섞지 않는다 */}
-              {status !== "new" && status !== "wrong" && (
+              {status !== "wrong" && (
                 <Button variant="ghost" size="sm" onClick={() => mark("again")} title="외우는 중으로">
                   <RotateCcw className="size-3.5" /> 아직
                 </Button>
