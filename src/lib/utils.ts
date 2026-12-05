@@ -148,3 +148,14 @@ export function weekStartKey(dateKey: string) {
 export function addDaysKey(dateKey: string, n: number) {
   return format(addDays(parseISO(dateKey), n), "yyyy-MM-dd");
 }
+
+/**
+ * 받침에 따라 조사를 붙인다. josa("평온", "을/를") → "평온을", josa("기쁨", "은/는") → "기쁨은"
+ * 한글이 아니면 "을(를)" 처럼 둘 다 쓴다.
+ */
+export function josa(word: string, pair: "을/를" | "은/는" | "이/가" | "과/와") {
+  const [withFinal, withoutFinal] = pair.split("/");
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return `${word}${withFinal}(${withoutFinal})`;
+  return word + (code % 28 === 0 ? withoutFinal : withFinal);
+}

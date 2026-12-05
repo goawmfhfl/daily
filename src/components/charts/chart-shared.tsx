@@ -1,17 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { EMOTION_META, type Emotion } from "@/lib/constants";
+import { EMOTION_CHART_ORDER, EMOTION_META, type Emotion } from "@/lib/constants";
 
-/** 스택·범례용 감정 순서. 인접 색이 색각 이상에서도 구분되도록 검증된 순서. */
-export const EMOTION_CHART_ORDER: Emotion[] = [
-  "분노",
-  "슬픔",
-  "기쁨",
-  "불안",
-  "평온",
-  "무기력",
-];
+export { EMOTION_CHART_ORDER };
 
 export function emotionColor(e: string) {
   return EMOTION_META[e as Emotion]?.color ?? "var(--fg-subtle)";

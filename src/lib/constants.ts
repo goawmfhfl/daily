@@ -22,6 +22,24 @@ export const EMOTION_META: Record<
   슬픔: { color: "var(--sadness)", token: "sadness", polarity: "negative" },
 };
 
+/**
+ * 감정 요인 종류: 기록마다 "무엇 때문에 그 감정을 느꼈는지"를 이 중 하나로 나눈다.
+ * 화면에 보일 순서이기도 하다.
+ */
+export const FACTOR_KINDS = ["person", "situation", "activity", "place", "thought", "body"] as const;
+export type FactorKind = (typeof FACTOR_KINDS)[number];
+export const FACTOR_KIND_LABEL: Record<FactorKind, string> = {
+  person: "사람",
+  situation: "상황",
+  activity: "활동",
+  place: "장소",
+  thought: "생각",
+  body: "몸 상태",
+};
+
+/** 스택·범례용 감정 순서. 인접 색이 색각 이상에서도 구분되도록 검증된 순서. */
+export const EMOTION_CHART_ORDER: Emotion[] = ["분노", "슬픔", "기쁨", "불안", "평온", "무기력"];
+
 export const EVENT_TYPES = [
   "일",
   "관계",

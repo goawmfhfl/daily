@@ -339,6 +339,81 @@ export type FactorInsightResponse =
   | { status: "empty" }
   | { status: "no_ai" };
 
+/* ───────── 감정 요인 (타임라인) ───────── */
+
+/** 요인 사전: 사용자마다 "같은 것"을 한 이름으로 묶는다 */
+export interface FactorEntityRow {
+  id: string;
+  user_id: string;
+  kind: import("./constants").FactorKind;
+  name: string;
+  /** AI가 본 다른 표현들 */
+  aliases: string[];
+  hidden: boolean;
+  merged_into: string | null;
+  created_at: string;
+}
+
+/** 기록 하나 · 감정 하나 · 요인 하나 */
+export interface EntryFactorRow {
+  id: string;
+  user_id: string;
+  entry_id: string;
+  entity_id: string;
+  emotion: string;
+  /** 이 기록에서의 구체적 표현 */
+  label: string;
+  /** 본문에서 글자 그대로 인용 (서버 검증을 통과한 것만) */
+  quote: string;
+  created_at: string;
+}
+
+/** GET /api/entry-factors 응답 */
+export interface EntryFactorsResponse {
+  factors: EntryFactorRow[];
+  entities: FactorEntityRow[];
+  /** 아직 요인을 뽑지 않았거나 뽑은 뒤 바뀐 기록 수 */
+  pending: number;
+  aiAvailable: boolean;
+}
+
+/** POST /api/entry-factors/backfill 응답 */
+export interface BackfillResponse {
+  processed: number;
+  pending: number;
+  failed: number;
+}
+
+export type PeriodKind = "week" | "month";
+
+/** 주·월 이야기 (AI). 인용은 서버가 [Q번호] → 실제 요인 인용으로 바꾼다 */
+export interface PeriodInsightContent {
+  overview: string;
+  emotions: { emotion: string; line: string }[];
+  findings: { text: string; evidence: Evidence[] }[];
+}
+
+export interface PeriodInsightRow {
+  id: string;
+  user_id: string;
+  period: PeriodKind;
+  period_start: string;
+  content_json: PeriodInsightContent;
+  model: string;
+  entry_count: number;
+  source_sig: string;
+  created_at: string;
+}
+
+/** GET·POST /api/period-insights 응답 */
+export type PeriodInsightResponse =
+  /** stale: 이야기를 쓴 뒤로 그 기간 요인이 바뀜 */
+  | { status: "ok"; insight: PeriodInsightRow; stale: boolean }
+  | { status: "none" }
+  /** 기록이 적어 이야기를 쓰지 않음 */
+  | { status: "few"; min: number; count: number }
+  | { status: "no_ai" };
+
 /* ───────── HSK 독해 ───────── */
 
 /**

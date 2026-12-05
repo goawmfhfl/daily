@@ -35,6 +35,11 @@ import type {
   BookRow,
   BookStatus,
   FactorInsightResponse,
+  EntryFactorsResponse,
+  FactorEntityRow,
+  BackfillResponse,
+  PeriodInsightResponse,
+  PeriodKind,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
@@ -84,6 +89,7 @@ const fetchers = {
   books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
   bookNotes: () => api<{ notes: BookNoteRow[] }>("/api/book-notes").then((r) => r.notes),
   weather: () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather),
+  entryFactors: () => api<EntryFactorsResponse>("/api/entry-factors"),
   semantic: (q: string) =>
     api<{ results: { entry_id: string; similarity: number }[] }>("/api/search", {
       method: "POST",
@@ -214,6 +220,105 @@ function staleBrief(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["brief"], refetchType: "none" });
   // 주간 감정 분석도 "새 기록 반영" 여부를 다시 확인
   void qc.invalidateQueries({ queryKey: ["emotion-insight"], refetchType: "none" });
+  staleFactors(qc);
+}
+
+/** 기록이 바뀌면 감정 요인(서버가 after 로 다시 뽑음)과 주·월 이야기의 "바뀜" 여부를 다시 확인 */
+function staleFactors(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: qk.entryFactors, refetchType: "none" });
+  void qc.invalidateQueries({ queryKey: ["period-insight"], refetchType: "none" });
+}
+
+/* ───────────────────────── 감정 요인 (타임라인) ───────────────────────── */
+
+/** 감정 요인 전체 + 요인 사전 + 밀린 기록 수 */
+export function useEntryFactors() {
+  return useQuery({ queryKey: qk.entryFactors, queryFn: fetchers.entryFactors });
+}
+
+export const FACTOR_BACKFILL_KEY = ["entry-factors", "backfill"] as const;
+
+/**
+ * 밀린 기록의 요인을 다 뽑을 때까지 몇 개씩 반복한다.
+ * 한 번 돌 때마다 요인 목록을 다시 받아 화면이 조금씩 채워진다. 화면을 떠나도 끝까지 돈다.
+ */
+export function useBackfillFactors() {
+  const qc = useQueryClient();
+  // variables 의 total 은 진행 막대의 분모로만 쓴다 (useBackfillState)
+  return useMutation<BackfillResponse, Error, { total: number }>({
+    mutationKey: FACTOR_BACKFILL_KEY,
+    mutationFn: async () => {
+      let stuck = 0;
+      for (;;) {
+        const res = await api<BackfillResponse>("/api/entry-factors/backfill", { method: "POST" });
+        await qc.invalidateQueries({ queryKey: qk.entryFactors });
+        if (res.pending === 0) return res;
+        // 하나도 못 읽은 회차가 이어지면 멈춘다 (실패한 기록은 다음에 다시)
+        stuck = res.processed === 0 ? stuck + 1 : 0;
+        if (stuck >= 2) return res;
+      }
+    },
+  });
+}
+
+/** 지금 돌고 있는 소급 (다른 화면에서 시작했어도 보인다) */
+export function useBackfillState() {
+  const list = useMutationState({
+    filters: { mutationKey: FACTOR_BACKFILL_KEY },
+    select: (m) => ({
+      status: m.state.status,
+      total: (m.state.variables as { total: number } | undefined)?.total ?? 0,
+      error: m.state.error ? (m.state.error as Error).message : null,
+    }),
+  });
+  return list[list.length - 1] ?? null;
+}
+
+/** 요인 이름 바꾸기 · 숨기기 */
+export function useUpdateFactorEntity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; hidden?: boolean }) =>
+      api<{ entity: FactorEntityRow }>(`/api/factor-entities/${id}`, { method: "PATCH", body }),
+    onSuccess: ({ entity }) => {
+      qc.setQueryData<EntryFactorsResponse>(qk.entryFactors, (d) =>
+        d ? { ...d, entities: d.entities.map((e) => (e.id === entity.id ? entity : e)) } : d,
+      );
+      void qc.invalidateQueries({ queryKey: ["period-insight"], refetchType: "none" });
+    },
+  });
+}
+
+/** 요인 합치기: 기록별 요인이 합친 곳으로 옮겨지므로 목록을 다시 받는다 */
+export function useMergeFactorEntity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, into }: { id: string; into: string }) =>
+      api<{ ok: true; into: string }>(`/api/factor-entities/${id}/merge`, { method: "POST", body: { into } }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: qk.entryFactors });
+      void qc.invalidateQueries({ queryKey: ["period-insight"], refetchType: "none" });
+    },
+  });
+}
+
+/** 주·월 이야기: 저장된 것만 조회 (쓰는 건 useGeneratePeriodInsight) */
+export function usePeriodInsight(period: PeriodKind, start: string, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.periodInsight(period, start),
+    queryFn: () => api<PeriodInsightResponse>(`/api/period-insights?period=${period}&start=${start}`),
+    enabled,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useGeneratePeriodInsight() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { period: PeriodKind; start: string }) =>
+      api<PeriodInsightResponse>("/api/period-insights", { method: "POST", body: v }),
+    onSuccess: (res, v) => qc.setQueryData(qk.periodInsight(v.period, v.start), res),
+  });
 }
 
 /* ───────────────────────── 탭 이동 전 미리 받기 ───────────────────────── */
@@ -248,6 +353,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
   } else if (under("/timeline")) {
     p(qk.entries, fetchers.entries);
     p(qk.reports, fetchers.reports);
+    p(qk.entryFactors, fetchers.entryFactors);
   } else if (under("/reports")) {
     p(qk.entries, fetchers.entries);
     p(qk.reports, fetchers.reports);
@@ -324,6 +430,7 @@ export function useCreateEntry() {
       upsertEntry(qc, res.entry);
       // 이번 주 감정 분석에 "새 기록 반영" 표시가 뜨도록
       void qc.invalidateQueries({ queryKey: ["emotion-insight"], refetchType: "none" });
+      staleFactors(qc);
     },
   });
 }
@@ -485,6 +592,8 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: ["brief"] });
       qc.removeQueries({ queryKey: ["emotion-insight"] });
       qc.removeQueries({ queryKey: ["factor-insight"] });
+      qc.removeQueries({ queryKey: qk.entryFactors });
+      qc.removeQueries({ queryKey: ["period-insight"] });
     },
   });
 }

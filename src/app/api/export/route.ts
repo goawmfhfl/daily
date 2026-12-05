@@ -3,7 +3,7 @@ import { handler, requireUser } from "@/lib/api-server";
 /** GET /api/export — 내 데이터 전체를 JSON 으로 내려받기 */
 export const GET = handler(async () => {
   const { supabase, user } = await requireUser();
-  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong, books, bookNotes] = await Promise.all([
+  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong, books, bookNotes, factorEntities, entryFactors, periodInsights] = await Promise.all([
     supabase.from("entries").select("*").order("entry_date"),
     supabase.from("entry_tags").select("*"),
     supabase.from("habits").select("*"),
@@ -18,6 +18,9 @@ export const GET = handler(async () => {
     supabase.from("hsk_wrong").select("*").order("created_at"),
     supabase.from("books").select("*").order("created_at"),
     supabase.from("book_notes").select("*").order("created_at"),
+    supabase.from("factor_entities").select("*").order("created_at"),
+    supabase.from("entry_factors").select("*").order("created_at"),
+    supabase.from("period_insights").select("*").order("period_start"),
   ]);
   const payload = {
     exported_at: new Date().toISOString(),
@@ -36,6 +39,9 @@ export const GET = handler(async () => {
     hsk_wrong: hskWrong.data ?? [],
     books: books.data ?? [],
     book_notes: bookNotes.data ?? [],
+    factor_entities: factorEntities.data ?? [],
+    entry_factors: entryFactors.data ?? [],
+    period_insights: periodInsights.data ?? [],
   };
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {

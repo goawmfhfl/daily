@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { detectCrisis } from "@/lib/crisis";
 import { getSettings, fetchHabits, fetchEntries, fetchEntry } from "@/lib/data";
 import { suggestTagsAndReply } from "@/lib/ai/tagging";
 import { embed, hasOpenAI } from "@/lib/openai";
+import { refreshEntryFactors } from "@/lib/entry-factors-server";
 import type { EntryRow, TagSuggestion } from "@/lib/types";
 
 const Body = z.object({
@@ -11,6 +13,9 @@ const Body = z.object({
   mode: z.enum(["free", "dialogue"]),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
+
+// 저장 뒤 감정 요인 뽑기(after)까지 이 시간 안에서 돈다
+export const maxDuration = 120;
 
 /** 클라이언트 캐시가 한 번 받아 모든 화면에서 나눠 쓰는 전체 기록 목록 */
 const ENTRIES_LIMIT = 2000;
@@ -102,6 +107,8 @@ export const POST = handler(async (req) => {
       ...suggestion.self_view_negative.map((v) => ({ kind: "self_view_negative", value: v })),
     ].map((t) => ({ ...t, entry_id: entry.id, user_id: user.id, source: "ai" }));
     if (aiTags.length) await supabase.from("entry_tags").insert(aiTags);
+    // 응답을 보낸 뒤 감정별 요인을 뽑아 둔다 (타임라인 인사이트)
+    after(() => refreshEntryFactors(supabase, user.id, entry.id));
   }
 
   // 의미 검색용 임베딩 (실패해도 저장은 유지)

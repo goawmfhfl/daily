@@ -1,6 +1,11 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { TAG_KINDS } from "@/lib/constants";
+import { refreshEntryFactors } from "@/lib/entry-factors-server";
+
+// 감정 태그가 바뀌면 감정 요인을 다시 뽑는다 (after)
+export const maxDuration = 120;
 
 const Body = z.object({
   tags: z.array(
@@ -38,6 +43,9 @@ export const PUT = handler(async (req, { params }) => {
     );
     if (ins.error) return fail(ins.error.message, 500);
   }
+
+  // 감정 묶음이 바뀌었을 때만 실제로 다시 뽑는다 (지문 비교)
+  after(() => refreshEntryFactors(supabase, user.id, id));
 
   const { data: tags } = await supabase
     .from("entry_tags")

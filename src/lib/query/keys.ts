@@ -31,6 +31,10 @@ export const qk = {
   hsk: (level: number) => ["hsk", level] as const,
   /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */
   factorInsight: (today: string) => ["factor-insight", today] as const,
+  /** 감정 요인 전체 + 요인 사전 (타임라인 주·월 인사이트가 모두 여기서 파생) */
+  entryFactors: ["entry-factors"] as const,
+  /** 주·월 이야기 (AI): 기간 종류·시작일별 */
+  periodInsight: (period: string, start: string) => ["period-insight", period, start] as const,
   /** 도서관: 내 책 전체 (독후감·AI 정리 포함) */
   books: ["books"] as const,
   /** 도서관: 모든 책의 구절과 생각 */

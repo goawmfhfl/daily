@@ -1,7 +1,12 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { embed } from "@/lib/openai";
 import { fetchEntry } from "@/lib/data";
+import { refreshEntryFactors, touchFactorRun } from "@/lib/entry-factors-server";
+
+// 본문을 고치면 감정 요인을 다시 뽑는다 (after)
+export const maxDuration = 120;
 
 const Patch = z.object({
   content: z.string().trim().min(1).max(20000).optional(),
@@ -31,6 +36,11 @@ export const PATCH = handler(async (req, { params }) => {
     .select("*")
     .single();
   if (error) return fail(error.message, 500);
+
+  // 본문이 바뀌면 감정 요인을 다시 뽑고, 날짜·시각만 바뀌면 지문만 맞춘다
+  after(() =>
+    parsed.data.content ? refreshEntryFactors(supabase, user.id, id) : touchFactorRun(supabase, id),
+  );
 
   if (parsed.data.content) {
     const vector = await embed(parsed.data.content);
