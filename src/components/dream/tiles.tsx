@@ -57,14 +57,14 @@ export function CellTile({
       title={cell.title}
       aria-label={`${cell.title}${focus ? " · 이번 주 집중" : ""}${p?.label ? ` · ${p.label}` : ""}`}
       className={cn(
-        "relative flex h-full w-full flex-col justify-between overflow-hidden border text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent",
-        sm ? "gap-0.5 rounded-md p-1" : "gap-1 rounded-lg p-2 sm:p-2.5",
+        "@container relative flex h-full w-full flex-col justify-between overflow-hidden border text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent",
+        sm ? "gap-0.5 rounded-md p-1 lg:p-1.5" : "gap-1 rounded-lg p-2 sm:p-2.5",
         focus && "ring-2 ring-accent ring-offset-1 ring-offset-background",
         p?.status === "paused" && "opacity-60",
       )}
       style={{ background: tint(color, v), borderColor: edge(color) }}
     >
-      <span className={cn("flex items-start gap-1", sm ? "text-[10px] leading-tight sm:text-micro" : "text-caption font-medium leading-snug")}>
+      <span className={cn("flex items-start gap-1", sm ? "text-[length:clamp(10px,13cqi,19px)] leading-tight sm:text-[length:clamp(12px,13cqi,19px)]" : "text-[length:clamp(13px,10cqi,18px)] font-medium leading-snug")}>
         <span className="line-clamp-3 min-w-0 flex-1 break-keep">{cell.title}</span>
         {!sm && <Icon className={cn("mt-0.5 size-3 shrink-0", focus ? "fill-accent text-accent" : "text-subtle")} aria-hidden />}
       </span>
@@ -116,7 +116,7 @@ export function CategoryTile({ model, cat, onClick }: { model: DreamModel; cat: 
       onClick={onClick}
       aria-label={`${cat.name} 열기`}
       className={cn(
-        "flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent sm:p-3",
+        "@container flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent sm:p-3",
         stats?.stalledDays != null && "border-dashed",
       )}
       style={{ background: tint(color, v, 16), borderColor: edge(color, 50), boxShadow: band(color) }}
@@ -126,7 +126,7 @@ export function CategoryTile({ model, cat, onClick }: { model: DreamModel; cat: 
         {stats && <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} />}
       </span>
       <span className="min-w-0">
-        <span className="line-clamp-2 break-keep text-caption font-semibold leading-snug sm:text-body">{cat.name}</span>
+        <span className="line-clamp-2 break-keep text-[length:clamp(14px,11cqi,20px)] font-semibold leading-snug">{cat.name}</span>
         <span className="mt-0.5 block truncate text-micro">
           {n === 0 ? <span className="text-subtle">칸을 채워 보세요</span> : stats ? <MovedLabel stats={stats} today={model.today} /> : null}
         </span>

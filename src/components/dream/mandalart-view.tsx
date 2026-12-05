@@ -338,10 +338,10 @@ function DreamCenter({ model, onClick }: { model: DreamModel; onClick: () => voi
       type="button"
       onClick={onClick}
       disabled={model.readOnly}
-      className="group relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-primary p-2 text-center text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
+      className="@container group relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-primary p-2 text-center text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
     >
       <span className="text-micro font-medium opacity-70">꿈</span>
-      <span className="line-clamp-4 break-keep text-caption font-semibold leading-snug sm:line-clamp-5 sm:text-body">{board.dream}</span>
+      <span className="line-clamp-4 break-keep text-[length:clamp(13px,10cqi,18px)] font-semibold leading-snug sm:line-clamp-5">{board.dream}</span>
       {!model.readOnly && <PenLine className="absolute right-1.5 top-1.5 size-3 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />}
     </button>
   );
@@ -464,14 +464,14 @@ function Zoomed({
                   type="button"
                   onClick={onCategory}
                   disabled={ro}
-                  className="relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 p-2 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
+                  className="@container relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 p-2 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
                   style={{ background: tint(color, null, 26), borderColor: edge(color, 70), boxShadow: band(color, 5) }}
                 >
                   {stats && (
                     <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2" />
                   )}
                   <span className="text-title leading-none">{cat.emoji ?? "·"}</span>
-                  <span className="line-clamp-2 break-keep text-caption font-semibold sm:text-body">{cat.name}</span>
+                  <span className="line-clamp-2 break-keep text-[length:clamp(14px,11cqi,20px)] font-semibold">{cat.name}</span>
                   {cat.vision && <span className="line-clamp-2 hidden break-keep text-micro text-muted sm:block">{cat.vision}</span>}
                   {stats && <MovedLabel stats={stats} today={model.today} className="text-micro" />}
                 </button>

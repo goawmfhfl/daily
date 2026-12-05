@@ -43,9 +43,9 @@ export function MandalartFull({
                       onClick={onDream}
                       disabled={ro}
                       title={model.data.board?.dream}
-                      className="flex items-center justify-center overflow-hidden rounded-md bg-primary p-1 text-center text-primary-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default"
+                      className="@container flex items-center justify-center overflow-hidden rounded-md bg-primary p-1 text-center text-primary-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default"
                     >
-                      <span className="line-clamp-4 break-keep text-[10px] font-semibold leading-tight sm:text-micro">{model.data.board?.dream}</span>
+                      <span className="line-clamp-4 break-keep font-semibold lg:line-clamp-5 text-[length:clamp(10px,11cqi,17px)] leading-tight sm:text-[length:clamp(12px,11cqi,17px)]">{model.data.board?.dream}</span>
                     </button>
                   );
                 }
@@ -87,14 +87,14 @@ function CatCell({ model, cat, onClick, disabled }: { model: DreamModel; cat: Dr
       onClick={onClick}
       disabled={disabled}
       title={cat.vision ?? cat.name}
-      className="relative flex flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border p-0.5 text-center focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default sm:p-1"
+      className="@container relative flex flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border p-0.5 text-center focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default sm:p-1"
       style={{ background: tint(color, null, 30), borderColor: edge(color, 70), boxShadow: band(color, 3) }}
     >
       {stats && (
         <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={18} className="absolute right-0.5 top-0.5 hidden sm:block" />
       )}
-      <span className="text-caption leading-none sm:text-body">{cat.emoji ?? "·"}</span>
-      <span className="line-clamp-2 break-keep text-[10px] font-semibold leading-tight sm:text-micro">{cat.name}</span>
+      <span className="text-[length:clamp(13px,20cqi,32px)] leading-none">{cat.emoji ?? "·"}</span>
+      <span className="line-clamp-2 break-keep font-semibold text-[length:clamp(10px,13cqi,19px)] leading-tight sm:text-[length:clamp(12px,13cqi,19px)]">{cat.name}</span>
     </button>
   );
 }
