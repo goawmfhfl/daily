@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { qk } from "./keys";
 import { fetchers, yearWindow } from "./hooks";
 import type {
@@ -62,6 +62,11 @@ function upsertHabit(qc: QueryClient, habit: HabitRow | null | undefined) {
   qc.setQueryData<HabitRow[]>(qk.habits, (list) => (list ? upsert(list, habit) : list));
 }
 
+/** 자리가 이미 찼다(409)면 화면이 DB와 어긋난 것: 판을 다시 받아 실제 모습을 보여 준다 */
+function resyncOnConflict(qc: QueryClient, e: Error) {
+  if (e instanceof ApiError && e.status === 409) void qc.invalidateQueries({ queryKey: qk.dream });
+}
+
 /* ───────── 판 ───────── */
 
 export interface NewBoardInput {
@@ -117,6 +122,7 @@ export function useSaveCategory() {
           })
         : api<{ category: DreamCategoryRow }>("/api/dream/categories", { method: "POST", body: v }),
     onSuccess: ({ category }) => patchDream(qc, (d) => ({ ...d, categories: upsert(d.categories, category) })),
+    onError: (e) => resyncOnConflict(qc, e),
   });
 }
 
@@ -192,6 +198,7 @@ export function useSaveCell() {
       patchDream(qc, (d) => ({ ...d, cells: upsert(d.cells, cell) }));
       upsertHabit(qc, habit);
     },
+    onError: (e) => resyncOnConflict(qc, e),
   });
 }
 
@@ -236,8 +243,6 @@ export function useArchiveCell() {
   });
 }
 
-export type SlotMove = { id: string; position: number; category_id?: string };
-
 /** 칸 삭제 (되돌릴 수 없음): 값·메모·감정 연결도 함께. deleteHabit 이면 이어진 지속활동까지 */
 export function useDeleteCell() {
   const qc = useQueryClient();
@@ -280,39 +285,73 @@ export function useDeleteCategory() {
   });
 }
 
-/** 자리 맞바꾸기 (끌어 놓기): 화면 먼저, 실패하면 되돌림. 칸에 category_id 를 주면 다른 카테고리로 옮긴다 */
+/**
+ * 무엇을 어디로 옮기는지 (끌어 놓기).
+ * 칸: category_id 의 position 으로. position 이 없으면 그 카테고리의 첫 빈 자리로.
+ * 그 자리에 지금 누가 있는지는 서버(DB)가 정해 맞바꾼다. 화면은 짝을 정하지 않는다.
+ */
+export type PlaceMove =
+  | { kind: "cell"; id: string; category_id: string; position?: number }
+  | { kind: "category"; id: string; position: number };
+
+const SLOT_COUNT = 8;
+
+/** 화면에 먼저 그려 보는 옮기기. 서버가 돌려준 행과 다시 받은 판이 이것을 덮는다 */
+function placeLocally(d: DreamData, m: PlaceMove): DreamData {
+  if (m.kind === "category") {
+    const cat = d.categories.find((c) => c.id === m.id && !c.archived_at);
+    if (!cat) return d;
+    const other = d.categories.find((c) => c.board_id === cat.board_id && !c.archived_at && c.position === m.position && c.id !== cat.id);
+    return {
+      ...d,
+      categories: d.categories.map((c) =>
+        c.id === cat.id ? { ...c, position: m.position } : other && c.id === other.id ? { ...c, position: cat.position } : c,
+      ),
+    };
+  }
+  const cell = d.cells.find((c) => c.id === m.id && !c.archived_at);
+  if (!cell) return d;
+  const there = d.cells.filter((c) => c.category_id === m.category_id && !c.archived_at && c.id !== cell.id);
+  const pos = m.position ?? Array.from({ length: SLOT_COUNT }, (_, i) => i).find((i) => !there.some((c) => c.position === i));
+  if (pos === undefined) return d;
+  const other = there.find((c) => c.position === pos);
+  return {
+    ...d,
+    cells: d.cells.map((c) =>
+      c.id === cell.id
+        ? { ...c, category_id: m.category_id, position: pos }
+        : other && c.id === other.id
+          ? { ...c, category_id: cell.category_id, position: cell.position }
+          : c,
+    ),
+  };
+}
+
+/**
+ * 칸·카테고리 옮기기: 화면 먼저 → 서버가 지금 자리 주인과 맞바꾸고 바뀐 행을 돌려줌 → 그 행으로 맞춤.
+ * 성공하든 실패하든 끝나면 판을 다시 받아, 화면이 DB와 어긋난 채로 남지 않게 한다.
+ * (예전에는 실패하면 옛 화면으로 되돌리기만 해서, 어긋난 화면 그대로 같은 자리에서 계속 실패했다)
+ */
 export function useMoveSlots() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ kind, moves }: { kind: "category" | "cell"; moves: SlotMove[] }) => {
-      const cross = kind === "cell" && moves.some((m) => m.category_id);
-      return api("/api/dream/order", {
-        method: "PUT",
-        body: {
-          kind,
-          ids: moves.map((m) => m.id),
-          positions: moves.map((m) => m.position),
-          ...(cross ? { categories: moves.map((m) => m.category_id) } : {}),
-        },
-      });
-    },
-    onMutate: ({ kind, moves }) => {
+    mutationFn: (m: PlaceMove) =>
+      api<{ cells?: DreamCellRow[]; categories?: DreamCategoryRow[] }>("/api/dream/order", { method: "PUT", body: m }),
+    onMutate: async (m) => {
+      // 받고 있던 판이 늦게 도착해 방금 옮긴 화면을 덮지 않게
+      await qc.cancelQueries({ queryKey: qk.dream });
       const prev = qc.getQueryData<DreamData>(qk.dream);
-      const by = new Map(moves.map((m) => [m.id, m]));
-      patchDream(qc, (d) =>
-        kind === "category"
-          ? { ...d, categories: d.categories.map((c) => (by.has(c.id) ? { ...c, position: by.get(c.id)!.position } : c)) }
-          : {
-              ...d,
-              cells: d.cells.map((c) => {
-                const m = by.get(c.id);
-                return m ? { ...c, position: m.position, category_id: m.category_id ?? c.category_id } : c;
-              }),
-            },
-      );
+      patchDream(qc, (d) => placeLocally(d, m));
       return { prev };
     },
+    onSuccess: ({ cells, categories }) =>
+      patchDream(qc, (d) => ({
+        ...d,
+        cells: (cells ?? []).reduce((l, c) => upsert(l, c), d.cells),
+        categories: (categories ?? []).reduce((l, c) => upsert(l, c), d.categories),
+      })),
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(qk.dream, ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.dream }),
   });
 }
 

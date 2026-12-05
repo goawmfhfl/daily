@@ -37,7 +37,7 @@ export function dbFail(error: { code?: string; message: string }) {
   if (error.code === "23505") {
     if (error.message.includes("one_habit")) return fail("그 지속활동은 이미 다른 칸에 이어져 있어요.", 409);
     if (error.message.includes("one_active")) return fail("이미 쓰는 판이 있어요.", 409);
-    return fail("그 자리에 이미 다른 칸이 있어요. 새로고침 뒤 다시 해 주세요.", 409);
+    return fail("그 자리는 이미 차 있어요. 화면을 지금 모습으로 다시 맞췄으니 확인해 주세요.", 409);
   }
   if (error.code === "23514") return fail("입력이 올바르지 않습니다.", 400);
   return fail(error.message, 500);

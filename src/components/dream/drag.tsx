@@ -16,7 +16,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { useMoveSlots, type SlotMove } from "@/lib/query/dream";
+import { useMoveSlots } from "@/lib/query/dream";
 import { catColor } from "@/lib/dream";
 import { cn } from "@/lib/utils";
 import type { DreamCategoryRow } from "@/lib/types";
@@ -112,7 +112,10 @@ export function DragItem({
   );
 }
 
-/** 칸 하나를 (다른 카테고리로도) 옮긴다. 빈 자리면 그리로, 칸이 있으면 맞바꾼다. 카테고리에 놓으면 첫 빈 자리로 */
+/**
+ * 칸 하나를 (다른 카테고리로도) 옮긴다. 칸 자리에 놓으면 그 자리로 (칸이 있으면 맞바꿈), 카테고리에 놓으면 첫 빈 자리로.
+ * 그 자리에 지금 누가 있는지는 서버가 정한다. 화면이 조금 어긋나 있어도 옮기기는 실패하지 않는다.
+ */
 export function useCellMover(model: DreamModel) {
   const move = useMoveSlots();
   const toast = useToast();
@@ -121,28 +124,15 @@ export function useCellMover(model: DreamModel) {
       const cell = model.data.cells.find((c) => c.id === cellId && !c.archived_at);
       const target = model.categories.find((c) => c.id === categoryId);
       if (!cell || !target) return;
-      const slots = model.cellSlots.get(categoryId) ?? new Map();
-      let pos = position;
-      if (pos === undefined) {
-        if (categoryId === cell.category_id) return;
-        pos = Array.from({ length: SLOTS }, (_, i) => i).find((i) => !slots.has(i));
-        if (pos === undefined) {
-          toast.push({ tone: "error", title: `${target.name}에 빈 자리가 없어요`, description: "칸 위에 바로 놓으면 그 칸과 자리를 맞바꿔요." });
-          return;
-        }
-      }
-      if (categoryId === cell.category_id && pos === cell.position) return;
+      if (categoryId === cell.category_id && (position === undefined || position === cell.position)) return;
       const cross = categoryId !== cell.category_id;
-      const other = slots.get(pos);
-      const moves: SlotMove[] = [{ id: cell.id, position: pos, ...(cross ? { category_id: categoryId } : {}) }];
-      if (other && other.id !== cell.id) moves.push({ id: other.id, position: cell.position, ...(cross ? { category_id: cell.category_id } : {}) });
       move.mutate(
-        { kind: "cell", moves },
+        { kind: "cell", id: cell.id, category_id: categoryId, position },
         {
           onSuccess: () => {
             if (cross) toast.push({ tone: "success", title: `${target.emoji ? `${target.emoji} ` : ""}${target.name}(으)로 옮겼어요` });
           },
-          onError: (err) => toast.push({ tone: "error", title: "옮기지 못했습니다", description: err.message }),
+          onError: (err) => toast.push({ tone: "error", title: "옮기지 못했어요", description: err.message }),
         },
       );
     },

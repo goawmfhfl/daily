@@ -112,11 +112,9 @@ function Board({ model }: { model: DreamModel }) {
     const t = parseDrop(e.over?.id);
     const from = e.active.data.current?.position as number | undefined;
     if (t?.type !== "slot" || from === undefined || t.pos === from) return;
-    const moves = [{ id: String(e.active.id), position: t.pos }];
-    const other = model.bySlot.get(t.pos);
-    if (other) moves.push({ id: other.id, position: from });
+    // 그 자리에 지금 어느 카테고리가 있는지는 서버가 찾아 맞바꾼다
     move.mutate(
-      { kind: "category", moves },
+      { kind: "category", id: String(e.active.id), position: t.pos },
       { onError: (err) => toast.push({ tone: "error", title: "자리를 옮기지 못했습니다", description: err.message }) },
     );
   }
