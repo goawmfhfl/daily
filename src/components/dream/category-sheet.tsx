@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Archive, ChevronRight } from "lucide-react";
-import { useArchiveCategory, useSaveCategory } from "@/lib/query/dream";
+import { Archive, ChevronRight, Trash2 } from "lucide-react";
+import { useArchiveCategory, useDeleteCategory, useDream, useSaveCategory } from "@/lib/query/dream";
 import { CATEGORY_EMOJIS, CATEGORY_PRESETS, DREAM_COLORS, catColor, defaultColor } from "@/lib/dream";
 import { cn } from "@/lib/utils";
 import type { DreamCategoryRow } from "@/lib/types";
@@ -58,6 +58,7 @@ function CategoryForm({
   const [color, setColor] = React.useState<string>(cat?.color ?? defaultColor(position));
   const [vision, setVision] = React.useState(cat?.vision ?? "");
   const [confirm, setConfirm] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const used = new Set(categories.filter((c) => !c.archived_at).map((c) => c.name));
   const presets = CATEGORY_PRESETS.filter((p) => !used.has(p.name));
 
@@ -150,6 +151,15 @@ function CategoryForm({
               <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm(true)}>
                 <Archive className="size-3.5" /> 보관
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmDelete(true)}
+                className="hover:bg-danger-soft hover:text-danger"
+              >
+                <Trash2 className="size-3.5" /> 삭제
+              </Button>
               <Link
                 href={`/dream/c/${cat.id}`}
                 onClick={onClose}
@@ -211,6 +221,63 @@ function CategoryForm({
           }
         />
       )}
+      {cat && (
+        <DeleteCategoryDialog
+          open={confirmDelete}
+          category={cat}
+          onClose={() => setConfirmDelete(false)}
+          onDeleted={onClose}
+        />
+      )}
     </>
+  );
+}
+
+/** 카테고리 삭제 확인 (되돌릴 수 없음). 그 안의 칸·값·메모도 함께 지워지고, 이어진 지속활동은 남는다 */
+export function DeleteCategoryDialog({
+  open,
+  category,
+  onClose,
+  onDeleted,
+}: {
+  open: boolean;
+  category: DreamCategoryRow;
+  onClose: () => void;
+  onDeleted?: () => void;
+}) {
+  const toast = useToast();
+  const del = useDeleteCategory();
+  const dream = useDream();
+  const cells = (dream.data?.cells ?? []).filter((c) => c.category_id === category.id).length;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`${category.name}을(를) 삭제할까요?`}
+      description={`카테고리${cells ? `와 그 안의 칸 ${cells}개(보관한 칸 포함)` : ""}, 그동안 적은 값·메모가 모두 지워지고 되돌릴 수 없어요. 이어진 지속활동은 남아요. 기록을 남기고 싶다면 보관을 써 주세요.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            취소
+          </Button>
+          <Button
+            variant="danger"
+            loading={del.isPending}
+            onClick={() =>
+              del.mutate(category.id, {
+                onSuccess: () => {
+                  toast.push({ tone: "success", title: "카테고리를 삭제했어요" });
+                  onClose();
+                  onDeleted?.();
+                },
+                onError: (e) => toast.push({ tone: "error", title: "삭제하지 못했습니다", description: e.message }),
+              })
+            }
+          >
+            삭제
+          </Button>
+        </>
+      }
+    />
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { CELL_KIND_LABEL, catColor } from "@/lib/dream";
 import { kstDate } from "@/lib/dream-progress";
 import { formatDateKo } from "@/lib/utils";
@@ -12,6 +12,8 @@ import { SectionTitle } from "@/components/ui/page-header";
 import { CatDot } from "./parts";
 import { KIND_ICON } from "./tiles";
 import { RestoreCategoryButton, RestoreCellButton } from "./restore";
+import { DeleteCellDialog } from "./cell-sheet";
+import { DeleteCategoryDialog } from "./category-sheet";
 import type { DreamModel } from "./model";
 
 const SLOTS = 8;
@@ -37,7 +39,7 @@ export function ArchiveSheet({
   onOpenCell: (id: string) => void;
 }) {
   return (
-    <Dialog sheet open={open} onClose={onClose} title="보관함" description="보관한 판은 읽기만, 지금 판에서 보관한 카테고리와 칸은 되살릴 수 있어요.">
+    <Dialog sheet open={open} onClose={onClose} title="보관함" description="보관한 판은 읽기만 해요. 지금 판에서 보관한 카테고리와 칸은 되살리거나 아예 삭제할 수 있어요.">
       {open && <ArchiveBody model={model} onClose={onClose} onOpenCell={onOpenCell} />}
     </Dialog>
   );
@@ -73,7 +75,7 @@ function ArchiveBody({ model, onClose, onOpenCell }: { model: DreamModel; onClos
                     </p>
                     <ul className="divide-y divide-border rounded-lg border border-border">
                       {byCat.get(cat.id)!.map((c) => (
-                        <CellRow key={c.id} cell={c} full={full} onOpen={() => onOpenCell(c.id)} />
+                        <CellRow key={c.id} model={model} cell={c} full={full} onOpen={() => onOpenCell(c.id)} />
                       ))}
                     </ul>
                   </div>
@@ -127,6 +129,7 @@ function ArchiveBody({ model, onClose, onOpenCell }: { model: DreamModel; onClos
 
 function CategoryRow({ model, cat, full, onClose }: { model: DreamModel; cat: DreamCategoryRow; full: boolean; onClose: () => void }) {
   const together = model.data.cells.filter((c) => c.category_id === cat.id && c.archived_at === cat.archived_at).length;
+  const [deleting, setDeleting] = React.useState(false);
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
       <CatDot color={catColor(cat)} />
@@ -139,12 +142,15 @@ function CategoryRow({ model, cat, full, onClose }: { model: DreamModel; cat: Dr
         </span>
       </Link>
       {!full && <RestoreCategoryButton category={cat} variant="ghost" />}
+      <DeleteIconButton label={`${cat.name} 삭제`} onClick={() => setDeleting(true)} />
+      <DeleteCategoryDialog open={deleting} category={cat} onClose={() => setDeleting(false)} />
     </li>
   );
 }
 
-function CellRow({ cell, full, onOpen }: { cell: DreamCellRow; full: boolean; onOpen: () => void }) {
+function CellRow({ model, cell, full, onOpen }: { model: DreamModel; cell: DreamCellRow; full: boolean; onOpen: () => void }) {
   const Icon = KIND_ICON[cell.kind];
+  const [deleting, setDeleting] = React.useState(false);
   return (
     <li className="flex items-center gap-2 pr-2">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left hover:bg-surface-2">
@@ -157,6 +163,27 @@ function CellRow({ cell, full, onOpen }: { cell: DreamCellRow; full: boolean; on
         </span>
       </button>
       {!full && <RestoreCellButton cell={cell} categoryLive variant="ghost" />}
+      <DeleteIconButton label={`${cell.title} 삭제`} onClick={() => setDeleting(true)} />
+      <DeleteCellDialog
+        open={deleting}
+        cell={cell}
+        habitName={cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined}
+        onClose={() => setDeleting(false)}
+      />
     </li>
+  );
+}
+
+function DeleteIconButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title="삭제"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-subtle transition-colors hover:bg-danger-soft hover:text-danger"
+    >
+      <Trash2 className="size-3.5" />
+    </button>
   );
 }

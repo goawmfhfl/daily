@@ -236,22 +236,79 @@ export function useArchiveCell() {
   });
 }
 
-/** 자리 맞바꾸기 (끌어 놓기): 화면 먼저, 실패하면 되돌림 */
+export type SlotMove = { id: string; position: number; category_id?: string };
+
+/** 칸 삭제 (되돌릴 수 없음): 값·메모·감정 연결도 함께. deleteHabit 이면 이어진 지속활동까지 */
+export function useDeleteCell() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, deleteHabit }: { id: string; deleteHabit: boolean }) =>
+      api<{ ok: true; habit_deleted: string | null }>(`/api/dream/cells/${id}?permanent=1${deleteHabit ? "&habit=delete" : ""}`, {
+        method: "DELETE",
+      }),
+    onSuccess: ({ habit_deleted }, { id }) => {
+      patchDream(qc, (d) => ({
+        ...d,
+        cells: d.cells.filter((c) => c.id !== id),
+        logs: d.logs.filter((l) => l.cell_id !== id),
+        cellFactors: d.cellFactors.filter((f) => f.cell_id !== id),
+      }));
+      if (habit_deleted) {
+        qc.setQueryData<HabitRow[]>(qk.habits, (list) => list?.filter((h) => h.id !== habit_deleted));
+        qc.setQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }, (list) => list?.filter((c) => c.habit_id !== habit_deleted));
+      }
+    },
+  });
+}
+
+/** 카테고리 삭제 (되돌릴 수 없음): 그 안의 칸·값·메모도 함께. 이어진 지속활동은 남는다 */
+export function useDeleteCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: true }>(`/api/dream/categories/${id}?permanent=1`, { method: "DELETE" }),
+    onSuccess: (_r, id) =>
+      patchDream(qc, (d) => {
+        const gone = new Set(d.cells.filter((c) => c.category_id === id).map((c) => c.id));
+        return {
+          ...d,
+          categories: d.categories.filter((c) => c.id !== id),
+          cells: d.cells.filter((c) => !gone.has(c.id)),
+          logs: d.logs.filter((l) => !gone.has(l.cell_id)),
+          cellFactors: d.cellFactors.filter((f) => !gone.has(f.cell_id)),
+        };
+      }),
+  });
+}
+
+/** 자리 맞바꾸기 (끌어 놓기): 화면 먼저, 실패하면 되돌림. 칸에 category_id 를 주면 다른 카테고리로 옮긴다 */
 export function useMoveSlots() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ kind, moves }: { kind: "category" | "cell"; moves: { id: string; position: number }[] }) =>
-      api("/api/dream/order", {
+    mutationFn: ({ kind, moves }: { kind: "category" | "cell"; moves: SlotMove[] }) => {
+      const cross = kind === "cell" && moves.some((m) => m.category_id);
+      return api("/api/dream/order", {
         method: "PUT",
-        body: { kind, ids: moves.map((m) => m.id), positions: moves.map((m) => m.position) },
-      }),
+        body: {
+          kind,
+          ids: moves.map((m) => m.id),
+          positions: moves.map((m) => m.position),
+          ...(cross ? { categories: moves.map((m) => m.category_id) } : {}),
+        },
+      });
+    },
     onMutate: ({ kind, moves }) => {
       const prev = qc.getQueryData<DreamData>(qk.dream);
-      const pos = new Map(moves.map((m) => [m.id, m.position]));
+      const by = new Map(moves.map((m) => [m.id, m]));
       patchDream(qc, (d) =>
         kind === "category"
-          ? { ...d, categories: d.categories.map((c) => (pos.has(c.id) ? { ...c, position: pos.get(c.id)! } : c)) }
-          : { ...d, cells: d.cells.map((c) => (pos.has(c.id) ? { ...c, position: pos.get(c.id)! } : c)) },
+          ? { ...d, categories: d.categories.map((c) => (by.has(c.id) ? { ...c, position: by.get(c.id)!.position } : c)) }
+          : {
+              ...d,
+              cells: d.cells.map((c) => {
+                const m = by.get(c.id);
+                return m ? { ...c, position: m.position, category_id: m.category_id ?? c.category_id } : c;
+              }),
+            },
       );
       return { prev };
     },

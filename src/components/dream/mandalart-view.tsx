@@ -4,17 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Archive, ChevronLeft, ChevronRight, Grid2x2, Grid3x3, PenLine, Star } from "lucide-react";
-import {
-  DndContext,
-  MouseSensor,
-  TouchSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
+import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { useMoveSlots } from "@/lib/query/dream";
 import { catColor, GRID_ORDER, slotOrigin } from "@/lib/dream";
 import { useLocalPref } from "@/lib/local-pref";
@@ -30,7 +20,8 @@ import { DreamOnboarding } from "./onboarding";
 import { CellSheet, type CellTarget } from "./cell-sheet";
 import { CategorySheet, type CategoryTarget } from "./category-sheet";
 import { DreamSheet } from "./dream-sheet";
-import { CategoryTile, CellTile, EmptyTile, band, edge, tint } from "./tiles";
+import { CategoryTile, CellTile, EmptyTile, catFill, catRing } from "./tiles";
+import { CategoryDrop, CellDnd, DragItem, DropSlot, parseDrop, pointerFirst, useSlotSensors } from "./drag";
 import { MandalartFull } from "./mandalart-full";
 import { MovedLabel, Rings } from "./parts";
 import { ArchivedBanner } from "./board-link";
@@ -115,16 +106,17 @@ function Board({ model }: { model: DreamModel }) {
     if (!draggingRef.current) fn();
   };
 
-  function swap(kind: "category" | "cell", e: DragEndEvent, at: Map<number, { id: string }>) {
+  // 카테고리 자리 맞바꾸기 (3×3 한눈에). 실천 칸은 CellDnd 가 옮긴다
+  function swapCategory(e: DragEndEvent) {
     setTimeout(() => (draggingRef.current = false), 50);
-    const to = typeof e.over?.id === "string" && e.over.id.startsWith("slot:") ? Number(e.over.id.slice(5)) : null;
+    const t = parseDrop(e.over?.id);
     const from = e.active.data.current?.position as number | undefined;
-    if (to === null || from === undefined || to === from) return;
-    const moves = [{ id: String(e.active.id), position: to }];
-    const other = at.get(to);
+    if (t?.type !== "slot" || from === undefined || t.pos === from) return;
+    const moves = [{ id: String(e.active.id), position: t.pos }];
+    const other = model.bySlot.get(t.pos);
     if (other) moves.push({ id: other.id, position: from });
     move.mutate(
-      { kind, moves },
+      { kind: "category", moves },
       { onError: (err) => toast.push({ tone: "error", title: "자리를 옮기지 못했습니다", description: err.message }) },
     );
   }
@@ -163,10 +155,11 @@ function Board({ model }: { model: DreamModel }) {
       {view === "full" ? (
         <MandalartFull
           model={model}
+          draggingRef={draggingRef}
           onDream={() => !ro && setDreamOpen(true)}
           onCategory={(c) => !ro && setCatTarget({ mode: "edit", id: c.id })}
           onNewCategory={(position) => setCatTarget({ mode: "new", position })}
-          onCell={(id) => setCellTarget({ mode: "view", cellId: id })}
+          onCell={(id) => !draggingRef.current && setCellTarget({ mode: "view", cellId: id })}
           onNewCell={(categoryId, position) => setCellTarget({ mode: "new", categoryId, position })}
         />
       ) : zoomed ? (
@@ -177,7 +170,6 @@ function Board({ model }: { model: DreamModel }) {
           go={go}
           guard={guard}
           draggingRef={draggingRef}
-          onSwap={(e) => swap("cell", e, model.cellSlots.get(zoomed.id) ?? new Map())}
           onCategory={() => !ro && setCatTarget({ mode: "edit", id: zoomed.id })}
           onCell={(id) => setCellTarget({ mode: "view", cellId: id })}
           onNewCell={(position) => setCellTarget({ mode: "new", categoryId: zoomed.id, position })}
@@ -187,7 +179,7 @@ function Board({ model }: { model: DreamModel }) {
           model={model}
           guard={guard}
           draggingRef={draggingRef}
-          onSwap={(e) => swap("category", e, model.bySlot)}
+          onSwap={swapCategory}
           onDream={() => !ro && setDreamOpen(true)}
           onOpen={(c) => go(c.id)}
           onNewCategory={(position) => setCatTarget({ mode: "new", position })}
@@ -248,38 +240,6 @@ function FocusLine({ model, cells, onOpen }: { model: DreamModel; cells: DreamMo
   );
 }
 
-/* ───────── 끌어 놓기 ───────── */
-
-function useSlotSensors() {
-  return useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 280, tolerance: 8 } }),
-  );
-}
-
-function DropSlot({ pos, disabled, children }: { pos: number; disabled?: boolean; children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `slot:${pos}`, disabled });
-  return (
-    <div ref={setNodeRef} className={cn("relative min-h-0 min-w-0 rounded-xl transition-shadow", isOver && "ring-2 ring-accent ring-offset-2 ring-offset-background")}>
-      {children}
-    </div>
-  );
-}
-
-function DragItem({ id, pos, disabled, children }: { id: string; pos: number; disabled?: boolean; children: React.ReactNode }) {
-  const { setNodeRef, listeners, transform, isDragging } = useDraggable({ id, data: { position: pos }, disabled });
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      style={{ transform: CSS.Translate.toString(transform) }}
-      className={cn("h-full", isDragging && "relative z-20 scale-[1.03] opacity-90 shadow-xl")}
-    >
-      {children}
-    </div>
-  );
-}
-
 /* ───────── 3×3 한눈에: 가운데 꿈 + 카테고리 8칸 ───────── */
 
 function Overview({
@@ -303,15 +263,15 @@ function Overview({
   const ro = model.readOnly;
   return (
     <div className="animate-fade-in">
-      <DndContext sensors={sensors} onDragStart={() => (draggingRef.current = true)} onDragCancel={() => (draggingRef.current = false)} onDragEnd={onSwap}>
-        <div className="mx-auto grid aspect-square w-full max-w-[36rem] grid-cols-3 grid-rows-3 gap-2 sm:gap-3">
+      <DndContext sensors={sensors} collisionDetection={pointerFirst} onDragStart={() => (draggingRef.current = true)} onDragCancel={() => (draggingRef.current = false)} onDragEnd={onSwap}>
+        <div className="mx-auto grid aspect-square w-full max-w-[36rem] grid-cols-3 grid-rows-3 gap-2.5 sm:gap-3.5">
           {GRID_ORDER.map((slot) => {
             if (slot === -1) return <DreamCenter key="center" model={model} onClick={onDream} />;
             const cat = model.bySlot.get(slot);
             return (
-              <DropSlot key={slot} pos={slot} disabled={ro}>
+              <DropSlot key={slot} id={`slot:${slot}`} disabled={ro} className="rounded-2xl">
                 {cat ? (
-                  <DragItem id={cat.id} pos={slot} disabled={ro}>
+                  <DragItem id={cat.id} data={{ position: slot }} disabled={ro}>
                     <CategoryTile model={model} cat={cat} onClick={guard(() => onOpen(cat))} />
                   </DragItem>
                 ) : (
@@ -322,11 +282,7 @@ function Overview({
           })}
         </div>
       </DndContext>
-      {!ro && (
-        <p className="mt-3 text-center text-micro text-subtle">
-          카테고리를 눌러 실천 칸을 열어요 · 이름·색은 연 뒤 가운데를 눌러 바꿔요 · 길게 눌러 끌면 자리를 바꿔요
-        </p>
-      )}
+      {!ro && <p className="mt-4 text-center text-micro text-subtle">카테고리를 눌러 실천 칸을 열어요 · 길게 눌러 끌면 자리를 바꿔요</p>}
     </div>
   );
 }
@@ -338,11 +294,11 @@ function DreamCenter({ model, onClick }: { model: DreamModel; onClick: () => voi
       type="button"
       onClick={onClick}
       disabled={model.readOnly}
-      className="@container group relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-primary p-2 text-center text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
+      className="@container group relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl bg-primary p-3 text-center text-primary-foreground shadow-[0_10px_30px_-12px_rgb(0_0_0/0.5)] transition-transform duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-4"
     >
-      <span className="text-micro font-medium opacity-70">꿈</span>
+      <span className="text-micro font-medium uppercase tracking-wider opacity-60">꿈</span>
       <span className="line-clamp-4 break-keep text-[length:clamp(13px,10cqi,18px)] font-semibold leading-snug sm:line-clamp-5">{board.dream}</span>
-      {!model.readOnly && <PenLine className="absolute right-1.5 top-1.5 size-3 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />}
+      {!model.readOnly && <PenLine className="absolute right-2 top-2 size-3 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />}
     </button>
   );
 }
@@ -355,7 +311,6 @@ function Zoomed({
   go,
   guard,
   draggingRef,
-  onSwap,
   onCategory,
   onCell,
   onNewCell,
@@ -365,12 +320,10 @@ function Zoomed({
   go: (c: string | null, replace?: boolean) => void;
   guard: (fn: () => void) => () => void;
   draggingRef: React.RefObject<boolean>;
-  onSwap: (e: DragEndEvent) => void;
   onCategory: () => void;
   onCell: (id: string) => void;
   onNewCell: (position: number) => void;
 }) {
-  const sensors = useSlotSensors();
   const ro = model.readOnly;
   const color = catColor(cat);
   const stats = model.stats.get(cat.id);
@@ -380,6 +333,8 @@ function Zoomed({
   const prev = list[(idx - 1 + list.length) % list.length];
   const next = list[(idx + 1) % list.length];
   const touch = React.useRef<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = React.useState(false);
+  const others = list.filter((c) => c.id !== cat.id);
 
   // ← → 로 옆 카테고리, Esc 로 한눈에 (시트가 열려 있으면 시트가 먼저)
   React.useEffect(() => {
@@ -395,6 +350,105 @@ function Zoomed({
     return () => window.removeEventListener("keydown", onKey);
   }, [go, prev.id, next.id, list.length]);
 
+  const header = (
+    <div className="mx-auto mb-3 flex h-9 w-full max-w-[36rem] items-center justify-between gap-2">
+      {dragging && others.length > 0 ? (
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="다른 카테고리로 옮기기">
+          <span className="shrink-0 pr-1 text-caption font-medium text-muted">다른 카테고리로 →</span>
+          {others.map((c) => (
+            <CategoryDrop key={c.id} model={model} cat={c} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => go(null)}
+            className="inline-flex h-8 items-center gap-1 rounded-full pl-2 pr-3 text-caption text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" /> 한눈에
+          </button>
+          {!ro && (
+            <button
+              type="button"
+              onClick={onCategory}
+              className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-caption text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
+              이름·색 바꾸기
+            </button>
+          )}
+          {list.length > 1 && (
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => go(prev.id, true)}
+                aria-label={`이전 카테고리: ${prev.name}`}
+                className="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="flex gap-1 px-1" aria-hidden>
+                {list.map((c) => (
+                  <span
+                    key={c.id}
+                    className={cn("h-1.5 rounded-full transition-all", c.id === cat.id ? "w-4" : "w-1.5")}
+                    style={{ background: c.id === cat.id ? catColor(c) : "var(--border-strong)" }}
+                  />
+                ))}
+              </span>
+              <button
+                type="button"
+                onClick={() => go(next.id, true)}
+                aria-label={`다음 카테고리: ${next.name}`}
+                className="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  const grid = (
+    <div className="mx-auto grid aspect-square w-full max-w-[36rem] grid-cols-3 grid-rows-3 gap-2.5 sm:gap-3.5">
+      {GRID_ORDER.map((slot) => {
+        if (slot === -1) {
+          return (
+            <button
+              key="center"
+              type="button"
+              onClick={onCategory}
+              disabled={ro}
+              className="@container relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl p-3 text-center transition-transform duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-4"
+              style={{ background: catFill(color, 28), boxShadow: catRing(color, 50) }}
+            >
+              {stats && <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} className="absolute right-2 top-2" />}
+              <span className="text-[length:clamp(22px,16cqi,36px)] leading-none">{cat.emoji ?? "·"}</span>
+              <span className="line-clamp-2 break-keep text-[length:clamp(14px,11cqi,20px)] font-semibold">{cat.name}</span>
+              {cat.vision && <span className="line-clamp-2 hidden break-keep text-micro text-muted sm:block">{cat.vision}</span>}
+              {stats && <MovedLabel stats={stats} today={model.today} className="text-micro" />}
+            </button>
+          );
+        }
+        const cell = slots.get(slot);
+        return (
+          <DropSlot key={slot} id={`cell:${cat.id}:${slot}`} disabled={ro} className="rounded-2xl">
+            {cell ? (
+              <DragItem id={cell.id} disabled={ro} float>
+                <CellTile model={model} cell={cell} color={color} onClick={guard(() => onCell(cell.id))} />
+              </DragItem>
+            ) : (
+              <EmptyTile label="실천 칸" disabled={ro} onClick={() => onNewCell(slot)} />
+            )}
+          </DropSlot>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div
       className="animate-zoom-in"
@@ -409,95 +463,23 @@ function Zoomed({
         if (Math.abs(dx) > 60 && Math.abs(dy) < 50) go(dx < 0 ? next.id : prev.id, true);
       }}
     >
-      <div className="mx-auto mb-3 flex w-full max-w-[36rem] items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => go(null)}
-          className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-caption text-muted hover:bg-surface-2 hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> 한눈에
-        </button>
-        {!ro && (
-          <button
-            type="button"
-            onClick={onCategory}
-            className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-caption text-muted hover:bg-surface-2 hover:text-foreground"
-          >
-            <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
-            이름·색 바꾸기
-          </button>
-        )}
-        {list.length > 1 && (
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => go(prev.id, true)}
-              aria-label={`이전 카테고리: ${prev.name}`}
-              className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <span className="flex gap-1 px-1" aria-hidden>
-              {list.map((c) => (
-                <span key={c.id} className="size-1.5 rounded-full" style={{ background: c.id === cat.id ? catColor(c) : "var(--border-strong)" }} />
-              ))}
-            </span>
-            <button
-              type="button"
-              onClick={() => go(next.id, true)}
-              aria-label={`다음 카테고리: ${next.name}`}
-              className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <DndContext sensors={sensors} onDragStart={() => (draggingRef.current = true)} onDragCancel={() => (draggingRef.current = false)} onDragEnd={onSwap}>
-        <div className="mx-auto grid aspect-square w-full max-w-[36rem] grid-cols-3 grid-rows-3 gap-2 sm:gap-3">
-          {GRID_ORDER.map((slot) => {
-            if (slot === -1) {
-              return (
-                <button
-                  key="center"
-                  type="button"
-                  onClick={onCategory}
-                  disabled={ro}
-                  className="@container relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 p-2 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
-                  style={{ background: tint(color, null, 26), borderColor: edge(color, 70), boxShadow: band(color, 5) }}
-                >
-                  {stats && (
-                    <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2" />
-                  )}
-                  <span className="text-title leading-none">{cat.emoji ?? "·"}</span>
-                  <span className="line-clamp-2 break-keep text-[length:clamp(14px,11cqi,20px)] font-semibold">{cat.name}</span>
-                  {cat.vision && <span className="line-clamp-2 hidden break-keep text-micro text-muted sm:block">{cat.vision}</span>}
-                  {stats && <MovedLabel stats={stats} today={model.today} className="text-micro" />}
-                </button>
-              );
-            }
-            const cell = slots.get(slot);
-            return (
-              <DropSlot key={slot} pos={slot} disabled={ro}>
-                {cell ? (
-                  <DragItem id={cell.id} pos={slot} disabled={ro}>
-                    <CellTile model={model} cell={cell} color={color} onClick={guard(() => onCell(cell.id))} />
-                  </DragItem>
-                ) : (
-                  <EmptyTile label="실천 칸" disabled={ro} onClick={() => onNewCell(slot)} />
-                )}
-              </DropSlot>
-            );
-          })}
-        </div>
-      </DndContext>
+      {ro ? (
+        <>
+          {header}
+          {grid}
+        </>
+      ) : (
+        <CellDnd model={model} draggingRef={draggingRef} size="md" onDragging={setDragging}>
+          {header}
+          {grid}
+        </CellDnd>
+      )}
 
       {!ro && (
-        <p className="mx-auto mt-3 max-w-[36rem] text-center text-micro text-subtle">
+        <p className="mx-auto mt-4 max-w-[36rem] text-center text-micro text-subtle">
           {slots.size === 0
             ? "처음엔 1~3칸만 채워도 충분해요. 반복(지속활동) · 한 번 · 숫자 · 방향 중에서 골라요."
-            : "칸을 눌러 체크하고 값을 적어요 · 길게 눌러 끌면 자리를 바꿔요 · 옆으로 쓸면 다른 카테고리"}
+            : "칸을 눌러 체크하고 값을 적어요 · 길게 눌러 끌면 자리를 바꾸거나 위에 뜨는 다른 카테고리로 옮겨요"}
         </p>
       )}
     </div>

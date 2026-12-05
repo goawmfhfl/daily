@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Archive, Check, ChevronRight, PenLine, Trash2 } from "lucide-react";
 import { useToggleHabitCheck } from "@/lib/query/hooks";
-import { useAddLog, useArchiveCell, useDeleteLog, useToggleTaskDone } from "@/lib/query/dream";
+import { useAddLog, useArchiveCell, useDeleteCell, useDeleteLog, useToggleTaskDone } from "@/lib/query/dream";
 import { CELL_KIND_LABEL, catColor, fmtNum } from "@/lib/dream";
 import { cellProgress, habitWindow } from "@/lib/dream-progress";
 import { addDaysKey, cn, formatDateKo, isHabitDay, relativeDayLabel, weekStartKey, weekdaysLabel } from "@/lib/utils";
@@ -127,6 +127,7 @@ function CellBody({
 }) {
   const p = cellProgress(cell, model.ctx);
   const [confirmArchive, setConfirmArchive] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
   return (
     <div className="space-y-5">
       {cell.note && <p className="whitespace-pre-line text-body text-muted">{cell.note}</p>}
@@ -149,15 +150,31 @@ function CellBody({
             {category.name} 자세히 <ChevronRight className="size-3.5" />
           </Link>
         )}
-        {cell.archived_at && !model.readOnly && <RestoreCellButton cell={cell} categoryLive={!!category && !category.archived_at} className="ml-auto" />}
-        {!readOnly && (
-          <div className="ml-auto flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setConfirmArchive(true)}>
-              <Archive className="size-3.5" /> 보관
+        {!model.readOnly && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmDelete(true)}
+              aria-label="이 칸 삭제"
+              className="hover:bg-danger-soft hover:text-danger"
+            >
+              <Trash2 className="size-3.5" /> 삭제
             </Button>
-            <Button variant="secondary" size="sm" onClick={onEdit}>
-              <PenLine className="size-3.5" /> 고치기
-            </Button>
+            {cell.archived_at ? (
+              <RestoreCellButton cell={cell} categoryLive={!!category && !category.archived_at} />
+            ) : (
+              !readOnly && (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmArchive(true)}>
+                    <Archive className="size-3.5" /> 보관
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={onEdit}>
+                    <PenLine className="size-3.5" /> 고치기
+                  </Button>
+                </>
+              )
+            )}
           </div>
         )}
       </div>
@@ -170,6 +187,13 @@ function CellBody({
         habitName={cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined}
         onClose={() => setConfirmArchive(false)}
         onArchived={onClose}
+      />
+      <DeleteCellDialog
+        open={confirmDelete}
+        cell={cell}
+        habitName={cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined}
+        onClose={() => setConfirmDelete(false)}
+        onDeleted={onClose}
       />
     </div>
   );
@@ -434,6 +458,67 @@ function MemoBody({ model, cell, readOnly }: { model: DreamModel; cell: DreamCel
         </ul>
       )}
     </div>
+  );
+}
+
+/* ───────── 삭제 (되돌릴 수 없음) ───────── */
+
+export function DeleteCellDialog({
+  open,
+  cell,
+  habitName,
+  onClose,
+  onDeleted,
+}: {
+  open: boolean;
+  cell: DreamCellRow;
+  habitName?: string;
+  onClose: () => void;
+  onDeleted?: () => void;
+}) {
+  const toast = useToast();
+  const del = useDeleteCell();
+  function run(deleteHabit: boolean) {
+    del.mutate(
+      { id: cell.id, deleteHabit },
+      {
+        onSuccess: () => {
+          toast.push({ tone: "success", title: "칸을 삭제했어요" });
+          onClose();
+          onDeleted?.();
+        },
+        onError: (e) => toast.push({ tone: "error", title: "삭제하지 못했습니다", description: e.message }),
+      },
+    );
+  }
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`“${cell.title}”을(를) 삭제할까요?`}
+      description="칸과 그동안 적은 값·메모·감정 연결이 모두 지워지고 되돌릴 수 없어요. 기록을 남기고 싶다면 보관을 써 주세요."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            취소
+          </Button>
+          {habitName && (
+            <Button variant="danger" onClick={() => run(true)} disabled={del.isPending}>
+              지속활동까지 삭제
+            </Button>
+          )}
+          <Button variant="danger" onClick={() => run(false)} loading={del.isPending}>
+            {habitName ? "칸만 삭제" : "삭제"}
+          </Button>
+        </>
+      }
+    >
+      {habitName && (
+        <p className="text-caption text-muted">
+          이어진 지속활동 “{habitName}”은 칸만 삭제하면 그대로 남아 쓰기 화면에서 계속 체크할 수 있어요. 지속활동까지 삭제하면 그 체크 기록도 지워져요.
+        </p>
+      )}
+    </Dialog>
   );
 }
 

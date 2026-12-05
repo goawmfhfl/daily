@@ -37,10 +37,10 @@ export function HabitDreamTag({ link, compact, className }: { link: HabitDreamLi
     <Link
       href={`/dream?c=${category.id}`}
       title={`만다라트 · ${category.name} · ${link.cell.title}`}
-      className={cn("inline-flex shrink-0 items-center gap-1 rounded-full text-micro text-subtle hover:text-foreground", className)}
+      className={cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-full text-micro text-subtle hover:text-foreground", className)}
     >
       <CatDot color={catColor(category)} />
-      <span className={cn(compact && "hidden sm:inline")}>
+      <span className={cn("truncate", compact && "hidden sm:inline")}>
         {category.emoji ? `${category.emoji} ` : ""}
         {category.name}
       </span>

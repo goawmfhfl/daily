@@ -67,12 +67,24 @@ export const PATCH = handler(async (req, { params }) => {
 
 /**
  * DELETE /api/dream/cells/[id]?habit=delete — 칸 보관. 지난 기록은 남는다.
+ * &permanent=1 이면 보관이 아니라 삭제: 칸과 그 값·메모·감정 연결까지 지운다 (보관한 칸도 지울 수 있다).
  * habit=delete 면 이어진 지속활동도 지운다 (그 체크 기록까지 지워진다). 아니면 지속활동은 그대로.
  */
 export const DELETE = handler(async (req, { params }) => {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const dropHabit = new URL(req.url).searchParams.get("habit") === "delete";
+  const sp = new URL(req.url).searchParams;
+  const dropHabit = sp.get("habit") === "delete";
+  if (sp.get("permanent") === "1") {
+    const { data, error } = await supabase.from("dream_cells").delete().eq("id", id).select("habit_id").maybeSingle<{ habit_id: string | null }>();
+    if (error) return dbFail(error);
+    if (!data) return fail("칸을 찾지 못했어요.", 404);
+    if (dropHabit && data.habit_id) {
+      const { error: habitErr } = await supabase.from("habits").delete().eq("id", data.habit_id);
+      if (habitErr) return dbFail(habitErr);
+    }
+    return json({ ok: true, deleted: true, habit_deleted: dropHabit && !!data.habit_id ? data.habit_id : null });
+  }
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("dream_cells")

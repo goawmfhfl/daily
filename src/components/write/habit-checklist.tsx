@@ -232,19 +232,23 @@ function HabitItem({
 
       <EmojiPicker value={h.emoji} onChange={onEmoji} size="sm" />
 
-      <button
-        type="button"
-        onClick={onToggle}
-        tabIndex={-1}
-        aria-hidden
-        className={cn(
-          "min-w-0 flex-1 truncate py-2 pl-1 text-left text-body",
-          on && "text-muted line-through decoration-border-strong",
-        )}
-      >
-        {h.name}
-      </button>
-      {dream && <HabitDreamTag link={dream} compact className="px-1" />}
+      {/* 이름이 먼저: 이어진 만다라트 카테고리는 이름 아래 작은 줄로 (이름을 줄이지 않게) */}
+      <div className={cn("flex min-w-0 flex-1 flex-col pl-1", dream ? "py-1" : "py-0")}>
+        <button
+          type="button"
+          onClick={onToggle}
+          tabIndex={-1}
+          aria-hidden
+          className={cn(
+            "w-full truncate text-left text-body",
+            dream ? "leading-snug" : "py-2",
+            on && "text-muted line-through decoration-border-strong",
+          )}
+        >
+          {h.name}
+        </button>
+        {dream && <HabitDreamTag link={dream} className="self-start" />}
+      </div>
     </li>
   );
 }

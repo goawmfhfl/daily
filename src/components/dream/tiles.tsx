@@ -15,19 +15,19 @@ export const KIND_ICON: Record<DreamCellKind, typeof Repeat> = {
   number: Hash,
 };
 
-/** 진척만큼 카테고리 색이 짙어지는 바탕 */
-export function tint(color: string, v: number | null, base = 5) {
-  const amount = v === null ? base : base + Math.round(Math.min(1, Math.max(0, v)) * 24);
+/** 카테고리 색을 바탕에 섞는다 (amount %) */
+export function catFill(color: string, amount: number) {
   return `color-mix(in oklab, ${color} ${amount}%, var(--surface))`;
 }
 
-export function edge(color: string, amount = 24) {
-  return `color-mix(in oklab, ${color} ${amount}%, var(--border))`;
+/** 테두리 대신 안쪽 1px 선 (카테고리 색 amount %) */
+export function catRing(color: string, amount: number) {
+  return `inset 0 0 0 1px color-mix(in oklab, ${color} ${amount}%, transparent)`;
 }
 
-/** 카테고리 칸 위쪽의 진한 색 띠 (고른 색이 바로 보이게) */
-export function band(color: string, px = 4) {
-  return `inset 0 ${px}px 0 ${color}`;
+/** 실천 칸 바탕: 진척만큼 카테고리 색이 살짝 스민다 */
+function cellFill(color: string, v: number | null) {
+  return v === null ? "var(--surface)" : catFill(color, 4 + Math.round(Math.min(1, Math.max(0, v)) * 18));
 }
 
 /** 실천 칸 하나 (3×3 확대 보기는 md, 9×9 전체 보기는 sm) */
@@ -57,23 +57,30 @@ export function CellTile({
       title={cell.title}
       aria-label={`${cell.title}${focus ? " · 이번 주 집중" : ""}${p?.label ? ` · ${p.label}` : ""}`}
       className={cn(
-        "@container relative flex h-full w-full flex-col justify-between overflow-hidden border text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-sm focus-visible:outline-2 focus-visible:outline-accent",
-        sm ? "gap-0.5 rounded-md p-1 lg:p-1.5" : "gap-1 rounded-lg p-2 sm:p-2.5",
-        focus && "ring-2 ring-accent ring-offset-1 ring-offset-background",
-        p?.status === "paused" && "opacity-60",
+        "@container relative flex h-full w-full flex-col justify-between overflow-hidden text-left transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent",
+        sm ? "gap-0.5 rounded-lg p-1.5 lg:p-2" : "gap-1.5 rounded-2xl p-2.5 sm:p-3",
+        focus && "ring-2 ring-accent ring-offset-2 ring-offset-background",
+        p?.status === "paused" && "opacity-55",
       )}
-      style={{ background: tint(color, v), borderColor: edge(color) }}
+      style={{ background: cellFill(color, v), boxShadow: focus ? undefined : `${catRing(color, 18)}, 0 1px 2px rgb(0 0 0 / 0.08)` }}
     >
-      <span className={cn("flex items-start gap-1", sm ? "text-[length:clamp(10px,13cqi,19px)] leading-tight sm:text-[length:clamp(12px,13cqi,19px)]" : "text-[length:clamp(13px,10cqi,18px)] font-medium leading-snug")}>
+      <span
+        className={cn(
+          "flex items-start gap-1",
+          sm
+            ? "text-[length:clamp(10px,13cqi,19px)] leading-tight sm:text-[length:clamp(12px,13cqi,19px)]"
+            : "text-[length:clamp(13px,10cqi,18px)] font-medium leading-snug",
+        )}
+      >
         <span className="line-clamp-3 min-w-0 flex-1 break-keep">{cell.title}</span>
-        {!sm && <Icon className={cn("mt-0.5 size-3 shrink-0", focus ? "fill-accent text-accent" : "text-subtle")} aria-hidden />}
+        {!sm && <Icon className={cn("mt-0.5 size-3.5 shrink-0", focus ? "fill-accent text-accent" : "text-subtle")} aria-hidden />}
       </span>
       <CellIndicator cell={cell} p={p} color={color} checkedToday={checkedToday} dense={sm} />
     </button>
   );
 }
 
-/** 빈 자리 */
+/** 빈 자리: 테두리 없이 옅은 바탕. + 는 마우스를 올리면 보이고, 터치 화면에서는 늘 옅게 */
 export function EmptyTile({
   label,
   size = "md",
@@ -85,21 +92,27 @@ export function EmptyTile({
   onClick?: () => void;
   disabled?: boolean;
 }) {
-  if (disabled || !onClick) {
-    return <div className={cn("h-full w-full border border-dashed border-border/70", size === "sm" ? "rounded-md" : "rounded-lg")} aria-hidden />;
-  }
+  const r = size === "sm" ? "rounded-lg" : "rounded-2xl";
+  if (disabled || !onClick) return <div className={cn("h-full w-full bg-foreground/[0.025]", r)} aria-hidden />;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "flex h-full w-full flex-col items-center justify-center gap-1 border border-dashed border-border-strong/60 text-subtle transition-colors hover:border-accent hover:bg-accent-soft/40 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent",
-        size === "sm" ? "rounded-md" : "rounded-lg",
+        "group/empty flex h-full w-full flex-col items-center justify-center gap-1 bg-foreground/[0.035] text-subtle transition-colors duration-150 hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent",
+        r,
       )}
     >
-      <Plus className={size === "sm" ? "size-3" : "size-4"} />
-      {size === "md" && <span className="text-micro">{label}</span>}
+      <Plus
+        className={cn(
+          "opacity-0 transition-opacity group-hover/empty:opacity-100 group-focus-visible/empty:opacity-100 [@media(hover:none)]:opacity-40",
+          size === "sm" ? "size-3" : "size-5",
+        )}
+      />
+      {size === "md" && (
+        <span className="text-micro opacity-0 transition-opacity group-hover/empty:opacity-100 group-focus-visible/empty:opacity-100">{label}</span>
+      )}
     </button>
   );
 }
@@ -109,26 +122,22 @@ export function CategoryTile({ model, cat, onClick }: { model: DreamModel; cat: 
   const stats = model.stats.get(cat.id);
   const color = catColor(cat);
   const n = model.cellSlots.get(cat.id)?.size ?? 0;
-  const v = stats ? (stats.consistency ?? stats.reach) : null;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={`${cat.name} 열기`}
-      className={cn(
-        "@container flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent sm:p-3",
-        stats?.stalledDays != null && "border-dashed",
-      )}
-      style={{ background: tint(color, v, 16), borderColor: edge(color, 50), boxShadow: band(color) }}
+      className="@container flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl p-3 text-left transition-transform duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent sm:p-4"
+      style={{ background: catFill(color, 22), boxShadow: catRing(color, 34) }}
     >
       <span className="flex items-start justify-between gap-1">
-        <span className="text-heading leading-none sm:text-title">{cat.emoji ?? "·"}</span>
+        <span className="text-[length:clamp(20px,15cqi,32px)] leading-none">{cat.emoji ?? "·"}</span>
         {stats && <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} />}
       </span>
       <span className="min-w-0">
         <span className="line-clamp-2 break-keep text-[length:clamp(14px,11cqi,20px)] font-semibold leading-snug">{cat.name}</span>
-        <span className="mt-0.5 block truncate text-micro">
-          {n === 0 ? <span className="text-subtle">칸을 채워 보세요</span> : stats ? <MovedLabel stats={stats} today={model.today} /> : null}
+        <span className="mt-0.5 block truncate text-micro text-muted">
+          {n === 0 ? "칸을 채워 보세요" : stats ? <MovedLabel stats={stats} today={model.today} /> : null}
         </span>
       </span>
     </button>
