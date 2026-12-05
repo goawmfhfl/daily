@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Archive, Check, ChevronRight, PenLine, Trash2 } from "lucide-react";
+import { Archive, ArrowUp, Check, PenLine, Trash2, X } from "lucide-react";
 import { useToggleHabitCheck } from "@/lib/query/hooks";
 import { useAddLog, useArchiveCell, useDeleteCell, useDeleteLog, useToggleTaskDone } from "@/lib/query/dream";
 import { CELL_KIND_LABEL, catColor, fmtNum } from "@/lib/dream";
@@ -13,11 +13,9 @@ import type { DreamCategoryRow, DreamCellRow } from "@/lib/types";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Bar } from "./parts";
 import { CellForm } from "./cell-form";
-import { CellEmotions } from "./cell-emotions";
 import type { DreamModel } from "./model";
 import { withBoard } from "./board-link";
 import { RestoreCellButton } from "./restore";
@@ -77,9 +75,15 @@ export function CellSheet({
       description={
         !creating && cell && category ? (
           <span className="flex flex-wrap items-center gap-1.5">
-            <span style={{ color }} className="font-medium">
+            <Link
+              href={withBoard(model, `/dream/c/${category.id}`)}
+              onClick={onClose}
+              style={{ color }}
+              className="font-medium underline-offset-2 hover:underline"
+              title={`${category.name} 자세히`}
+            >
               {category.emoji} {category.name}
-            </span>
+            </Link>
             <span aria-hidden>·</span>
             <span>{CELL_KIND_LABEL[cell.kind]}</span>
             {model.focus.has(cell.id) && <Badge tone="accent">이번 주 집중</Badge>}
@@ -128,74 +132,108 @@ function CellBody({
   const p = cellProgress(cell, model.ctx);
   const [confirmArchive, setConfirmArchive] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const habitName = cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined;
   return (
-    <div className="space-y-5">
-      {cell.note && <p className="whitespace-pre-line text-body text-muted">{cell.note}</p>}
+    <div className="space-y-6">
+      {cell.note && <p className="whitespace-pre-line text-body leading-relaxed text-muted">{cell.note}</p>}
 
       {cell.kind === "habit" && <HabitBody model={model} cell={cell} color={color} readOnly={readOnly} />}
       {cell.kind === "task" && <TaskBody model={model} cell={cell} color={color} readOnly={readOnly} />}
       {cell.kind === "number" && <NumberBody model={model} cell={cell} color={color} readOnly={readOnly} />}
 
-      <MemoBody model={model} cell={cell} readOnly={readOnly} />
+      <Journal model={model} cell={cell} readOnly={readOnly} />
 
-      <CellEmotions model={model} cell={cell} readOnly={readOnly} />
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-        {category && (
-          <Link
-            href={withBoard(model, `/dream/c/${category.id}`)}
-            onClick={onClose}
-            className="inline-flex items-center gap-0.5 text-caption text-muted hover:text-foreground"
-          >
-            {category.name} 자세히 <ChevronRight className="size-3.5" />
-          </Link>
-        )}
+      <div className="flex items-center gap-1 border-t border-border pt-3">
+        <span className="mr-auto text-micro text-subtle">
+          {p.lastMoved ? `마지막 움직임 ${relativeDayLabel(p.lastMoved, model.today)}` : "아직 움직임이 없어요"}
+        </span>
         {!model.readOnly && (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmDelete(true)}
-              aria-label="이 칸 삭제"
-              className="hover:bg-danger-soft hover:text-danger"
-            >
-              <Trash2 className="size-3.5" /> 삭제
-            </Button>
+          <>
+            <IconAction label="이 칸 삭제" danger onClick={() => setConfirmDelete(true)}>
+              <Trash2 className="size-4" />
+            </IconAction>
             {cell.archived_at ? (
               <RestoreCellButton cell={cell} categoryLive={!!category && !category.archived_at} />
             ) : (
               !readOnly && (
                 <>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirmArchive(true)}>
-                    <Archive className="size-3.5" /> 보관
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={onEdit}>
+                  <IconAction label="보관" onClick={() => setConfirmArchive(true)}>
+                    <Archive className="size-4" />
+                  </IconAction>
+                  <Button variant="secondary" size="sm" onClick={onEdit} className="ml-1">
                     <PenLine className="size-3.5" /> 고치기
                   </Button>
                 </>
               )
             )}
-          </div>
+          </>
         )}
       </div>
-      {p.lastMoved && (
-        <p className="-mt-3 text-micro text-subtle">마지막 움직임 {relativeDayLabel(p.lastMoved, model.today)}</p>
-      )}
-      <ArchiveCellDialog
-        open={confirmArchive}
-        cell={cell}
-        habitName={cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined}
-        onClose={() => setConfirmArchive(false)}
-        onArchived={onClose}
-      />
-      <DeleteCellDialog
-        open={confirmDelete}
-        cell={cell}
-        habitName={cell.habit_id ? model.ctx.habits.get(cell.habit_id)?.name : undefined}
-        onClose={() => setConfirmDelete(false)}
-        onDeleted={onClose}
-      />
+
+      <ArchiveCellDialog open={confirmArchive} cell={cell} habitName={habitName} onClose={() => setConfirmArchive(false)} onArchived={onClose} />
+      <DeleteCellDialog open={confirmDelete} cell={cell} habitName={habitName} onClose={() => setConfirmDelete(false)} onDeleted={onClose} />
     </div>
+  );
+}
+
+/** 글자 없는 작은 버튼 (마우스를 올리면 이름이 뜬다) */
+function IconAction({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex size-8 items-center justify-center rounded-md text-subtle transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent",
+        danger && "hover:bg-danger-soft hover:text-danger",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** 체크 한 줄: 반복 칸의 오늘 체크, 한 번 칸의 끝냄. 하면 카테고리 색이 옅게 찬다 */
+function CheckRow({
+  done,
+  color,
+  label,
+  meta,
+  metaClassName,
+  onClick,
+  disabled,
+}: {
+  done: boolean;
+  color: string;
+  label: React.ReactNode;
+  meta?: React.ReactNode;
+  metaClassName?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || !onClick}
+      aria-pressed={done}
+      className="group flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-[background-color,transform] duration-150 enabled:active:scale-[0.99] disabled:cursor-default focus-visible:outline-2 focus-visible:outline-accent"
+      style={{ background: done ? `color-mix(in oklab, ${color} 18%, var(--surface))` : "var(--surface-2)" }}
+    >
+      <span
+        className="grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors"
+        style={done ? { background: color, borderColor: color } : { borderColor: `color-mix(in oklab, ${color} 65%, var(--border))` }}
+      >
+        <Check
+          className={cn("size-3.5 transition-opacity", done ? "opacity-100" : "opacity-0 group-enabled:group-hover:opacity-50")}
+          strokeWidth={3.5}
+          style={{ color: done ? "var(--surface)" : color }}
+        />
+      </span>
+      <span className="min-w-0 flex-1 text-body font-semibold">{label}</span>
+      {meta && <span className={cn("shrink-0 text-caption text-muted", metaClassName)}>{meta}</span>}
+    </button>
   );
 }
 
@@ -207,7 +245,7 @@ function HabitBody({ model, cell, color, readOnly }: { model: DreamModel; cell: 
   const habit = cell.habit_id ? model.ctx.habits.get(cell.habit_id) : undefined;
   if (!habit) {
     return (
-      <p className="rounded-lg bg-warning-soft px-3 py-2.5 text-caption text-warning">
+      <p className="rounded-xl bg-warning-soft px-4 py-3 text-caption text-warning">
         이어진 지속활동이 없어요. 고치기에서 다시 잇거나 방향 칸으로 바꿀 수 있어요.
       </p>
     );
@@ -227,25 +265,20 @@ function HabitBody({ model, cell, color, readOnly }: { model: DreamModel; cell: 
   }
 
   return (
-    <div className="space-y-3">
-      {!readOnly && habit.active && (
-        <button
-          type="button"
-          onClick={flip}
-          aria-pressed={doneToday}
-          className={cn(
-            "flex h-12 w-full items-center justify-center gap-2 rounded-lg border text-body font-semibold transition-colors",
-            doneToday ? "border-transparent text-white" : "border-border bg-surface hover:bg-surface-2",
-          )}
-          style={doneToday ? { background: color } : undefined}
-        >
-          <Check className="size-4" strokeWidth={3} />
-          {doneToday ? "오늘 했어요" : dueToday ? "오늘 체크하기" : "오늘은 쉬는 요일 · 그래도 체크"}
-        </button>
+    <div className="space-y-4">
+      {habit.active ? (
+        <CheckRow
+          done={doneToday}
+          color={color}
+          label={doneToday ? "오늘 했어요" : dueToday ? "오늘 체크하기" : "쉬는 요일이지만 체크하기"}
+          meta={`${habit.emoji ? `${habit.emoji} ` : ""}${weekdaysLabel(habit.weekdays)}`}
+          onClick={readOnly ? undefined : flip}
+        />
+      ) : (
+        <p className="rounded-xl bg-surface-2 px-4 py-3 text-caption text-muted">지속활동을 쉬는 중이에요. 설정 &gt; 활동 관리에서 다시 시작할 수 있어요.</p>
       )}
-      {!habit.active && <p className="text-caption text-subtle">지속활동을 쉬는 중이에요. 설정 &gt; 활동 관리에서 다시 시작할 수 있어요.</p>}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex gap-1.5" aria-label="이번 주">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex gap-2" aria-label="이번 주">
           {week.map((d) => {
             const due = isHabitDay(habit, d) && d >= habit.started_at;
             const done = checks?.has(d);
@@ -255,18 +288,17 @@ function HabitBody({ model, cell, color, readOnly }: { model: DreamModel; cell: 
                   {WEEKDAY_LABEL[new Date(d + "T00:00:00").getDay()]}
                 </span>
                 <span
-                  className={cn("size-5 rounded-full border", !due && !done && "border-dashed border-border opacity-50")}
-                  style={done ? { background: color, borderColor: color } : due ? { borderColor: color } : undefined}
+                  className={cn("size-2.5 rounded-full", !done && "bg-foreground/10")}
+                  style={done ? { background: color } : due ? { boxShadow: `inset 0 0 0 1.5px ${color}`, background: "transparent" } : undefined}
                 />
               </div>
             );
           })}
         </div>
         <div className="text-right">
-          <p className="text-heading font-semibold tabular">{w.due >= 4 ? `${Math.round((w.hit / w.due) * 100)}%` : `${w.hit}/${w.due}`}</p>
-          <p className="text-micro text-subtle">
-            최근 4주 {w.hit}/{w.due} · {habit.emoji ? `${habit.emoji} ` : ""}
-            {weekdaysLabel(habit.weekdays)}
+          <p className="text-heading font-semibold tabular leading-none">{w.due >= 4 ? `${Math.round((w.hit / w.due) * 100)}%` : `${w.hit}/${w.due}`}</p>
+          <p className="mt-1 text-micro text-subtle">
+            최근 4주 {w.hit}/{w.due}
           </p>
         </div>
       </div>
@@ -280,6 +312,7 @@ function TaskBody({ model, cell, color, readOnly }: { model: DreamModel; cell: D
   const toast = useToast();
   const toggle = useToggleTaskDone();
   const done = !!cell.done_on;
+  const late = !done && !!cell.due_on && cell.due_on < model.today;
   function set(done_on: string | null) {
     toggle.mutate(
       { id: cell.id, done_on },
@@ -287,31 +320,18 @@ function TaskBody({ model, cell, color, readOnly }: { model: DreamModel; cell: D
     );
   }
   return (
-    <div className="space-y-2">
-      {done ? (
-        <div className="flex items-center justify-between rounded-lg px-3 py-3" style={{ background: `color-mix(in oklab, ${color} 14%, transparent)` }}>
-          <span className="flex items-center gap-2 text-body font-semibold">
-            <Check className="size-4" strokeWidth={3} style={{ color }} /> {formatDateKo(cell.done_on!)}에 끝냈어요
-          </span>
-          {!readOnly && (
-            <Button variant="ghost" size="sm" onClick={() => set(null)}>
-              되돌리기
-            </Button>
-          )}
-        </div>
-      ) : (
-        !readOnly && (
-          <Button className="w-full" size="lg" onClick={() => set(model.today)}>
-            <Check className="size-4" strokeWidth={3} /> 끝냈어요
-          </Button>
-        )
-      )}
-      {cell.due_on && !done && (
-        <p className={cn("text-caption", cell.due_on < model.today ? "text-warning" : "text-subtle")}>
-          {formatDateKo(cell.due_on)}까지{cell.due_on < model.today ? " · 기한이 지났어요" : ""}
-        </p>
-      )}
-    </div>
+    <CheckRow
+      done={done}
+      color={color}
+      label={done ? `${formatDateKo(cell.done_on!, "M월 d일")}에 끝냈어요` : readOnly ? "아직 끝내지 않았어요" : "끝냈어요"}
+      meta={
+        done
+          ? !readOnly && "되돌리기"
+          : cell.due_on && (late ? `기한 지남 · ${formatDateKo(cell.due_on, "M월 d일")}` : `${formatDateKo(cell.due_on, "M월 d일 (EEE)")}까지`)
+      }
+      metaClassName={late ? "text-warning" : done ? "text-subtle group-enabled:group-hover:text-foreground" : undefined}
+      onClick={readOnly ? undefined : () => set(done ? null : model.today)}
+    />
   );
 }
 
@@ -320,13 +340,41 @@ function TaskBody({ model, cell, color, readOnly }: { model: DreamModel; cell: D
 const PACE_LABEL = { ahead: "앞서고 있어요", on: "제때 가고 있어요", behind: "조금 뒤처졌어요", late: "기한이 지났어요" } as const;
 
 function NumberBody({ model, cell, color, readOnly }: { model: DreamModel; cell: DreamCellRow; color: string; readOnly: boolean }) {
+  const p = cellProgress(cell, model.ctx);
+  const unit = cell.unit ?? "";
+  const sum = cell.measure === "sum";
+  const meta = [
+    sum ? `누적 · 시작 ${fmtNum(cell.start_value ?? 0)}${unit}` : `현재값 · 시작 ${fmtNum(cell.start_value)}${unit}`,
+    cell.due_on && `${formatDateKo(cell.due_on, "M월 d일")}까지`,
+    p.pace && PACE_LABEL[p.pace],
+  ].filter(Boolean);
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl bg-surface-2 px-4 py-4">
+        <div className="flex items-end justify-between gap-2">
+          <p className="text-display font-semibold tabular leading-none">
+            {fmtNum(p.current)}
+            <span className="ml-1 text-body font-normal text-muted">{unit}</span>
+          </p>
+          <p className="text-caption text-muted tabular">
+            목표 {fmtNum(cell.target_value)}
+            {unit} · {p.label}
+          </p>
+        </div>
+        <Bar value={p.value} color={color} className="mt-3 h-1.5" />
+        <p className="mt-2 text-micro text-subtle">{meta.join(" · ")}</p>
+      </div>
+      {!readOnly && <ValueComposer model={model} cell={cell} />}
+    </div>
+  );
+}
+
+/** 값 적기: 숫자 · 단위 · 날짜(기본 오늘)를 한 줄에 */
+function ValueComposer({ model, cell }: { model: DreamModel; cell: DreamCellRow }) {
   const toast = useToast();
   const add = useAddLog();
-  const del = useDeleteLog();
-  const p = cellProgress(cell, model.ctx);
   const [value, setValue] = React.useState("");
   const [date, setDate] = React.useState(model.today);
-  const logs = (model.ctx.logs.get(cell.id) ?? []).filter((l) => l.value !== null).slice(-6).reverse();
   const unit = cell.unit ?? "";
   const sum = cell.measure === "sum";
 
@@ -337,78 +385,73 @@ function NumberBody({ model, cell, color, readOnly }: { model: DreamModel; cell:
     add.mutate(
       { cell_id: cell.id, log_date: date, value: n },
       {
-        onSuccess: () => setValue(""),
+        onSuccess: () => {
+          setValue("");
+          setDate(model.today);
+        },
         onError: (err) => toast.push({ tone: "error", title: "값을 저장하지 못했습니다", description: err.message }),
       },
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div>
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-display font-semibold tabular leading-none">
-            {fmtNum(p.current)}
-            <span className="ml-1 text-body font-normal text-muted">{unit}</span>
-          </p>
-          <p className="text-caption text-muted">
-            목표 {fmtNum(cell.target_value)}
-            {unit} · {p.label}
-          </p>
-        </div>
-        <Bar value={p.value} color={color} className="mt-2 h-2" />
-        <p className="mt-1.5 text-micro text-subtle">
-          {sum ? `누적 · 시작 ${fmtNum(cell.start_value ?? 0)}${unit}` : `현재값 · 시작 ${fmtNum(cell.start_value)}${unit}`}
-          {cell.due_on ? ` · ${formatDateKo(cell.due_on, "M월 d일")}까지` : ""}
-          {p.pace ? ` · ${PACE_LABEL[p.pace]}` : ""}
-        </p>
-      </div>
-      {!readOnly && (
-        <form onSubmit={submit} className="flex gap-2">
-          <Input
-            inputMode="decimal"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder={sum ? `더할 값 (${unit || "숫자"})` : `지금 값 (${unit || "숫자"})`}
-            className="min-w-0 flex-1"
-          />
-          <Input type="date" value={date} max={model.today} onChange={(e) => setDate(e.target.value || model.today)} className="w-[9.5rem] shrink-0" />
-          <Button type="submit" variant="secondary" loading={add.isPending} disabled={!value.trim()}>
-            적기
-          </Button>
-        </form>
-      )}
-      {logs.length > 0 && (
-        <ul className="divide-y divide-border rounded-lg border border-border text-caption">
-          {logs.map((l) => (
-            <li key={l.id} className="flex items-center gap-3 px-3 py-2">
-              <span className="w-16 shrink-0 text-subtle">{formatDateKo(l.log_date, "M/d (EEE)")}</span>
-              <span className="flex-1 tabular font-medium">
-                {sum && Number(l.value) > 0 ? "+" : ""}
-                {fmtNum(l.value)}
-                {unit}
-              </span>
-              {!readOnly && (
-                <button type="button" onClick={() => del.mutate(l.id)} className="rounded p-1 text-subtle hover:bg-surface-2 hover:text-danger" aria-label="이 값 지우기">
-                  <Trash2 className="size-3.5" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <form onSubmit={submit} className={composerClass}>
+      <input
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={sum ? "더할 값" : "지금 값"}
+        aria-label={sum ? "더할 값" : "지금 값"}
+        className="h-10 min-w-0 flex-1 bg-transparent text-body tabular placeholder:text-subtle focus:outline-none"
+      />
+      {unit && <span className="text-caption text-muted">{unit}</span>}
+      <label className="relative ml-1 inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-surface px-2.5 text-micro text-muted hover:text-foreground">
+        {date === model.today ? "오늘" : formatDateKo(date, "M/d")}
+        <input
+          type="date"
+          value={date}
+          max={model.today}
+          onChange={(e) => setDate(e.target.value || model.today)}
+          aria-label="날짜"
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </label>
+      <SendButton label="값 적기" disabled={!value.trim()} loading={add.isPending} />
+    </form>
   );
 }
 
-/* ───────── 메모 (모든 칸) ───────── */
+/* ───────── 기록: 메모 (모든 칸) + 숫자 값 ───────── */
 
-function MemoBody({ model, cell, readOnly }: { model: DreamModel; cell: DreamCellRow; readOnly: boolean }) {
+const composerClass =
+  "flex items-center gap-2 rounded-xl border border-border bg-surface-2 pl-4 pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15";
+
+function SendButton({ label, disabled, loading }: { label: string; disabled: boolean; loading: boolean }) {
+  return (
+    <button
+      type="submit"
+      disabled={disabled || loading}
+      aria-label={label}
+      title={label}
+      className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-25"
+    >
+      <ArrowUp className={cn("size-4", loading && "animate-pulse")} strokeWidth={2.5} />
+    </button>
+  );
+}
+
+const JOURNAL_PREVIEW = 4;
+
+function Journal({ model, cell, readOnly }: { model: DreamModel; cell: DreamCellRow; readOnly: boolean }) {
   const toast = useToast();
   const add = useAddLog();
   const del = useDeleteLog();
   const [text, setText] = React.useState("");
-  const memos = (model.ctx.logs.get(cell.id) ?? []).filter((l) => l.note && l.value === null).slice(-5).reverse();
+  const [all, setAll] = React.useState(false);
+  const unit = cell.unit ?? "";
+  const sum = cell.measure === "sum";
+  const items = [...(model.ctx.logs.get(cell.id) ?? [])].filter((l) => l.value !== null || l.note).reverse();
+  const shown = all ? items : items.slice(0, JOURNAL_PREVIEW);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -422,40 +465,56 @@ function MemoBody({ model, cell, readOnly }: { model: DreamModel; cell: DreamCel
     );
   }
 
-  if (readOnly && memos.length === 0) return null;
+  if (readOnly && items.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="text-caption font-medium text-muted">
-        {cell.kind === "note" ? "한 줄 남기기" : "메모"}
-        <span className="ml-1.5 font-normal text-subtle">진척은 그대로, 움직임으로 쳐요</span>
-      </p>
       {!readOnly && (
-        <form onSubmit={submit} className="flex gap-2">
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 오늘 오랜 친구에게 먼저 연락함" maxLength={200} className="min-w-0 flex-1" />
-          <Button type="submit" variant="secondary" loading={add.isPending} disabled={!text.trim()}>
-            남기기
-          </Button>
+        <form onSubmit={submit} className={composerClass}>
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={cell.kind === "note" ? "한 줄 남기기" : "메모 남기기"}
+            aria-label="메모"
+            maxLength={200}
+            className="h-11 min-w-0 flex-1 bg-transparent text-body placeholder:text-subtle focus:outline-none"
+          />
+          <SendButton label="메모 남기기" disabled={!text.trim()} loading={add.isPending} />
         </form>
       )}
-      {memos.length > 0 && (
-        <ul className="space-y-1.5">
-          {memos.map((m) => (
-            <li key={m.id} className="group flex items-start gap-2 text-caption">
-              <span className="w-12 shrink-0 pt-px text-subtle">{relativeDayLabel(m.log_date, model.today)}</span>
-              <span className="flex-1 text-foreground">{m.note}</span>
+      {shown.length > 0 && (
+        <ul>
+          {shown.map((l) => (
+            <li key={l.id} className="group flex items-baseline gap-3 py-1.5 pl-1">
+              <span className="w-12 shrink-0 text-micro text-subtle">{relativeDayLabel(l.log_date, model.today)}</span>
+              <span className="min-w-0 flex-1 break-words text-caption">
+                {l.value !== null ? (
+                  <span className="font-semibold tabular">
+                    {sum && Number(l.value) > 0 ? "+" : ""}
+                    {fmtNum(l.value)}
+                    {unit}
+                  </span>
+                ) : null}
+                {l.value !== null && l.note ? " · " : ""}
+                {l.note}
+              </span>
               {!readOnly && (
                 <button
                   type="button"
-                  onClick={() => del.mutate(m.id)}
-                  className="rounded p-0.5 text-subtle opacity-0 hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label="메모 지우기"
+                  onClick={() => del.mutate(l.id)}
+                  className="self-center rounded p-1 text-subtle opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-60"
+                  aria-label={l.value !== null ? "이 값 지우기" : "메모 지우기"}
                 >
-                  <Trash2 className="size-3.5" />
+                  <X className="size-3.5" />
                 </button>
               )}
             </li>
           ))}
         </ul>
+      )}
+      {items.length > JOURNAL_PREVIEW && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="pl-1 text-micro text-muted hover:text-foreground">
+          {all ? "접기" : `${items.length - JOURNAL_PREVIEW}개 더 보기`}
+        </button>
       )}
     </div>
   );

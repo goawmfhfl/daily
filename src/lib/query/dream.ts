@@ -7,7 +7,6 @@ import { fetchers, yearWindow } from "./hooks";
 import type {
   DreamBoardRow,
   DreamCategoryRow,
-  DreamCellFactorRow,
   DreamCellKind,
   DreamCellRow,
   DreamData,
@@ -423,18 +422,6 @@ export function useSaveReview() {
         void qc.invalidateQueries({ queryKey: qk.dreamStory(review.board_id, review.period_start), refetchType: "none" });
       }
     },
-  });
-}
-
-/* ───────── 감정 요인 잇기 ───────── */
-
-export function useSetCellFactors() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, entity_ids }: { id: string; entity_ids: string[] }) =>
-      api<{ links: DreamCellFactorRow[] }>(`/api/dream/cells/${id}/factors`, { method: "PUT", body: { entity_ids } }),
-    onSuccess: ({ links }, { id }) =>
-      patchDream(qc, (d) => ({ ...d, cellFactors: [...d.cellFactors.filter((f) => f.cell_id !== id), ...links] })),
   });
 }
 
