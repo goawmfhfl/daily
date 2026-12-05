@@ -14,10 +14,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
+import { HabitDreamTag, useHabitDreamLinks } from "@/components/dream/habit-link";
 
 export function HabitsManager() {
   const toast = useToast();
   const habitsQuery = useHabits();
+  const dreamLinks = useHabitDreamLinks();
   const createHabit = useCreateHabit();
   const updateHabit = useUpdateHabit();
   const deleteHabit = useDeleteHabit();
@@ -100,8 +102,11 @@ export function HabitsManager() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className={h.active ? "font-medium" : "font-medium text-muted line-through"}>{h.name}</p>
-                      <p className="text-micro text-subtle">
-                        {weekdaysLabel(h.weekdays)} · {formatDateKo(h.started_at, "yyyy.MM.dd")} 시작
+                      <p className="flex flex-wrap items-center gap-x-1.5 text-micro text-subtle">
+                        <span>
+                          {weekdaysLabel(h.weekdays)} · {formatDateKo(h.started_at, "yyyy.MM.dd")} 시작
+                        </span>
+                        {dreamLinks.get(h.id) && <HabitDreamTag link={dreamLinks.get(h.id)!} />}
                       </p>
                     </div>
                     {!h.active && <Badge>중단</Badge>}
@@ -135,7 +140,9 @@ export function HabitsManager() {
                       disabled={busy}
                       className="text-danger hover:text-danger"
                       onClick={() => {
-                        if (!window.confirm(`"${h.name}" 활동과 체크 기록을 모두 삭제할까요?`)) return;
+                        const linked = dreamLinks.get(h.id);
+                        const extra = linked ? `\n만다라트의 "${linked.cell.title}" 칸은 남지만 이어진 활동이 없어져요.` : "";
+                        if (!window.confirm(`"${h.name}" 활동과 체크 기록을 모두 삭제할까요?${extra}`)) return;
                         void run(() => deleteHabit.mutateAsync(h.id), "활동을 삭제했습니다");
                       }}
                     >

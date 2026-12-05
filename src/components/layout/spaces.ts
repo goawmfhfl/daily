@@ -1,5 +1,9 @@
 import {
   Activity,
+  CalendarCheck,
+  Gauge,
+  Grid3x3,
+  Sparkles,
   BookOpen,
   BookOpenCheck,
   FileText,
@@ -15,11 +19,11 @@ import {
 import { HSK_HOME, HSK_SECTION_PATHS } from "@/lib/hsk-sections";
 
 /**
- * Daily 의 세 공간. 성격이 다른 일을 공간으로 나누고, 공간 안에서 다시 탭으로 나눈다.
+ * Daily 의 네 공간. 성격이 다른 일을 공간으로 나누고, 공간 안에서 다시 탭으로 나눈다.
  * 사이드바·하단 탭·본문 위 탭 막대가 모두 이 표 하나로 그려진다.
  */
 
-export type SpaceId = "journal" | "chinese" | "library";
+export type SpaceId = "journal" | "chinese" | "library" | "dream";
 
 export interface SpaceTab {
   href: string;
@@ -77,6 +81,18 @@ export const SPACES: Space[] = [
       { href: "/library", label: "서재", icon: Library },
       { href: "/library/quotes", label: "구절", icon: Quote },
       { href: "/library/reviews", label: "독후감", icon: NotebookPen },
+    ],
+  },
+  {
+    id: "dream",
+    label: "꿈",
+    hint: "만다라트 · 진척",
+    icon: Sparkles,
+    width: "mx-auto max-w-5xl",
+    tabs: [
+      { href: "/dream", label: "만다라트", icon: Grid3x3 },
+      { href: "/dream/progress", label: "진척", icon: Gauge },
+      { href: "/dream/review", label: "돌아보기", icon: CalendarCheck },
     ],
   },
 ];

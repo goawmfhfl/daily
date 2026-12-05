@@ -22,11 +22,14 @@ export function EmojiPicker({
   onChange,
   size = "md",
   className,
+  options = HABIT_EMOJIS,
 }: {
   value: string | null;
   onChange: (emoji: string | null) => void;
   size?: "sm" | "md";
   className?: string;
+  /** 고를 이모지 (기본: 지속 활동용) */
+  options?: readonly string[];
 }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ export function EmojiPicker({
           className="absolute left-0 top-full z-30 mt-1.5 w-[17.5rem] rounded-xl border border-border bg-surface p-2 shadow-lg animate-fade-in"
         >
           <div className="grid grid-cols-8 gap-0.5">
-            {HABIT_EMOJIS.map((e) => (
+            {options.map((e) => (
               <button
                 key={e}
                 type="button"

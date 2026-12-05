@@ -16,6 +16,8 @@ export const DELETE = handler(async () => {
     // 기록별 감정 요인·뽑기 상태는 cascade, 요인 사전은 따로
     supabase.from("entries").delete().eq("user_id", user.id),
     supabase.from("factor_entities").delete().eq("user_id", user.id),
+    // 꿈 만다라트: 카테고리·칸·칸 기록·돌아보기·요인 잇기는 판 삭제 시 cascade
+    supabase.from("dream_boards").delete().eq("user_id", user.id),
     supabase.from("habits").delete().eq("user_id", user.id),
     supabase.from("experiences").delete().eq("user_id", user.id),
     supabase.from("zh_vocab").delete().eq("user_id", user.id),

@@ -87,7 +87,8 @@ export async function fetchHabitChecks(
   let q = supabase.from("habit_checks").select("*");
   if (opts.from) q = q.gte("entry_date", opts.from);
   if (opts.to) q = q.lte("entry_date", opts.to);
-  const { data, error } = await q;
+  // 꿈 탭은 1년치를 받는다 (활동 10개 × 365일 ≈ 3,650행)
+  const { data, error } = await q.limit(20000);
   if (error) throw error;
   return (data ?? []) as HabitCheckRow[];
 }

@@ -575,3 +575,122 @@ export interface BookNoteRow {
   created_at: string;
   updated_at: string;
 }
+
+/* ───────── 꿈 만다라트 ───────── */
+
+/** 실천 칸 종류: 방향(세지 않음) · 반복(지속활동) · 한 번 · 숫자 */
+export type DreamCellKind = "note" | "habit" | "task" | "number";
+/** 숫자 칸 세는 법: 누적(더함) · 현재값(마지막 값) */
+export type DreamMeasure = "sum" | "latest";
+
+export interface DreamBoardRow {
+  id: string;
+  user_id: string;
+  /** 가운데 한 문장 */
+  dream: string;
+  note: string | null;
+  started_on: string;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DreamCategoryRow {
+  id: string;
+  board_id: string;
+  user_id: string;
+  /** 0~7, 왼쪽 위부터 시계 방향 */
+  position: number;
+  name: string;
+  emoji: string | null;
+  /** 팔레트 키 (lib/dream-colors) */
+  color: string | null;
+  /** 이 영역에서 되고 싶은 모습 */
+  vision: string | null;
+  archived_at: string | null;
+  created_at: string;
+}
+
+export interface DreamCellRow {
+  id: string;
+  category_id: string;
+  user_id: string;
+  position: number;
+  title: string;
+  kind: DreamCellKind;
+  /** 왜 하는지 */
+  note: string | null;
+  habit_id: string | null;
+  due_on: string | null;
+  done_on: string | null;
+  unit: string | null;
+  start_value: number | null;
+  target_value: number | null;
+  measure: DreamMeasure | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DreamLogRow {
+  id: string;
+  cell_id: string;
+  user_id: string;
+  log_date: string;
+  value: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+/** 이달 이야기 (AI). 인용은 감정 요인에서 이미 원문 검증한 것만 */
+export interface DreamStory {
+  overview: string;
+  highlights: { text: string; evidence: Evidence[] }[];
+}
+
+export interface DreamReviewRow {
+  id: string;
+  user_id: string;
+  board_id: string;
+  period: PeriodKind;
+  period_start: string;
+  focus_cell_ids: string[];
+  /** 월: 카테고리 id → 1~10 */
+  scores: Record<string, number>;
+  /** 월: 카테고리 id → 한 줄 */
+  notes: Record<string, string>;
+  note: string | null;
+  story: DreamStory | null;
+  story_model: string | null;
+  story_sig: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DreamCellFactorRow {
+  cell_id: string;
+  entity_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+/** GET /api/dream: 쓰는 판 하나와 그 판의 모든 것 (보관한 칸 포함) */
+export interface DreamData {
+  board: DreamBoardRow | null;
+  /** 보관한 옛 판들 (최근 순) */
+  archivedBoards: DreamBoardRow[];
+  categories: DreamCategoryRow[];
+  cells: DreamCellRow[];
+  logs: DreamLogRow[];
+  reviews: DreamReviewRow[];
+  cellFactors: DreamCellFactorRow[];
+}
+
+/** GET/POST /api/dream/story */
+export type DreamStoryResponse =
+  | { status: "ok"; review: DreamReviewRow; stale: boolean }
+  /** 아직 쓰지 않음 */
+  | { status: "none" }
+  /** 움직임이 너무 적어 쓰지 않음 */
+  | { status: "few"; min: number; count: number }
+  | { status: "no_ai" };

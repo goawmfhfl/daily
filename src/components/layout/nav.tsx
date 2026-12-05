@@ -186,7 +186,7 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
         </button>
       </div>
 
-      {/* 세 공간. 지금 있는 공간만 펼쳐서 그 안의 탭을 보여 준다 */}
+      {/* 네 공간. 지금 있는 공간만 펼쳐서 그 안의 탭을 보여 준다 */}
       <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="공간">
         {SPACES.map((space, i) => (
           <SpaceGroup key={space.id} space={space} shortcut={i + 1} pathname={pathname} prefetch={prefetch} />
@@ -281,13 +281,13 @@ function SpaceGroup({
   );
 }
 
-/** 모바일 하단: 세 공간. 공간 안 탭은 본문 위 탭 막대로 */
+/** 모바일 하단: 공간들. 공간 안 탭은 본문 위 탭 막대로 */
 export function BottomNav() {
   const pathname = usePathname();
   const prefetch = usePrefetchData();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/90 backdrop-blur safe-bottom md:hidden">
-      <ul className="mx-auto grid max-w-lg grid-cols-3">
+      <ul className="mx-auto grid max-w-lg grid-cols-4">
         {SPACES.map((space) => (
           <BottomItem key={space.id} space={space} pathname={pathname} prefetch={prefetch} />
         ))}

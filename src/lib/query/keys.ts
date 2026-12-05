@@ -6,6 +6,7 @@
  * - reports: 리포트 목록(본문 포함). 상세·대시보드 최신 리포트·타임라인 변화 구간이 여기서 파생
  * - habitChecks: 최근 30일 체크. 기록 화면의 "오늘" 체크도 여기서 파생
  * - books / bookNotes: 도서관 전체. 서재·구절 모음·독후감·책 상세가 모두 여기서 파생
+ * - dream: 꿈 만다라트 판 전체. 만다라트·진척·돌아보기·카테고리 상세가 모두 여기서 파생 (체크는 habitChecks 1년치)
  */
 export const qk = {
   me: ["me"] as const,
@@ -39,6 +40,12 @@ export const qk = {
   books: ["books"] as const,
   /** 도서관: 모든 책의 구절과 생각 */
   bookNotes: ["book-notes"] as const,
+  /** 꿈 만다라트: 쓰는 판과 그 판의 카테고리·칸·기록·돌아보기 */
+  dream: ["dream"] as const,
+  /** 보관한 옛 판 하나 */
+  dreamBoard: (id: string) => ["dream-board", id] as const,
+  /** 이달 이야기 (AI): 월의 1일별 */
+  dreamStory: (boardId: string, month: string) => ["dream-story", boardId, month] as const,
   /** 고양시 현재 날씨 */
   weather: ["weather"] as const,
 };

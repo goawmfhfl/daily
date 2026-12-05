@@ -40,6 +40,7 @@ import type {
   BackfillResponse,
   PeriodInsightResponse,
   PeriodKind,
+  DreamData,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
@@ -62,6 +63,11 @@ export function checksWindow(today: string) {
   return { from: todayKey(subDays(parseISO(today), 29)), to: today };
 }
 
+/** 꿈 탭은 지속활동 체크를 1년치 받는다 (달성률 흐름·지난 달 돌아보기) */
+export function yearWindow(today: string) {
+  return { from: todayKey(subDays(parseISO(today), 364)), to: today };
+}
+
 /* ───────────────────────── 조회 함수 ───────────────────────── */
 
 export interface Me {
@@ -71,7 +77,7 @@ export interface Me {
   models: { fast: string; report: string; embedding: string };
 }
 
-const fetchers = {
+export const fetchers = {
   me: () => api<Me>("/api/me"),
   settings: () => api<{ settings: UserSettings }>("/api/settings").then((r) => r.settings),
   entries: () => api<{ entries: EntryWithTags[] }>("/api/entries").then((r) => r.entries),
@@ -90,6 +96,7 @@ const fetchers = {
   bookNotes: () => api<{ notes: BookNoteRow[] }>("/api/book-notes").then((r) => r.notes),
   weather: () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather),
   entryFactors: () => api<EntryFactorsResponse>("/api/entry-factors"),
+  dream: () => api<DreamData>("/api/dream"),
   semantic: (q: string) =>
     api<{ results: { entry_id: string; similarity: number }[] }>("/api/search", {
       method: "POST",
@@ -339,6 +346,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
   const under = (base: string) => path === base || path.startsWith(base + "/");
 
   if (path === "/") {
+    p(qk.dream, fetchers.dream);
     p(qk.weather, fetchers.weather);
     p(qk.settings, fetchers.settings);
     p(qk.habits, fetchers.habits);
@@ -378,6 +386,11 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.books, fetchers.books);
     p(qk.bookNotes, fetchers.bookNotes);
     p(qk.me, fetchers.me);
+  } else if (under("/dream")) {
+    const y = yearWindow(today);
+    p(qk.dream, fetchers.dream);
+    p(qk.habits, fetchers.habits);
+    p(qk.habitChecks(y.from, y.to), () => fetchers.habitChecks(y.from, y.to));
   } else if (under("/settings")) {
     p(qk.settings, fetchers.settings);
     p(qk.habits, fetchers.habits);
@@ -484,37 +497,39 @@ export function useSaveTags() {
 
 /* ───────────────────────── 지속 활동 ───────────────────────── */
 
-export function useToggleHabitCheck(today: string | null) {
+/**
+ * 체크 켜고 끄기. 날짜 범위가 다른 체크 캐시(기록 화면 30일, 꿈 탭 1년)가 함께 있으므로
+ * 그 날짜를 담은 캐시를 모두 바꾼다. 누르는 즉시 반영하고, 실패하면 되돌린다.
+ */
+export function useToggleHabitCheck() {
   const qc = useQueryClient();
-  const w = today ? checksWindow(today) : null;
-  const key = qk.habitChecks(w?.from ?? "", w?.to ?? "");
   return useMutation({
     mutationFn: (body: { habit_id: string; entry_date: string; done: boolean }) =>
       api("/api/habit-checks", { method: "PUT", body }),
-    // 누르는 즉시 반영하고, 실패하면 되돌린다
     onMutate: async (body) => {
-      await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueryData<HabitCheckRow[]>(key);
-      qc.setQueryData<HabitCheckRow[]>(key, (list = []) => {
-        const rest = list.filter(
-          (c) => !(c.habit_id === body.habit_id && c.entry_date === body.entry_date),
-        );
-        const existing = list.find(
-          (c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date,
-        );
-        return [
-          ...rest,
-          {
-            id: existing?.id ?? `optimistic-${body.habit_id}-${body.entry_date}`,
-            user_id: existing?.user_id ?? "",
-            ...body,
-          },
-        ];
+      await qc.cancelQueries({ queryKey: ["habit-checks"] });
+      const touched = qc.getQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }).filter(([key]) => {
+        const [, from, to] = key as readonly string[];
+        return from <= body.entry_date && body.entry_date <= to;
       });
-      return { prev };
+      for (const [key] of touched) {
+        qc.setQueryData<HabitCheckRow[]>(key, (list = []) => {
+          const existing = list.find((c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date);
+          const rest = list.filter((c) => !(c.habit_id === body.habit_id && c.entry_date === body.entry_date));
+          return [
+            ...rest,
+            {
+              id: existing?.id ?? `optimistic-${body.habit_id}-${body.entry_date}`,
+              user_id: existing?.user_id ?? "",
+              ...body,
+            },
+          ];
+        });
+      }
+      return { prev: touched };
     },
     onError: (_e, _body, ctx) => {
-      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      for (const [key, data] of ctx?.prev ?? []) qc.setQueryData(key, data);
     },
   });
 }
@@ -562,6 +577,10 @@ export function useDeleteHabit() {
       qc.setQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }, (list) =>
         list?.filter((c) => c.habit_id !== id),
       );
+      // 이어진 만다라트 칸은 남고 활동 연결만 풀린다 (habit_id → null)
+      qc.setQueryData<DreamData>(qk.dream, (d) =>
+        d ? { ...d, cells: d.cells.map((c) => (c.habit_id === id ? { ...c, habit_id: null } : c)) } : d,
+      );
     },
   });
 }
@@ -594,6 +613,9 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: ["factor-insight"] });
       qc.removeQueries({ queryKey: qk.entryFactors });
       qc.removeQueries({ queryKey: ["period-insight"] });
+      qc.removeQueries({ queryKey: qk.dream });
+      qc.removeQueries({ queryKey: ["dream-board"] });
+      qc.removeQueries({ queryKey: ["dream-story"] });
     },
   });
 }

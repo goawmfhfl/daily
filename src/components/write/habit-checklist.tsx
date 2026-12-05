@@ -36,6 +36,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { useToast } from "@/components/ui/toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HabitDreamTag, useHabitDreamLinks, type HabitDreamLink } from "@/components/dream/habit-link";
 
 /** 위아래로만 끌리게 */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -44,9 +45,10 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
   const toast = useToast();
   const habitsQuery = useHabits();
   const checksQuery = useHabitChecks(dateKey);
-  const toggleCheck = useToggleHabitCheck(dateKey);
+  const toggleCheck = useToggleHabitCheck();
   const reorder = useReorderHabits();
   const updateHabit = useUpdateHabit();
+  const dreamLinks = useHabitDreamLinks();
 
   const all = React.useMemo(() => habitsQuery.data ?? [], [habitsQuery.data]);
   const active = React.useMemo(() => all.filter((h) => h.active), [all]);
@@ -154,6 +156,7 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
                     key={h.id}
                     habit={h}
                     on={done.has(h.id)}
+                    dream={dreamLinks.get(h.id)}
                     onToggle={() => toggle(h.id)}
                     onEmoji={(e) => setEmoji(h.id, e)}
                   />
@@ -170,11 +173,14 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
 function HabitItem({
   habit: h,
   on,
+  dream,
   onToggle,
   onEmoji,
 }: {
   habit: HabitRow;
   on: boolean;
+  /** 이어진 만다라트 카테고리 */
+  dream?: HabitDreamLink;
   onToggle: () => void;
   onEmoji: (emoji: string | null) => void;
 }) {
@@ -238,6 +244,7 @@ function HabitItem({
       >
         {h.name}
       </button>
+      {dream && <HabitDreamTag link={dream} compact className="px-1" />}
     </li>
   );
 }

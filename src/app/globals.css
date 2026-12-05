@@ -42,6 +42,16 @@
   --anger: #dd3a40;
   --sadness: #2a86bf;
 
+  /* 꿈 만다라트 카테고리 8색 */
+  --cat-coral: #dd5f3c;
+  --cat-amber: #c4870c;
+  --cat-lime: #6b9622;
+  --cat-green: #2b9566;
+  --cat-teal: #12878c;
+  --cat-blue: #3a73cc;
+  --cat-violet: #7a58dc;
+  --cat-pink: #c44f8b;
+
   --ring: color-mix(in oklab, var(--accent) 45%, transparent);
   --shadow-sm: 0 1px 2px rgb(27 26 23 / 0.05), 0 1px 1px rgb(27 26 23 / 0.03);
   --shadow-md: 0 6px 20px -6px rgb(27 26 23 / 0.1), 0 1px 2px rgb(27 26 23 / 0.04);
@@ -82,6 +92,15 @@
   --lethargy: #ad6a96;
   --anger: #e04a50;
   --sadness: #3a95cf;
+
+  --cat-coral: #ec7a55;
+  --cat-amber: #d9a032;
+  --cat-lime: #8bb43a;
+  --cat-green: #45b582;
+  --cat-teal: #2fb3b8;
+  --cat-blue: #5a95e6;
+  --cat-violet: #9a7bf0;
+  --cat-pink: #dd6ea8;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 6px 20px -6px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.3);
@@ -164,6 +183,18 @@
   --animate-flash: flash 0.8s ease-out both;
   --animate-burst: burst 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-rise: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* 만다라트: 카테고리 블록이 커지며 들어간다 (transform-origin 은 블록 자리) */
+  --animate-zoom-in: zoom-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes zoom-in {
+    from {
+      transform: scale(0.45);
+      opacity: 0.2;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
 
   @keyframes pop-in {
     0% {

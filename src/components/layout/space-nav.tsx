@@ -40,7 +40,7 @@ export function useModKeyLabel() {
 }
 
 /**
- * ⌘1 · ⌘2 · ⌘3 (Windows·Linux 는 Ctrl): 기록 · 중국어 · 도서관으로.
+ * ⌘1 · ⌘2 · ⌘3 · ⌘4 (Windows·Linux 는 Ctrl): 기록 · 중국어 · 도서관 · 꿈으로.
  * 사이드바의 공간 항목을 누른 것과 같은 곳으로 간다 (마지막으로 본 화면, 이미 그 공간이면 첫 탭).
  * 시험·확인 창처럼 모달이 열려 있으면 그 창을 먼저 끝내도록 움직이지 않는다.
  */
@@ -54,7 +54,7 @@ export function SpaceShortcuts() {
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? (/^\d$/.test(e.key) ? e.key : null);
       const space = digit ? SPACES[Number(digit) - 1] : undefined;
       if (!space) return;
-      // 브라우저 탭 전환(⌘1~3) 대신 공간 이동
+      // 브라우저 탭 전환(⌘1~4) 대신 공간 이동
       e.preventDefault();
       if (e.repeat || document.querySelector("dialog[open]")) return;
       const href = spaceHref(space, pathname, readPref(spaceMemoryKey(space.id)));
