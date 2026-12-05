@@ -2,9 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Archive } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { forgetBoard } from "@/lib/query/dream";
+import { Archive, Trash2 } from "lucide-react";
 import { kstDate } from "@/lib/dream-progress";
 import { cn, formatDateKo } from "@/lib/utils";
+import { DeleteBoardDialog } from "./delete-board";
 import type { DreamModel } from "./model";
 
 /** 보관한 판을 보는 중이면 꿈 탭 안의 링크에 ?board= 를 붙여 그 판에 머문다 */
@@ -23,6 +27,9 @@ const TABS = [
 /** 보관한 판 띠: 기간 · 그 판의 만다라트/진척/돌아보기 · 지금 판으로 */
 export function ArchivedBanner({ model, current }: { model: DreamModel; current?: (typeof TABS)[number]["key"] }) {
   const board = model.data.board;
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [deleting, setDeleting] = React.useState(false);
   if (!model.readOnly || !board?.archived_at) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-caption text-muted">
@@ -50,7 +57,19 @@ export function ArchivedBanner({ model, current }: { model: DreamModel; current?
         <Link href="/dream" className="px-1 font-medium text-foreground underline-offset-2 hover:underline">
           지금 판으로
         </Link>
+        <button
+          type="button"
+          onClick={() => setDeleting(true)}
+          className="ml-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-subtle transition-colors hover:bg-danger-soft hover:text-danger"
+        >
+          <Trash2 className="size-3.5" aria-hidden />판 삭제
+        </button>
       </span>
+      <DeleteBoardDialog open={deleting} board={board} onClose={() => setDeleting(false)} onDeleted={() => {
+          router.replace("/dream");
+          setTimeout(() => forgetBoard(qc, board.id), 2000);
+        }}
+      />
     </div>
   );
 }

@@ -102,6 +102,27 @@ export function useUpdateBoard() {
   });
 }
 
+/** 보관한 판 삭제 (되돌릴 수 없음): 그 판의 카테고리·칸·값·메모·돌아보기도 함께. 이어진 지속활동은 남는다 */
+export function useDeleteBoard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: true }>(`/api/dream/boards/${id}`, { method: "DELETE" }),
+    onSuccess: (_r, id) => {
+      patchDream(qc, (d) => ({ ...d, archivedBoards: d.archivedBoards.filter((b) => b.id !== id) }));
+      // 지금 그 판을 보고 있지 않을 때만 바로 비운다. 보고 있다면 화면을 옮긴 뒤 forgetBoard 로 비운다
+      // (보고 있는 판을 바로 비우면 지운 판을 다시 받으려 해 화면이 잠깐 빈다)
+      qc.removeQueries({ queryKey: qk.dreamBoard(id), type: "inactive" });
+      qc.removeQueries({ queryKey: ["dream-story", id], type: "inactive" });
+    },
+  });
+}
+
+/** 지운 판을 보던 화면에서 나간 뒤 그 판의 캐시를 비운다 */
+export function forgetBoard(qc: QueryClient, id: string) {
+  qc.removeQueries({ queryKey: qk.dreamBoard(id) });
+  qc.removeQueries({ queryKey: ["dream-story", id] });
+}
+
 /* ───────── 카테고리 ───────── */
 
 export interface CategoryInput {

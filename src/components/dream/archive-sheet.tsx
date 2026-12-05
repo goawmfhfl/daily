@@ -6,7 +6,7 @@ import { ChevronRight, Trash2 } from "lucide-react";
 import { CELL_KIND_LABEL, catColor } from "@/lib/dream";
 import { kstDate } from "@/lib/dream-progress";
 import { formatDateKo } from "@/lib/utils";
-import type { DreamCategoryRow, DreamCellRow } from "@/lib/types";
+import type { DreamBoardRow, DreamCategoryRow, DreamCellRow } from "@/lib/types";
 import { Dialog } from "@/components/ui/dialog";
 import { SectionTitle } from "@/components/ui/page-header";
 import { CatDot } from "./parts";
@@ -14,6 +14,7 @@ import { KIND_ICON } from "./tiles";
 import { RestoreCategoryButton, RestoreCellButton } from "./restore";
 import { DeleteCellDialog } from "./cell-sheet";
 import { DeleteCategoryDialog } from "./category-sheet";
+import { DeleteBoardDialog } from "./delete-board";
 import type { DreamModel } from "./model";
 
 const SLOTS = 8;
@@ -39,7 +40,7 @@ export function ArchiveSheet({
   onOpenCell: (id: string) => void;
 }) {
   return (
-    <Dialog sheet open={open} onClose={onClose} title="보관함" description="보관한 판은 읽기만 해요. 지금 판에서 보관한 카테고리와 칸은 되살리거나 아예 삭제할 수 있어요.">
+    <Dialog sheet open={open} onClose={onClose} title="보관함" description="보관한 판은 읽기만 하고, 필요 없으면 삭제할 수 있어요. 지금 판에서 보관한 카테고리와 칸은 되살리거나 아예 삭제할 수 있어요.">
       {open && <ArchiveBody model={model} onClose={onClose} onOpenCell={onOpenCell} />}
     </Dialog>
   );
@@ -104,26 +105,31 @@ function ArchiveBody({ model, onClose, onOpenCell }: { model: DreamModel; onClos
           <SectionTitle>보관한 판 {boards.length}</SectionTitle>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {boards.map((b) => (
-              <li key={b.id}>
-                <Link
-                  href={`/dream?board=${b.id}`}
-                  onClick={onClose}
-                  className="flex items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body">{b.dream || "꿈을 쓰지 않은 판"}</span>
-                    <span className="text-micro text-subtle">
-                      {formatDateKo(b.started_on, "yyyy.M.d")} – {formatDateKo(kstDate(b.archived_at!), "yyyy.M.d")} · 만다라트·진척·돌아보기를 읽기만
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-subtle" />
-                </Link>
-              </li>
+              <BoardRow key={b.id} board={b} onClose={onClose} />
             ))}
           </ul>
         </section>
       )}
     </div>
+  );
+}
+
+function BoardRow({ board, onClose }: { board: DreamBoardRow; onClose: () => void }) {
+  const [deleting, setDeleting] = React.useState(false);
+  return (
+    <li className="flex items-center gap-2 pr-2">
+      <Link href={`/dream?board=${board.id}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body">{board.dream || "꿈을 쓰지 않은 판"}</span>
+          <span className="text-micro text-subtle">
+            {formatDateKo(board.started_on, "yyyy.M.d")} – {formatDateKo(kstDate(board.archived_at!), "yyyy.M.d")} · 만다라트·진척·돌아보기를 읽기만
+          </span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-subtle" />
+      </Link>
+      <DeleteIconButton label="보관한 판 삭제" onClick={() => setDeleting(true)} />
+      <DeleteBoardDialog open={deleting} board={board} onClose={() => setDeleting(false)} />
+    </li>
   );
 }
 
