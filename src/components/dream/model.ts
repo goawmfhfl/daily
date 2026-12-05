@@ -3,8 +3,7 @@
 import * as React from "react";
 import { useHabits, useToday } from "@/lib/query/hooks";
 import { useDream, useDreamBoard, useYearChecks } from "@/lib/query/dream";
-import { buildCtx, categoryStats, kstDate, liveCategories, reviewOf, type CategoryStats, type DreamCtx } from "@/lib/dream-progress";
-import { weekStartKey } from "@/lib/utils";
+import { buildCtx, categoryStats, kstDate, liveCategories, type CategoryStats, type DreamCtx } from "@/lib/dream-progress";
 import type { DreamCategoryRow, DreamCellRow, DreamData, HabitRow } from "@/lib/types";
 
 export interface DreamModel {
@@ -20,8 +19,6 @@ export interface DreamModel {
   stats: Map<string, CategoryStats>;
   /** 카테고리 id → 자리 → 칸 (보관하지 않은 것) */
   cellSlots: Map<string, Map<number, DreamCellRow>>;
-  /** 이번 주 집중 칸 */
-  focus: Set<string>;
   /** 보관한 옛 판을 보는 중 (고칠 수 없음) */
   readOnly: boolean;
 }
@@ -63,7 +60,6 @@ export function useDreamModel(boardId?: string | null) {
       if (cell.archived_at) continue;
       cellSlots.get(cell.category_id)?.set(cell.position, cell);
     }
-    const week = reviewOf(data.reviews, "week", weekStartKey(today));
     return {
       data,
       today,
@@ -73,7 +69,6 @@ export function useDreamModel(boardId?: string | null) {
       bySlot: new Map(categories.map((c) => [c.position, c])),
       stats,
       cellSlots,
-      focus: new Set(archivedAt ? [] : (week?.focus_cell_ids ?? [])),
       readOnly: !!archivedAt,
     };
   }, [realToday, boardId, dream.data, habits.data, checks.data]);

@@ -86,7 +86,6 @@ export function CellSheet({
             </Link>
             <span aria-hidden>·</span>
             <span>{CELL_KIND_LABEL[cell.kind]}</span>
-            {model.focus.has(cell.id) && <Badge tone="accent">이번 주 집중</Badge>}
             {cell.archived_at && <Badge>보관함</Badge>}
           </span>
         ) : undefined

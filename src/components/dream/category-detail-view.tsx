@@ -259,7 +259,6 @@ function CellHistory({
           <p className="text-body font-medium">{cell.title}</p>
           <p className="mt-0.5 inline-flex items-center gap-1 text-micro text-subtle">
             <Icon className="size-3" /> {CELL_KIND_LABEL[cell.kind]}
-            {model.focus.has(cell.id) && <span className="text-accent">· 이번 주 집중</span>}
           </p>
         </div>
         {cell.kind !== "note" && <span className="shrink-0 text-caption font-semibold tabular">{p.label}</span>}

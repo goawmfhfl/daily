@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleCheck, Compass, Hash, Plus, Repeat, Star } from "lucide-react";
+import { CircleCheck, Compass, Hash, Plus, Repeat } from "lucide-react";
 import { catColor } from "@/lib/dream";
 import { cn } from "@/lib/utils";
 import type { DreamCategoryRow, DreamCellKind, DreamCellRow } from "@/lib/types";
@@ -45,8 +45,7 @@ export function CellTile({
   onClick: () => void;
 }) {
   const p = model.stats.get(cell.category_id)?.progress.get(cell.id);
-  const focus = model.focus.has(cell.id);
-  const Icon = focus ? Star : KIND_ICON[cell.kind];
+  const Icon = KIND_ICON[cell.kind];
   const checkedToday = cell.kind === "habit" && !!cell.habit_id && !!model.ctx.checks.get(cell.habit_id)?.has(model.today);
   const v = cell.kind === "note" ? null : cell.kind === "task" ? (p?.done ? 1 : 0) : (p?.value ?? null);
   const sm = size === "sm";
@@ -55,14 +54,13 @@ export function CellTile({
       type="button"
       onClick={onClick}
       title={cell.title}
-      aria-label={`${cell.title}${focus ? " · 이번 주 집중" : ""}${p?.label ? ` · ${p.label}` : ""}`}
+      aria-label={`${cell.title}${p?.label ? ` · ${p.label}` : ""}`}
       className={cn(
         "@container relative flex h-full w-full flex-col justify-between overflow-hidden text-left transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent",
         sm ? "gap-0.5 rounded-lg p-1.5 lg:p-2" : "gap-1.5 rounded-2xl p-2.5 sm:p-3",
-        focus && "ring-2 ring-accent ring-offset-2 ring-offset-background",
         p?.status === "paused" && "opacity-55",
       )}
-      style={{ background: cellFill(color, v), boxShadow: focus ? undefined : `${catRing(color, 18)}, 0 1px 2px rgb(0 0 0 / 0.08)` }}
+      style={{ background: cellFill(color, v), boxShadow: `${catRing(color, 18)}, 0 1px 2px rgb(0 0 0 / 0.08)` }}
     >
       <span
         className={cn(
@@ -73,7 +71,7 @@ export function CellTile({
         )}
       >
         <span className="line-clamp-3 min-w-0 flex-1 break-keep">{cell.title}</span>
-        {!sm && <Icon className={cn("mt-0.5 size-3.5 shrink-0", focus ? "fill-accent text-accent" : "text-subtle")} aria-hidden />}
+        {!sm && <Icon className="mt-0.5 size-3.5 shrink-0 text-subtle" aria-hidden />}
       </span>
       <CellIndicator cell={cell} p={p} color={color} checkedToday={checkedToday} dense={sm} />
     </button>

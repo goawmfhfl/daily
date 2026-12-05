@@ -3,16 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, Check, PauseCircle, RotateCw, Sparkles, Star } from "lucide-react";
+import { CalendarCheck, Check, PauseCircle, RotateCw, Sparkles } from "lucide-react";
 import { useUpdateHabit } from "@/lib/query/hooks";
 import { useDreamStory, useGenerateDreamStory, useSaveReview } from "@/lib/query/dream";
-import { FOCUS_MAX, catColor, fmtNum, pct } from "@/lib/dream";
+import { catColor, fmtNum, pct } from "@/lib/dream";
 import {
   categoryMoveDates,
   cellsToTidy,
-  daysBetween,
-  habitWindow,
-  numberValue,
   periodStart,
   periodSummary,
   reviewOf,
@@ -74,7 +71,7 @@ function Review({ model }: { model: DreamModel }) {
           ro
             ? "이 판에서 주마다·달마다 어땠는지 다시 봐요."
             : kind === "week"
-              ? "이번 주 어디가 움직였는지 보고, 다음 주에 집중할 칸을 골라요."
+              ? "이번 주 어디가 움직였고 어디가 멈췄는지 봐요."
               : "한 달을 카테고리마다 1~10으로 매기고 칸을 정리해요."
         }
         action={
@@ -108,7 +105,7 @@ function Review({ model }: { model: DreamModel }) {
         }
       />
       {kind === "week" ? (
-        <WeekReview key={start} model={model} start={start} onOpenCell={(id) => setCellTarget({ mode: "view", cellId: id })} />
+        <WeekReview key={start} model={model} start={start} />
       ) : (
         <MonthReview key={start} model={model} start={start} onOpenCell={(id) => setCellTarget({ mode: "view", cellId: id })} />
       )}
@@ -189,7 +186,7 @@ function Stalled({ model, sum }: { model: DreamModel; sum: DreamPeriodSummary })
           ))}
         </p>
         {!model.readOnly && (
-          <p className="text-muted">멈춘 곳의 가장 작은 칸 하나를 다음 집중으로 골라 보거나, 칸을 더 작게 고쳐 보세요.</p>
+          <p className="text-muted">멈춘 곳은 가장 작은 칸 하나부터 다시 움직여 보거나, 칸을 더 작게 고쳐 보세요.</p>
         )}
       </div>
     </div>
@@ -261,277 +258,54 @@ function NoteBox({
 
 /* ───────── 주 돌아보기 ───────── */
 
-function WeekReview({ model, start, onOpenCell }: { model: DreamModel; start: string; onOpenCell: (id: string) => void }) {
-  const toast = useToast();
-  const save = useSaveReview();
+function WeekReview({ model, start }: { model: DreamModel; start: string }) {
   const sum = React.useMemo(() => periodSummary(model.data, model.ctx, "week", start), [model, start]);
-  const review = reviewOf(model.data.reviews, "week", start);
   const curWeek = periodStart("week", model.today);
-  const next = shiftDreamPeriod("week", start, 1);
-  const nextReview = reviewOf(model.data.reviews, "week", next);
   const days = Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
-  const boardId = model.data.board!.id;
   const ro = model.readOnly;
 
-  function saveReview(body: { period_start: string; focus_cell_ids?: string[]; note?: string | null }, ok?: string) {
-    save.mutate(
-      { board_id: boardId, period: "week", ...body },
-      {
-        onSuccess: () => ok && toast.push({ tone: "success", title: ok }),
-        onError: (e) => toast.push({ tone: "error", title: "저장하지 못했습니다", description: e.message }),
-      },
-    );
-  }
-
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <div className="space-y-6 lg:col-span-3">
-        <Summary sum={sum} isCurrent={start === curWeek} readOnly={ro} />
-        <Stalled model={model} sum={sum} />
-        {sum.categories.length > 0 && (
-          <section className="space-y-2">
-            <SectionTitle>카테고리마다</SectionTitle>
-            <ul className="surface-card divide-y divide-border">
-              {sum.categories.map((r) => {
-                const color = catColor(r.category);
-                const moved = categoryMoveDates(r.category.id, model.data.cells, model.ctx);
-                return (
-                  <li key={r.category.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="min-w-0 flex-1 truncate text-body">
-                      {r.category.emoji} {r.category.name}
-                    </span>
-                    <span className="flex gap-1" role="img" aria-label={`움직인 날 ${r.moveDays}일`}>
-                      {days.map((d) => (
-                        <span
-                          key={d}
-                          title={formatDateKo(d, "M/d (EEE)")}
-                          className={cn("size-2.5 rounded-full", d > model.today && "opacity-30")}
-                          style={{ background: moved.has(d) ? color : "var(--surface-3)" }}
-                        />
-                      ))}
-                    </span>
-                    <span
-                      className="inline-flex w-14 items-center justify-end gap-0.5 text-caption tabular text-muted"
-                      title="꾸준함 (최근 4주)"
-                    >
-                      {pct(r.stats.consistency ?? r.stats.reach)}
-                      <Trend dir={trendOf(r.stats.consistency ?? r.stats.reach, r.prev.consistency ?? r.prev.reach)} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-      </div>
-
-      <div className="space-y-6 lg:col-span-2">
-        <FocusBlock
-          model={model}
-          weekStart={start}
-          title={start === curWeek && !ro ? "이번 주 집중" : `${periodLabel(start, "week")} 집중`}
-          ids={review?.focus_cell_ids ?? []}
-          editable={start === curWeek && !ro}
-          showResults
-          saving={save.isPending}
-          onSave={(ids) => saveReview({ period_start: start, focus_cell_ids: ids }, "집중 칸을 저장했어요")}
-          onOpenCell={onOpenCell}
-        />
-        {!ro && start >= shiftDreamPeriod("week", curWeek, -1) && (
-          <FocusBlock
-            model={model}
-            weekStart={next}
-            title={next === curWeek ? "이번 주 집중" : "다음 주 집중"}
-            ids={nextReview?.focus_cell_ids ?? []}
-            editable
-            saving={save.isPending}
-            onSave={(ids) => saveReview({ period_start: next, focus_cell_ids: ids }, "집중 칸을 저장했어요")}
-            onOpenCell={onOpenCell}
-          />
-        )}
-        <NoteBox
-          label={ro ? "이 주 한 줄" : "이번 주 한 줄"}
-          readOnly={ro}
-          initial={review?.note ?? ""}
-          placeholder="이번 주 꿈 쪽으로 어땠는지 한 줄"
-          saving={save.isPending}
-          onSave={(note) => saveReview({ period_start: start, note: note || null }, "저장했어요")}
-        />
-      </div>
-    </div>
-  );
-}
-
-/** 이 주의 집중 칸: 결과 보기 + 고르기 (최대 3) */
-function FocusBlock({
-  model,
-  weekStart,
-  title,
-  ids,
-  editable,
-  showResults,
-  saving,
-  onSave,
-  onOpenCell,
-}: {
-  model: DreamModel;
-  weekStart: string;
-  title: string;
-  ids: string[];
-  editable: boolean;
-  showResults?: boolean;
-  saving: boolean;
-  onSave: (ids: string[]) => void;
-  onOpenCell: (id: string) => void;
-}) {
-  const [picking, setPicking] = React.useState(false);
-  const cells = ids.map((id) => model.data.cells.find((c) => c.id === id)).filter((c): c is DreamCellRow => !!c);
-  return (
-    <section className="space-y-2">
-      <SectionTitle
-        action={
-          editable && !picking ? (
-            <Button variant="ghost" size="sm" onClick={() => setPicking(true)}>
-              {cells.length ? "바꾸기" : "고르기"}
-            </Button>
-          ) : undefined
-        }
-      >
-        <span className="inline-flex items-center gap-1">
-          <Star className="size-3" /> {title}
-        </span>
-      </SectionTitle>
-      {picking ? (
-        <FocusPicker
-          model={model}
-          initial={ids}
-          saving={saving}
-          onCancel={() => setPicking(false)}
-          onSave={(next) => {
-            onSave(next);
-            setPicking(false);
-          }}
-        />
-      ) : cells.length === 0 ? (
-        <p className="text-caption text-subtle">
-          {editable ? "이 주에 특히 챙길 칸을 1~3개 골라요. 만다라트에서 별과 테두리로 보여요." : "고른 집중 칸이 없었어요."}
-        </p>
-      ) : (
-        <ul className="surface-card divide-y divide-border">
-          {cells.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => onOpenCell(c.id)}
-                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-surface-2"
-              >
-                <CatDot color={catColor(model.data.categories.find((x) => x.id === c.category_id))} />
-                <span className="min-w-0 flex-1 truncate text-body">{c.title}</span>
-                {showResults && <span className="shrink-0 text-caption tabular text-muted">{weekResult(model, c, weekStart)}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-6">
+      <Summary sum={sum} isCurrent={start === curWeek} readOnly={ro} />
+      <Stalled model={model} sum={sum} />
+      {sum.categories.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle>카테고리마다</SectionTitle>
+          <ul className="surface-card divide-y divide-border">
+            {sum.categories.map((r) => {
+              const color = catColor(r.category);
+              const moved = categoryMoveDates(r.category.id, model.data.cells, model.ctx);
+              return (
+                <li key={r.category.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 truncate text-body">
+                    {r.category.emoji} {r.category.name}
+                  </span>
+                  <span className="flex gap-1" role="img" aria-label={`움직인 날 ${r.moveDays}일`}>
+                    {days.map((d) => (
+                      <span
+                        key={d}
+                        title={formatDateKo(d, "M/d (EEE)")}
+                        className={cn("size-2.5 rounded-full", d > model.today && "opacity-30")}
+                        style={{ background: moved.has(d) ? color : "var(--surface-3)" }}
+                      />
+                    ))}
+                  </span>
+                  <span
+                    className="inline-flex w-14 items-center justify-end gap-0.5 text-caption tabular text-muted"
+                    title="꾸준함 (최근 4주)"
+                  >
+                    {pct(r.stats.consistency ?? r.stats.reach)}
+                    <Trend dir={trendOf(r.stats.consistency ?? r.stats.reach, r.prev.consistency ?? r.prev.reach)} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
-    </section>
-  );
-}
-
-/** 그 주에 집중 칸이 얼마나 움직였는지 한 마디 */
-function weekResult(model: DreamModel, cell: DreamCellRow, start: string) {
-  const end = addDaysKey(start, 6);
-  const asOf = end < model.today ? end : model.today;
-  if (asOf < start) return "";
-  if (cell.kind === "habit" && cell.habit_id) {
-    const habit = model.ctx.habits.get(cell.habit_id);
-    if (!habit) return "";
-    const w = habitWindow(habit, model.ctx.checks.get(habit.id), asOf, model.today, daysBetween(start, asOf) + 1);
-    return w.due ? `${w.hit}/${w.due}일` : "쉬는 주";
-  }
-  if (cell.kind === "task") return cell.done_on && cell.done_on <= asOf ? "끝냄" : "아직";
-  if (cell.kind === "number") {
-    const logs = model.ctx.logs.get(cell.id);
-    const before = numberValue(cell, logs, addDaysKey(start, -1));
-    const after = numberValue(cell, logs, asOf);
-    return before === after ? `${fmtNum(after)}${cell.unit ?? ""}` : `${fmtNum(before)} → ${fmtNum(after)}${cell.unit ?? ""}`;
-  }
-  const memo = (model.ctx.logs.get(cell.id) ?? []).filter((l) => l.log_date >= start && l.log_date <= asOf).length;
-  return memo ? `메모 ${memo}` : "";
-}
-
-function FocusPicker({
-  model,
-  initial,
-  saving,
-  onCancel,
-  onSave,
-}: {
-  model: DreamModel;
-  initial: string[];
-  saving: boolean;
-  onCancel: () => void;
-  onSave: (ids: string[]) => void;
-}) {
-  const [picked, setPicked] = React.useState<string[]>(initial.filter((id) => model.data.cells.some((c) => c.id === id && !c.archived_at)));
-  function toggle(id: string) {
-    setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length >= FOCUS_MAX ? l : [...l, id]));
-  }
-  return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
-      <p className="text-micro text-subtle">
-        {picked.length}/{FOCUS_MAX} · 멈춘 카테고리의 작은 칸을 하나 넣으면 다시 움직이기 쉬워요.
-      </p>
-      <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
-        {model.categories.map((cat) => {
-          const cells = [...(model.cellSlots.get(cat.id)?.values() ?? [])]
-            .filter((c) => c.kind !== "note" && !(c.kind === "task" && c.done_on))
-            .sort((a, b) => a.position - b.position);
-          if (cells.length === 0) return null;
-          const stalled = model.stats.get(cat.id)?.stalledDays;
-          return (
-            <div key={cat.id} className="space-y-1.5">
-              <p className="flex items-center gap-1.5 text-micro font-medium text-muted">
-                <CatDot color={catColor(cat)} /> {cat.emoji} {cat.name}
-                {stalled != null && <span className="font-normal text-subtle">· {stalled}일째 멈춤</span>}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {cells.map((c) => {
-                  const on = picked.includes(c.id);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(c.id)}
-                      disabled={!on && picked.length >= FOCUS_MAX}
-                      className={cn(
-                        "inline-flex h-8 max-w-full items-center gap-1 rounded-full border px-3 text-caption transition-colors disabled:opacity-40",
-                        on ? "border-transparent bg-accent text-accent-foreground" : "border-border text-muted hover:text-foreground",
-                      )}
-                    >
-                      {on && <Star className="size-3 fill-current" />}
-                      <span className="truncate">{c.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}>
-          취소
-        </Button>
-        <Button size="sm" loading={saving} onClick={() => onSave(picked)}>
-          저장
-        </Button>
-      </div>
     </div>
   );
 }
-
-/* ───────── 월 돌아보기 ───────── */
 
 function MonthReview({ model, start, onOpenCell }: { model: DreamModel; start: string; onOpenCell: (id: string) => void }) {
   const toast = useToast();

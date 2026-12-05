@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Archive, ChevronLeft, ChevronRight, Grid2x2, Grid3x3, PenLine, Star } from "lucide-react";
+import { ArrowLeft, Archive, ChevronLeft, ChevronRight, Grid2x2, Grid3x3, PenLine } from "lucide-react";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { useMoveSlots } from "@/lib/query/dream";
 import { catColor, GRID_ORDER, slotOrigin } from "@/lib/dream";
@@ -119,19 +118,12 @@ function Board({ model }: { model: DreamModel }) {
     );
   }
 
-  const focusCells = model.data.cells.filter((c) => model.focus.has(c.id) && !c.archived_at);
-
   return (
     <div className="space-y-4">
       <h1 className="sr-only">만다라트</h1>
       <ArchivedBanner model={model} current="mandalart" />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {!ro ? (
-          <FocusLine model={model} cells={focusCells} onOpen={(id) => setCellTarget({ mode: "view", cellId: id })} />
-        ) : (
-          <span />
-        )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex items-center gap-1.5">
           {archived > 0 && (
             <Button variant="ghost" size="sm" onClick={() => setArchiveOpen(true)} aria-label={`보관함 ${archived}개`}>
@@ -200,40 +192,6 @@ function Board({ model }: { model: DreamModel }) {
           />
         </>
       )}
-    </div>
-  );
-}
-
-/** 이번 주 집중 칸 (돌아보기에서 고름) */
-function FocusLine({ model, cells, onOpen }: { model: DreamModel; cells: DreamModel["data"]["cells"]; onOpen: (id: string) => void }) {
-  if (cells.length === 0) {
-    return (
-      <Link href="/dream/review" className="inline-flex items-center gap-1.5 text-caption text-subtle hover:text-foreground">
-        <Star className="size-3.5" /> 돌아보기에서 이번 주 집중할 칸을 1~3개 골라 보세요
-      </Link>
-    );
-  }
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="inline-flex items-center gap-1 text-caption font-medium text-accent">
-        <Star className="size-3.5 fill-accent" /> 이번 주 집중
-      </span>
-      {cells.map((c) => {
-        const cat = model.data.categories.find((x) => x.id === c.category_id);
-        const p = model.stats.get(c.category_id)?.progress.get(c.id);
-        return (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => onOpen(c.id)}
-            className="inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-caption hover:border-border-strong"
-          >
-            <span className="size-2 shrink-0 rounded-full" style={{ background: catColor(cat) }} aria-hidden />
-            <span className="truncate">{c.title}</span>
-            {p?.label && <span className="shrink-0 tabular text-micro text-muted">{p.label}</span>}
-          </button>
-        );
-      })}
     </div>
   );
 }

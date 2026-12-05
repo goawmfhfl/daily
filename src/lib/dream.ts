@@ -83,8 +83,6 @@ export const HABIT_WINDOW = 28;
 export const HABIT_MIN_DUE = 4;
 /** 지난 기간 대비 ↑↓ 를 붙이는 차이 (0~1) */
 export const TREND_GAP = 0.15;
-/** 주마다 집중 칸 */
-export const FOCUS_MAX = 3;
 
 /** 숫자를 짧게 (1,234 / 12.5) */
 export function fmtNum(n: number | null | undefined) {
