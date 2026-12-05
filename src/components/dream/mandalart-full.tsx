@@ -4,7 +4,7 @@ import * as React from "react";
 import { catColor, GRID_ORDER } from "@/lib/dream";
 import { cn } from "@/lib/utils";
 import type { DreamCategoryRow } from "@/lib/types";
-import { CellTile, EmptyTile, edge, tint } from "./tiles";
+import { CellTile, EmptyTile, band, edge, tint } from "./tiles";
 import { Rings } from "./parts";
 import type { DreamModel } from "./model";
 
@@ -88,7 +88,7 @@ function CatCell({ model, cat, onClick, disabled }: { model: DreamModel; cat: Dr
       disabled={disabled}
       title={cat.vision ?? cat.name}
       className="relative flex flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border p-0.5 text-center focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default sm:p-1"
-      style={{ background: tint(color, null, 18), borderColor: edge(color, 50) }}
+      style={{ background: tint(color, null, 30), borderColor: edge(color, 70), boxShadow: band(color, 3) }}
     >
       {stats && (
         <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={18} className="absolute right-0.5 top-0.5 hidden sm:block" />

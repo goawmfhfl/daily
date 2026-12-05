@@ -23,16 +23,31 @@ import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { Bar, MovedLabel, PeriodStepper, Rings, Trend, WeekStrip } from "./parts";
 import { useDreamModel, type DreamModel } from "./model";
+import { ArchivedBanner, withBoard } from "./board-link";
 
 export function ProgressView() {
-  const { model, error, retry } = useDreamModel();
+  const boardId = useSearchParams().get("board");
+  const { model, error, retry } = useDreamModel(boardId);
   if (error && !model) return <QueryError error={error} onRetry={retry} />;
   if (!model) return <PageSkeleton />;
-  if (!model.data.board) return <NoBoard />;
+  if (!model.data.board) return <NoBoard archived={!!boardId} />;
   return <Progress model={model} />;
 }
 
-export function NoBoard() {
+export function NoBoard({ archived }: { archived?: boolean }) {
+  if (archived) {
+    return (
+      <EmptyState
+        icon={<Gauge className="size-5" />}
+        title="이 판을 찾을 수 없어요"
+        action={
+          <ButtonLink href="/dream" size="sm">
+            지금 판으로
+          </ButtonLink>
+        }
+      />
+    );
+  }
   return (
     <EmptyState
       icon={<Gauge className="size-5" />}
@@ -54,7 +69,9 @@ function Progress({ model }: { model: DreamModel }) {
   const first = monthStartKey(model.data.board!.started_on);
   const m = params.get("m");
   const start = m && /^\d{4}-\d{2}-01$/.test(m) && m <= current && m >= first ? m : current;
-  const setMonth = (s: string) => router.replace(s === current ? "/dream/progress" : `/dream/progress?m=${s}`, { scroll: false });
+  const setMonth = (s: string) =>
+    router.replace(withBoard(model, s === current ? "/dream/progress" : `/dream/progress?m=${s}`), { scroll: false });
+  const ro = model.readOnly;
 
   const sum = React.useMemo(() => periodSummary(model.data, model.ctx, "month", start), [model, start]);
   const review = reviewOf(model.data.reviews, "month", start);
@@ -64,13 +81,14 @@ function Progress({ model }: { model: DreamModel }) {
 
   return (
     <div className="space-y-6">
+      <ArchivedBanner model={model} current="progress" />
       <PageHeader
         title="진척"
         description="카테고리마다 꾸준함(반복 칸)과 도달(한 번·숫자 칸)을 봐요."
         action={
           <PeriodStepper
-            label={relativePeriodName(start, "month", model.today) ?? periodLabel(start, "month")}
-            sub={start === current ? `오늘까지` : periodLabel(start, "month")}
+            label={(!ro && relativePeriodName(start, "month", model.today)) || periodLabel(start, "month")}
+            sub={start === current ? (ro ? "판을 닫은 날까지" : "오늘까지") : !ro ? periodLabel(start, "month") : undefined}
             onPrev={() => setMonth(shiftMonth(start, -1))}
             onNext={() => setMonth(shiftMonth(start, 1))}
             canPrev={start > first}
@@ -99,14 +117,14 @@ function Progress({ model }: { model: DreamModel }) {
               {sum.stalled.map((r, i) => (
                 <React.Fragment key={r.category.id}>
                   {i > 0 && " · "}
-                  <Link href={`/dream?c=${r.category.id}`} className="font-medium underline-offset-2 hover:underline">
+                  <Link href={withBoard(model, `/dream?c=${r.category.id}`)} className="font-medium underline-offset-2 hover:underline">
                     {r.category.emoji} {r.category.name}
                   </Link>{" "}
                   <span className="text-muted">{r.stats.stalledDays}일째 멈춤</span>
                 </React.Fragment>
               ))}
             </p>
-            <p className="text-muted">칸이 너무 크면 더 작게 고치거나, 지금은 쉬어 가도 괜찮아요. 월 돌아보기에서 칸을 정리할 수 있어요.</p>
+            {!ro && <p className="text-muted">칸이 너무 크면 더 작게 고치거나, 지금은 쉬어 가도 괜찮아요. 월 돌아보기에서 칸을 정리할 수 있어요.</p>}
           </div>
         </div>
       )}
@@ -145,7 +163,7 @@ function CategoryRow({ model, row, asOf, score }: { model: DreamModel; row: Peri
   return (
     <li>
       <Link
-        href={`/dream/c/${cat.id}`}
+        href={withBoard(model, `/dream/c/${cat.id}`)}
         className="grid grid-cols-2 items-center gap-x-5 gap-y-2.5 px-4 py-3 transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,12rem)_1fr_1fr_4rem_auto]"
       >
         <div className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronDown, PenLine } from "lucide-react";
 import { useEntries } from "@/lib/query/hooks";
 import { CELL_KIND_LABEL, catColor, fmtNum, pct } from "@/lib/dream";
@@ -28,20 +29,23 @@ import { CellSheet, type CellTarget } from "./cell-sheet";
 import { CategorySheet, type CategoryTarget } from "./category-sheet";
 import { NoBoard } from "./progress-view";
 import { useDreamModel, type DreamModel } from "./model";
+import { ArchivedBanner, withBoard } from "./board-link";
+import { RestoreCategoryButton } from "./restore";
 
 export function CategoryDetailView({ id }: { id: string }) {
-  const { model, error, retry } = useDreamModel();
+  const boardId = useSearchParams().get("board");
+  const { model, error, retry } = useDreamModel(boardId);
   if (error && !model) return <QueryError error={error} onRetry={retry} />;
   if (!model) return <PageSkeleton />;
-  if (!model.data.board) return <NoBoard />;
+  if (!model.data.board) return <NoBoard archived={!!boardId} />;
   const cat = model.data.categories.find((c) => c.id === id);
   if (!cat) {
     return (
       <EmptyState
         title="이 카테고리를 찾을 수 없어요"
-        description="보관한 판의 카테고리라면 만다라트의 가운데 꿈 → 보관한 판에서 볼 수 있어요."
+        description={model.readOnly ? undefined : "보관한 판의 카테고리라면 만다라트의 보관함 → 보관한 판에서 볼 수 있어요."}
         action={
-          <ButtonLink href="/dream" size="sm">
+          <ButtonLink href={withBoard(model, "/dream")} size="sm">
             만다라트로
           </ButtonLink>
         }
@@ -55,19 +59,26 @@ function Detail({ model, cat }: { model: DreamModel; cat: DreamCategoryRow }) {
   const [cellTarget, setCellTarget] = React.useState<CellTarget | null>(null);
   const [catTarget, setCatTarget] = React.useState<CategoryTarget | null>(null);
   const [showArchived, setShowArchived] = React.useState(false);
+  const ro = model.readOnly;
   const color = catColor(cat);
-  const stats = model.stats.get(cat.id) ?? categoryStats(cat, model.data.cells, model.ctx);
+  // 보관한 카테고리는 보관하기 전날까지로 센다. 같이 보관한 칸이 그 카테고리의 칸
+  const archivedOn = cat.archived_at ? kstDate(cat.archived_at) : null;
+  const made = kstDate(cat.created_at);
+  const asOf = archivedOn ? (addDaysKey(archivedOn, -1) < made ? made : addDaysKey(archivedOn, -1)) : model.today;
+  const stats = archivedOn ? categoryStats(cat, model.data.cells, model.ctx, asOf) : (model.stats.get(cat.id) ?? categoryStats(cat, model.data.cells, model.ctx));
   const moveDates = React.useMemo(() => categoryMoveDates(cat.id, model.data.cells, model.ctx), [cat.id, model]);
-  const weeks = React.useMemo(() => weeklyMoves(moveDates, model.today, 12), [moveDates, model.today]);
-  const live = model.data.cells.filter((c) => c.category_id === cat.id && !c.archived_at).sort((a, b) => a.position - b.position);
+  const weeks = React.useMemo(() => weeklyMoves(moveDates, archivedOn ?? model.today, 12), [moveDates, archivedOn, model.today]);
+  const together = (c: DreamCellRow) => (cat.archived_at ? c.archived_at === cat.archived_at : !c.archived_at);
+  const live = model.data.cells.filter((c) => c.category_id === cat.id && together(c)).sort((a, b) => a.position - b.position);
   const archived = model.data.cells
-    .filter((c) => c.category_id === cat.id && c.archived_at)
+    .filter((c) => c.category_id === cat.id && c.archived_at && !together(c))
     .sort((a, b) => (a.archived_at! < b.archived_at! ? 1 : -1));
 
   return (
     <div className="space-y-6">
+      <ArchivedBanner model={model} />
       <div>
-        <Link href={`/dream?c=${cat.id}`} className="mb-3 inline-flex items-center gap-1 text-caption text-muted hover:text-foreground">
+        <Link href={withBoard(model, cat.archived_at ? "/dream" : `/dream?c=${cat.id}`)} className="mb-3 inline-flex items-center gap-1 text-caption text-muted hover:text-foreground">
           <ArrowLeft className="size-3.5" /> 만다라트
         </Link>
         <header className="flex flex-wrap items-start justify-between gap-4">
@@ -81,21 +92,22 @@ function Detail({ model, cat }: { model: DreamModel; cat: DreamCategoryRow }) {
               {cat.archived_at && <p className="mt-1 text-caption text-subtle">{formatDateKo(kstDate(cat.archived_at), "yyyy.M.d")}에 보관한 카테고리</p>}
             </div>
           </div>
-          {!cat.archived_at && (
+          {!ro && !cat.archived_at && (
             <Button variant="secondary" size="sm" onClick={() => setCatTarget({ mode: "edit", id: cat.id })}>
-              <PenLine className="size-3.5" /> 고치기
+              <PenLine className="size-3.5" /> 이름·색 고치기
             </Button>
           )}
+          {!ro && cat.archived_at && <RestoreCategoryButton category={cat} />}
         </header>
       </div>
 
       <section className="surface-card grid gap-4 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-5">
-        <Figure label="꾸준함" hint="반복 칸 · 최근 4주" v={stats.consistency} color={color} />
+        <Figure label="꾸준함" hint={archivedOn ? "반복 칸 · 보관 전 4주" : "반복 칸 · 최근 4주"} v={stats.consistency} color={color} />
         <Figure label="도달" hint="한 번 · 숫자 칸" v={stats.reach} color={color} />
         <div>
           <p className="mb-1.5 flex items-baseline justify-between gap-3 text-micro text-subtle">
-            <span>최근 12주 움직인 날</span>
-            <MovedLabel stats={stats} today={model.today} />
+            <span>{archivedOn ? "보관 전 12주 움직인 날" : "최근 12주 움직인 날"}</span>
+            <MovedLabel stats={stats} today={asOf} />
           </p>
           <WeekStrip weeks={weeks} color={color} />
         </div>
@@ -104,18 +116,22 @@ function Detail({ model, cat }: { model: DreamModel; cat: DreamCategoryRow }) {
       <ScoreHistory model={model} cat={cat} color={color} />
 
       <section className="space-y-3">
-        <SectionTitle>실천 칸</SectionTitle>
+        <SectionTitle>{cat.archived_at ? "같이 보관한 실천 칸" : "실천 칸"}</SectionTitle>
         {live.length === 0 ? (
-          <p className="text-caption text-subtle">
-            아직 칸이 없어요.{" "}
-            <Link href={`/dream?c=${cat.id}`} className="text-foreground underline-offset-2 hover:underline">
-              만다라트에서 채우기
-            </Link>
-          </p>
+          ro || cat.archived_at ? (
+            <p className="text-caption text-subtle">칸이 없어요.</p>
+          ) : (
+            <p className="text-caption text-subtle">
+              아직 칸이 없어요.{" "}
+              <Link href={`/dream?c=${cat.id}`} className="text-foreground underline-offset-2 hover:underline">
+                만다라트에서 채우기
+              </Link>
+            </p>
+          )
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {live.map((cell) => (
-              <CellHistory key={cell.id} model={model} cell={cell} color={color} onOpen={() => setCellTarget({ mode: "view", cellId: cell.id })} />
+              <CellHistory key={cell.id} model={model} cell={cell} color={color} asOf={asOf} onOpen={() => setCellTarget({ mode: "view", cellId: cell.id })} />
             ))}
           </div>
         )}
@@ -127,7 +143,8 @@ function Detail({ model, cat }: { model: DreamModel; cat: DreamCategoryRow }) {
               className="inline-flex items-center gap-1 text-caption text-muted hover:text-foreground"
               aria-expanded={showArchived}
             >
-              <ChevronDown className={cn("size-3.5 transition-transform", showArchived && "rotate-180")} /> 보관한 칸 {archived.length}
+              <ChevronDown className={cn("size-3.5 transition-transform", showArchived && "rotate-180")} />{" "}
+              {cat.archived_at ? "그 전에 보관한 칸" : "보관한 칸"} {archived.length}
             </button>
             {showArchived && (
               <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
@@ -154,7 +171,7 @@ function Detail({ model, cat }: { model: DreamModel; cat: DreamCategoryRow }) {
       <MoveDayEntries moveDates={moveDates} today={model.today} />
 
       <CellSheet model={model} target={cellTarget} onClose={() => setCellTarget(null)} readOnly={!!cat.archived_at} />
-      <CategorySheet boardId={cat.board_id} categories={model.data.categories} target={catTarget} onClose={() => setCatTarget(null)} />
+      {!ro && <CategorySheet boardId={cat.board_id} categories={model.data.categories} target={catTarget} onClose={() => setCatTarget(null)} />}
     </div>
   );
 }
@@ -219,8 +236,20 @@ function ScoreHistory({ model, cat, color }: { model: DreamModel; cat: DreamCate
 }
 
 /** 칸 하나의 흐름: 반복 = 12주 잔디, 숫자 = 선, 한 번 = 끝낸 날, 방향 = 메모 */
-function CellHistory({ model, cell, color, onOpen }: { model: DreamModel; cell: DreamCellRow; color: string; onOpen: () => void }) {
-  const p = cellProgress(cell, model.ctx);
+function CellHistory({
+  model,
+  cell,
+  color,
+  asOf,
+  onOpen,
+}: {
+  model: DreamModel;
+  cell: DreamCellRow;
+  color: string;
+  asOf: string;
+  onOpen: () => void;
+}) {
+  const p = cellProgress(cell, model.ctx, asOf);
   const Icon = KIND_ICON[cell.kind];
   const memos = (model.ctx.logs.get(cell.id) ?? []).filter((l) => l.note).slice(-2).reverse();
   return (

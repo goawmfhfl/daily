@@ -176,7 +176,7 @@ function CategoryForm({
           open={confirm}
           onClose={() => setConfirm(false)}
           title={`${cat.name}을(를) 보관할까요?`}
-          description="이 카테고리와 그 안의 칸이 만다라트에서 사라져요. 지난 기록과 점수는 남고, 이어진 지속활동도 그대로예요."
+          description="이 카테고리와 그 안의 칸이 만다라트에서 사라져요. 지난 기록과 점수는 남고, 이어진 지속활동도 그대로예요. 만다라트의 보관함에서 다시 되살릴 수 있어요."
           footer={
             <>
               <Button variant="ghost" onClick={() => setConfirm(false)}>
@@ -193,6 +193,7 @@ function CategoryForm({
                       toast.push({
                         tone: "success",
                         title: "카테고리를 보관했어요",
+                        description: "만다라트 위 보관함에서 되살릴 수 있어요.",
                       });
                     },
                     onError: (err) =>

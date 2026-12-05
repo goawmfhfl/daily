@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CategoryDetailView } from "@/components/dream/category-detail-view";
+import { PageSkeleton } from "@/components/ui/query-state";
 
 export const metadata: Metadata = { title: "꿈 · 카테고리" };
 
@@ -8,5 +10,10 @@ export const dynamic = "force-static";
 
 export default async function DreamCategoryPage({ params }: PageProps<"/dream/c/[id]">) {
   const { id } = await params;
-  return <CategoryDetailView id={id} />;
+  // ?board= (보관한 판) 를 읽으므로 Suspense 로 감싼다
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <CategoryDetailView id={id} />
+    </Suspense>
+  );
 }

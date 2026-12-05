@@ -19,6 +19,8 @@ import { Bar } from "./parts";
 import { CellForm } from "./cell-form";
 import { CellEmotions } from "./cell-emotions";
 import type { DreamModel } from "./model";
+import { withBoard } from "./board-link";
+import { RestoreCellButton } from "./restore";
 
 export type CellTarget =
   | { mode: "view"; cellId: string }
@@ -100,7 +102,7 @@ export function CellSheet({
           }}
         />
       ) : cell ? (
-        <CellBody model={model} cell={cell} category={category} color={color} readOnly={readOnly || !!cell.archived_at} onEdit={() => setEditing(true)} onClose={onClose} />
+        <CellBody model={model} cell={cell} category={category} color={color} readOnly={readOnly || model.readOnly || !!cell.archived_at} onEdit={() => setEditing(true)} onClose={onClose} />
       ) : null}
     </Dialog>
   );
@@ -140,13 +142,14 @@ function CellBody({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
         {category && (
           <Link
-            href={`/dream/c/${category.id}`}
+            href={withBoard(model, `/dream/c/${category.id}`)}
             onClick={onClose}
             className="inline-flex items-center gap-0.5 text-caption text-muted hover:text-foreground"
           >
             {category.name} 자세히 <ChevronRight className="size-3.5" />
           </Link>
         )}
+        {cell.archived_at && !model.readOnly && <RestoreCellButton cell={cell} categoryLive={!!category && !category.archived_at} className="ml-auto" />}
         {!readOnly && (
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => setConfirmArchive(true)}>
@@ -456,7 +459,7 @@ export function ArchiveCellDialog({
       { id: cell.id, deleteHabit },
       {
         onSuccess: () => {
-          toast.push({ tone: "success", title: "칸을 보관했어요", description: "지난 기록은 그대로 남아요." });
+          toast.push({ tone: "success", title: "칸을 보관했어요", description: "지난 기록은 그대로 남아요. 만다라트 위 보관함에서 되살릴 수 있어요." });
           onClose();
           onArchived?.();
         },
@@ -469,7 +472,7 @@ export function ArchiveCellDialog({
       open={open}
       onClose={onClose}
       title="이 칸을 보관할까요?"
-      description="만다라트에서 사라지고 그 자리가 비어요. 지난 진척과 기록은 남아요."
+      description="만다라트에서 사라지고 그 자리가 비어요. 지난 진척과 기록은 남고, 보관함에서 되살릴 수 있어요."
       footer={
         habitName ? (
           <>

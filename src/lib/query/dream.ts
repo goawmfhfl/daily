@@ -134,6 +134,26 @@ export function useArchiveCategory() {
   });
 }
 
+/** 보관한 카테고리 되살리기 (함께 보관했던 칸도) */
+export function useRestoreCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ category: DreamCategoryRow; cells: DreamCellRow[]; unlinked: number }>(`/api/dream/categories/${id}/restore`, { method: "POST" }),
+    onSuccess: ({ category, cells }) =>
+      patchDream(qc, (d) => ({ ...d, categories: upsert(d.categories, category), cells: cells.reduce((l, c) => upsert(l, c), d.cells) })),
+  });
+}
+
+/** 보관한 칸 되살리기 */
+export function useRestoreCell() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ cell: DreamCellRow; unlinked: boolean }>(`/api/dream/cells/${id}/restore`, { method: "POST" }),
+    onSuccess: ({ cell }) => patchDream(qc, (d) => ({ ...d, cells: upsert(d.cells, cell) })),
+  });
+}
+
 /* ───────── 칸 ───────── */
 
 export type HabitLinkInput =

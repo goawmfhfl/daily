@@ -17,12 +17,11 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { useMoveSlots } from "@/lib/query/dream";
 import { catColor, GRID_ORDER, slotOrigin } from "@/lib/dream";
-import { kstDate } from "@/lib/dream-progress";
 import { useLocalPref } from "@/lib/local-pref";
-import { cn, formatDateKo } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { DreamCategoryRow } from "@/lib/types";
 import { Segmented } from "@/components/ui/segmented";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
@@ -31,9 +30,11 @@ import { DreamOnboarding } from "./onboarding";
 import { CellSheet, type CellTarget } from "./cell-sheet";
 import { CategorySheet, type CategoryTarget } from "./category-sheet";
 import { DreamSheet } from "./dream-sheet";
-import { CategoryTile, CellTile, EmptyTile, edge, tint } from "./tiles";
+import { CategoryTile, CellTile, EmptyTile, band, edge, tint } from "./tiles";
 import { MandalartFull } from "./mandalart-full";
 import { MovedLabel, Rings } from "./parts";
+import { ArchivedBanner } from "./board-link";
+import { ArchiveSheet, archiveCounts } from "./archive-sheet";
 
 type ViewPref = "auto" | "grid" | "full";
 
@@ -87,8 +88,10 @@ function Board({ model }: { model: DreamModel }) {
   const [cellTarget, setCellTarget] = React.useState<CellTarget | null>(null);
   const [catTarget, setCatTarget] = React.useState<CategoryTarget | null>(null);
   const [dreamOpen, setDreamOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
   const board = model.data.board!;
   const ro = model.readOnly;
+  const archived = ro ? 0 : archiveCounts(model).total;
 
   const zoomId = params.get("c");
   const zoomed = view === "grid" && zoomId ? model.categories.find((c) => c.id === zoomId) : undefined;
@@ -131,17 +134,7 @@ function Board({ model }: { model: DreamModel }) {
   return (
     <div className="space-y-4">
       <h1 className="sr-only">만다라트</h1>
-      {ro && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-caption text-muted">
-          <span className="flex items-center gap-1.5">
-            <Archive className="size-3.5" />
-            보관한 판 · {formatDateKo(board.started_on, "yyyy.M.d")} – {formatDateKo(kstDate(board.archived_at!), "yyyy.M.d")} (읽기만)
-          </span>
-          <Link href="/dream" className="font-medium text-foreground underline-offset-2 hover:underline">
-            지금 판으로
-          </Link>
-        </div>
-      )}
+      <ArchivedBanner model={model} current="mandalart" />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {!ro ? (
@@ -149,15 +142,22 @@ function Board({ model }: { model: DreamModel }) {
         ) : (
           <span />
         )}
-        <Segmented<"grid" | "full">
-          size="sm"
-          value={view}
-          onChange={(v) => setPref(v)}
-          options={[
-            { value: "grid", label: "3×3", icon: <Grid2x2 className="size-3.5" /> },
-            { value: "full", label: "9×9", icon: <Grid3x3 className="size-3.5" /> },
-          ]}
-        />
+        <div className="flex items-center gap-1.5">
+          {archived > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setArchiveOpen(true)} aria-label={`보관함 ${archived}개`}>
+              <Archive className="size-3.5" /> 보관함 <span className="tabular text-subtle">{archived}</span>
+            </Button>
+          )}
+          <Segmented<"grid" | "full">
+            size="sm"
+            value={view}
+            onChange={(v) => setPref(v)}
+            options={[
+              { value: "grid", label: "3×3", icon: <Grid2x2 className="size-3.5" /> },
+              { value: "full", label: "9×9", icon: <Grid3x3 className="size-3.5" /> },
+            ]}
+          />
+        </div>
       </div>
 
       {view === "full" ? (
@@ -199,6 +199,15 @@ function Board({ model }: { model: DreamModel }) {
         <>
           <CategorySheet boardId={board.id} categories={model.data.categories} target={catTarget} onClose={() => setCatTarget(null)} />
           <DreamSheet data={model.data} open={dreamOpen} onClose={() => setDreamOpen(false)} />
+          <ArchiveSheet
+            model={model}
+            open={archiveOpen}
+            onClose={() => setArchiveOpen(false)}
+            onOpenCell={(id) => {
+              setArchiveOpen(false);
+              setCellTarget({ mode: "view", cellId: id });
+            }}
+          />
         </>
       )}
     </div>
@@ -315,7 +324,7 @@ function Overview({
       </DndContext>
       {!ro && (
         <p className="mt-3 text-center text-micro text-subtle">
-          카테고리를 눌러 실천 칸을 열어요 · 길게 눌러 끌면 자리를 바꿔요
+          카테고리를 눌러 실천 칸을 열어요 · 이름·색은 연 뒤 가운데를 눌러 바꿔요 · 길게 눌러 끌면 자리를 바꿔요
         </p>
       )}
     </div>
@@ -408,6 +417,16 @@ function Zoomed({
         >
           <ArrowLeft className="size-4" /> 한눈에
         </button>
+        {!ro && (
+          <button
+            type="button"
+            onClick={onCategory}
+            className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-caption text-muted hover:bg-surface-2 hover:text-foreground"
+          >
+            <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
+            이름·색 바꾸기
+          </button>
+        )}
         {list.length > 1 && (
           <div className="flex items-center gap-0.5">
             <button
@@ -446,7 +465,7 @@ function Zoomed({
                   onClick={onCategory}
                   disabled={ro}
                   className="relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 p-2 text-center transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:hover:translate-y-0 sm:p-3"
-                  style={{ background: tint(color, null, 16), borderColor: edge(color, 55) }}
+                  style={{ background: tint(color, null, 26), borderColor: edge(color, 70), boxShadow: band(color, 5) }}
                 >
                   {stats && (
                     <Rings consistency={stats.consistency} reach={stats.reach} color={color} size={30} className="absolute right-1.5 top-1.5 sm:right-2 sm:top-2" />

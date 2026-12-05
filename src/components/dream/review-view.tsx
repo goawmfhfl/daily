@@ -32,13 +32,15 @@ import { useToast } from "@/components/ui/toast";
 import { CatDot, PeriodStepper, Trend } from "./parts";
 import { CellSheet, ArchiveCellDialog, type CellTarget } from "./cell-sheet";
 import { NoBoard } from "./progress-view";
+import { ArchivedBanner, withBoard } from "./board-link";
 import { useDreamModel, type DreamModel } from "./model";
 
 export function ReviewView() {
-  const { model, error, retry } = useDreamModel();
+  const boardId = useSearchParams().get("board");
+  const { model, error, retry } = useDreamModel(boardId);
   if (error && !model) return <QueryError error={error} onRetry={retry} />;
   if (!model) return <PageSkeleton />;
-  if (!model.data.board) return <NoBoard />;
+  if (!model.data.board) return <NoBoard archived={!!boardId} />;
   return <Review model={model} />;
 }
 
@@ -51,6 +53,7 @@ function Review({ model }: { model: DreamModel }) {
   const s = params.get("s");
   const start = s && /^\d{4}-\d{2}-\d{2}$/.test(s) && periodStart(kind, s) === s && s <= current && s >= first ? s : current;
   const [cellTarget, setCellTarget] = React.useState<CellTarget | null>(null);
+  const ro = model.readOnly;
 
   function setParams(next: { p?: PeriodKind; s?: string | null }) {
     const sp = new URLSearchParams();
@@ -59,17 +62,20 @@ function Review({ model }: { model: DreamModel }) {
     const st = next.s === undefined ? start : next.s;
     if (st && st !== periodStart(k, model.today)) sp.set("s", st);
     const q = sp.toString();
-    router.replace(`/dream/review${q ? `?${q}` : ""}`, { scroll: false });
+    router.replace(withBoard(model, `/dream/review${q ? `?${q}` : ""}`), { scroll: false });
   }
 
   return (
     <div className="space-y-6">
+      <ArchivedBanner model={model} current="review" />
       <PageHeader
         title="돌아보기"
         description={
-          kind === "week"
-            ? "이번 주 어디가 움직였는지 보고, 다음 주에 집중할 칸을 골라요."
-            : "한 달을 카테고리마다 1~10으로 매기고 칸을 정리해요."
+          ro
+            ? "이 판에서 주마다·달마다 어땠는지 다시 봐요."
+            : kind === "week"
+              ? "이번 주 어디가 움직였는지 보고, 다음 주에 집중할 칸을 골라요."
+              : "한 달을 카테고리마다 1~10으로 매기고 칸을 정리해요."
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -83,8 +89,16 @@ function Review({ model }: { model: DreamModel }) {
               ]}
             />
             <PeriodStepper
-              label={relativePeriodName(start, kind, model.today) ?? periodLabel(start, kind)}
-              sub={start === current ? "오늘까지" : relativePeriodName(start, kind, model.today) ? periodLabel(start, kind) : undefined}
+              label={(!ro && relativePeriodName(start, kind, model.today)) || periodLabel(start, kind)}
+              sub={
+                start === current
+                  ? ro
+                    ? "판을 닫은 날까지"
+                    : "오늘까지"
+                  : !ro && relativePeriodName(start, kind, model.today)
+                    ? periodLabel(start, kind)
+                    : undefined
+              }
               onPrev={() => setParams({ s: shiftDreamPeriod(kind, start, -1) })}
               onNext={() => setParams({ s: shiftDreamPeriod(kind, start, 1) })}
               canPrev={start > first}
@@ -105,7 +119,7 @@ function Review({ model }: { model: DreamModel }) {
 
 /* ───────── 함께 쓰는 조각 ───────── */
 
-function Summary({ sum, isCurrent }: { sum: DreamPeriodSummary; isCurrent: boolean }) {
+function Summary({ sum, isCurrent, readOnly }: { sum: DreamPeriodSummary; isCurrent: boolean; readOnly: boolean }) {
   const unit = sum.kind === "week" ? "주" : "달";
   return (
     <section className="surface-card space-y-3 p-4 sm:p-5">
@@ -113,9 +127,11 @@ function Summary({ sum, isCurrent }: { sum: DreamPeriodSummary; isCurrent: boole
         {sum.categories.length === 0
           ? "이 기간에 쓰던 카테고리가 없어요"
           : sum.movedCategories === 0
-            ? `이번 ${unit}엔 아직 움직인 카테고리가 없어요`
+            ? readOnly
+              ? `이 ${unit}엔 움직인 카테고리가 없었어요`
+              : `이번 ${unit}엔 아직 움직인 카테고리가 없어요`
             : `${sum.categories.length}개 카테고리 중 ${sum.movedCategories}개가 움직였어요`}
-        {isCurrent && <span className="ml-2 text-caption font-normal text-subtle">오늘까지</span>}
+        {isCurrent && <span className="ml-2 text-caption font-normal text-subtle">{readOnly ? "판을 닫은 날까지" : "오늘까지"}</span>}
       </p>
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-muted">
         <span>
@@ -155,7 +171,7 @@ function Summary({ sum, isCurrent }: { sum: DreamPeriodSummary; isCurrent: boole
   );
 }
 
-function Stalled({ sum }: { sum: DreamPeriodSummary }) {
+function Stalled({ model, sum }: { model: DreamModel; sum: DreamPeriodSummary }) {
   if (sum.stalled.length === 0) return null;
   return (
     <div className="flex gap-2.5 rounded-lg border border-border bg-surface-2 px-4 py-3 text-caption">
@@ -165,14 +181,16 @@ function Stalled({ sum }: { sum: DreamPeriodSummary }) {
           {sum.stalled.map((r, i) => (
             <React.Fragment key={r.category.id}>
               {i > 0 && " · "}
-              <Link href={`/dream?c=${r.category.id}`} className="font-medium underline-offset-2 hover:underline">
+              <Link href={withBoard(model, `/dream?c=${r.category.id}`)} className="font-medium underline-offset-2 hover:underline">
                 {r.category.emoji} {r.category.name}
               </Link>{" "}
               <span className="text-muted">{r.stats.stalledDays}일째 멈춤</span>
             </React.Fragment>
           ))}
         </p>
-        <p className="text-muted">멈춘 곳의 가장 작은 칸 하나를 다음 집중으로 골라 보거나, 칸을 더 작게 고쳐 보세요.</p>
+        {!model.readOnly && (
+          <p className="text-muted">멈춘 곳의 가장 작은 칸 하나를 다음 집중으로 골라 보거나, 칸을 더 작게 고쳐 보세요.</p>
+        )}
       </div>
     </div>
   );
@@ -186,6 +204,7 @@ function NoteBox({
   placeholder,
   onSave,
   saving,
+  readOnly,
 }: {
   label: string;
   initial: string;
@@ -193,9 +212,22 @@ function NoteBox({
   placeholder: string;
   onSave: (v: string) => void;
   saving: boolean;
+  readOnly?: boolean;
 }) {
   const [v, setV] = React.useState(initial);
   const dirty = v.trim() !== initial.trim();
+  if (readOnly) {
+    return (
+      <section className="space-y-2">
+        <SectionTitle>{label}</SectionTitle>
+        {initial ? (
+          <p className="whitespace-pre-wrap rounded-lg border border-border bg-surface px-3 py-2.5 text-body">{initial}</p>
+        ) : (
+          <p className="text-caption text-subtle">남긴 말이 없어요.</p>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="space-y-2">
       <SectionTitle>{label}</SectionTitle>
@@ -239,6 +271,7 @@ function WeekReview({ model, start, onOpenCell }: { model: DreamModel; start: st
   const nextReview = reviewOf(model.data.reviews, "week", next);
   const days = Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
   const boardId = model.data.board!.id;
+  const ro = model.readOnly;
 
   function saveReview(body: { period_start: string; focus_cell_ids?: string[]; note?: string | null }, ok?: string) {
     save.mutate(
@@ -253,8 +286,8 @@ function WeekReview({ model, start, onOpenCell }: { model: DreamModel; start: st
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="space-y-6 lg:col-span-3">
-        <Summary sum={sum} isCurrent={start === curWeek} />
-        <Stalled sum={sum} />
+        <Summary sum={sum} isCurrent={start === curWeek} readOnly={ro} />
+        <Stalled model={model} sum={sum} />
         {sum.categories.length > 0 && (
           <section className="space-y-2">
             <SectionTitle>카테고리마다</SectionTitle>
@@ -296,15 +329,15 @@ function WeekReview({ model, start, onOpenCell }: { model: DreamModel; start: st
         <FocusBlock
           model={model}
           weekStart={start}
-          title={start === curWeek ? "이번 주 집중" : `${periodLabel(start, "week")} 집중`}
+          title={start === curWeek && !ro ? "이번 주 집중" : `${periodLabel(start, "week")} 집중`}
           ids={review?.focus_cell_ids ?? []}
-          editable={start === curWeek}
+          editable={start === curWeek && !ro}
           showResults
           saving={save.isPending}
           onSave={(ids) => saveReview({ period_start: start, focus_cell_ids: ids }, "집중 칸을 저장했어요")}
           onOpenCell={onOpenCell}
         />
-        {start >= shiftDreamPeriod("week", curWeek, -1) && (
+        {!ro && start >= shiftDreamPeriod("week", curWeek, -1) && (
           <FocusBlock
             model={model}
             weekStart={next}
@@ -317,7 +350,8 @@ function WeekReview({ model, start, onOpenCell }: { model: DreamModel; start: st
           />
         )}
         <NoteBox
-          label="이번 주 한 줄"
+          label={ro ? "이 주 한 줄" : "이번 주 한 줄"}
+          readOnly={ro}
           initial={review?.note ?? ""}
           placeholder="이번 주 꿈 쪽으로 어땠는지 한 줄"
           saving={save.isPending}
@@ -507,6 +541,7 @@ function MonthReview({ model, start, onOpenCell }: { model: DreamModel; start: s
   const curMonth = periodStart("month", model.today);
   const boardId = model.data.board!.id;
   const recent = start >= shiftDreamPeriod("month", curMonth, -1);
+  const ro = model.readOnly;
 
   function saveReview(body: { scores?: Record<string, number | null>; notes?: Record<string, string>; note?: string | null }, ok?: string) {
     save.mutate(
@@ -521,11 +556,11 @@ function MonthReview({ model, start, onOpenCell }: { model: DreamModel; start: s
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="space-y-6 lg:col-span-3">
-        <Summary sum={sum} isCurrent={start === curMonth} />
-        <Stalled sum={sum} />
+        <Summary sum={sum} isCurrent={start === curMonth} readOnly={ro} />
+        <Stalled model={model} sum={sum} />
         {sum.categories.length > 0 && (
           <section className="space-y-2">
-            <SectionTitle>카테고리마다 매기기</SectionTitle>
+            <SectionTitle>{ro ? "카테고리마다 매긴 점수" : "카테고리마다 매기기"}</SectionTitle>
             <ul className="surface-card divide-y divide-border">
               {sum.categories.map((r) => (
                 <ScoreRow
@@ -533,19 +568,23 @@ function MonthReview({ model, start, onOpenCell }: { model: DreamModel; start: s
                   row={r}
                   score={review?.scores?.[r.category.id] ?? null}
                   note={review?.notes?.[r.category.id] ?? ""}
+                  readOnly={ro}
                   onScore={(n) => saveReview({ scores: { [r.category.id]: n } })}
                   onNote={(v) => saveReview({ notes: { [r.category.id]: v } })}
                 />
               ))}
             </ul>
-            <p className="text-micro text-subtle">
-              점수는 느낌대로 매겨요. 숫자(꾸준함·도달)와 달라도 괜찮아요. 같은 점수를 다시 누르면 지워져요.
-            </p>
+            {!ro && (
+              <p className="text-micro text-subtle">
+                점수는 느낌대로 매겨요. 숫자(꾸준함·도달)와 달라도 괜찮아요. 같은 점수를 다시 누르면 지워져요.
+              </p>
+            )}
           </section>
         )}
         <NoteBox
           label="이달 한마디"
           multiline
+          readOnly={ro}
           initial={review?.note ?? ""}
           placeholder="이달 꿈 쪽으로 어떤 한 달이었는지"
           saving={save.isPending}
@@ -554,7 +593,7 @@ function MonthReview({ model, start, onOpenCell }: { model: DreamModel; start: s
       </div>
       <div className="space-y-6 lg:col-span-2">
         <MonthStory model={model} start={start} isPast={start < curMonth} />
-        {recent && !model.readOnly && <Tidy model={model} onOpenCell={onOpenCell} />}
+        {recent && !ro && <Tidy model={model} onOpenCell={onOpenCell} />}
       </div>
     </div>
   );
@@ -566,10 +605,12 @@ function ScoreRow({
   note,
   onScore,
   onNote,
+  readOnly,
 }: {
   row: DreamPeriodSummary["categories"][number];
   score: number | null;
   note: string;
+  readOnly: boolean;
   onScore: (n: number | null) => void;
   onNote: (v: string) => void;
 }) {
@@ -604,14 +645,15 @@ function ScoreRow({
               type="button"
               role="radio"
               aria-checked={on}
+              disabled={readOnly}
               onClick={() => onScore(on ? null : n)}
               className={cn(
-                "size-7 rounded-md text-caption tabular transition-colors",
+                "size-7 rounded-md text-caption tabular transition-colors disabled:cursor-default",
                 on
                   ? "font-semibold text-white"
                   : score !== null && n < score
                     ? "text-foreground"
-                    : "bg-surface-2 text-muted hover:bg-surface-3",
+                    : cn("bg-surface-2 text-muted", !readOnly && "hover:bg-surface-3"),
               )}
               style={
                 on
@@ -626,17 +668,21 @@ function ScoreRow({
           );
         })}
       </div>
-      <Input
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={() => v.trim() !== note && onNote(v.trim())}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-        maxLength={120}
-        placeholder="한 줄 (선택): 왜 이 점수인지"
-        className="h-9 text-caption"
-      />
+      {readOnly ? (
+        note && <p className="text-caption text-muted">{note}</p>
+      ) : (
+        <Input
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          onBlur={() => v.trim() !== note && onNote(v.trim())}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          maxLength={120}
+          placeholder="한 줄 (선택): 왜 이 점수인지"
+          className="h-9 text-caption"
+        />
+      )}
     </li>
   );
 }
@@ -793,7 +839,9 @@ function MonthStory({ model, start, isPast }: { model: DreamModel; start: string
         ) : (
           <div className="space-y-2">
             <p className="text-caption text-muted">
-              카테고리마다 얼마나 움직였는지, 매긴 점수와 한 줄, 실천과 이어진 기록의 감정을 모아 이달을 짧게 돌아봐요.
+              {model.readOnly
+                ? "이 달엔 이야기를 쓰지 않았어요."
+                : "카테고리마다 얼마나 움직였는지, 매긴 점수와 한 줄, 실천과 이어진 기록의 감정을 모아 이달을 짧게 돌아봐요."}
             </p>
             {!model.readOnly && (
               <Button variant="secondary" size="sm" onClick={run} loading={gen.isPending}>

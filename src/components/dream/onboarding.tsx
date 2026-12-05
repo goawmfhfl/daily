@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { useCreateBoard } from "@/lib/query/dream";
-import { CATEGORY_EMOJIS, CATEGORY_PRESETS, defaultColor } from "@/lib/dream";
+import { CATEGORY_EMOJIS, CATEGORY_PRESETS, DREAM_COLORS, catColor, defaultColor, type DreamColor } from "@/lib/dream";
 import { cn } from "@/lib/utils";
 import type { HabitRow } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import { useToast } from "@/components/ui/toast";
 interface Picked {
   name: string;
   emoji: string | null;
+  /** null 이면 자리마다 다른 기본색 */
+  color: DreamColor | null;
 }
 
 /**
@@ -31,15 +33,15 @@ export function DreamOnboarding({ habits }: { habits: HabitRow[] }) {
   const active = habits.filter((h) => h.active);
   const lastStep = active.length > 0 ? 2 : 1;
 
-  function toggle(p: Picked) {
+  function toggle(p: { name: string; emoji: string | null }) {
     setPicked((list) =>
-      list.some((x) => x.name === p.name) ? list.filter((x) => x.name !== p.name) : list.length >= 8 ? list : [...list, p],
+      list.some((x) => x.name === p.name) ? list.filter((x) => x.name !== p.name) : list.length >= 8 ? list : [...list, { ...p, color: null }],
     );
   }
   function addCustom() {
     const name = custom.trim().slice(0, 20);
     if (!name || picked.some((p) => p.name === name) || picked.length >= 8) return;
-    setPicked((l) => [...l, { name, emoji: null }]);
+    setPicked((l) => [...l, { name, emoji: null, color: null }]);
     setCustom("");
   }
 
@@ -48,7 +50,7 @@ export function DreamOnboarding({ habits }: { habits: HabitRow[] }) {
       position: i,
       name: p.name,
       emoji: p.emoji,
-      color: defaultColor(i),
+      color: p.color ?? defaultColor(i),
     }));
     const links = Object.entries(habitCat)
       .filter(([, v]) => v !== "")
@@ -144,10 +146,29 @@ export function DreamOnboarding({ habits }: { habits: HabitRow[] }) {
             </Button>
           </form>
           {picked.length > 0 && (
+            <p className="-mb-2 text-micro text-subtle">동그라미를 누르면 색이, 이모지를 누르면 이모지가 바뀌어요. 나중에 카테고리를 열어 바꿀 수도 있어요.</p>
+          )}
+          {picked.length > 0 && (
             <ol className="space-y-1.5">
               {picked.map((p, i) => (
                 <li key={p.name} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5">
                   <span className="w-5 text-center text-micro text-subtle">{i + 1}</span>
+                  <button
+                    type="button"
+                    title="색 바꾸기 (누를 때마다 다음 색)"
+                    aria-label={`${p.name} 색 바꾸기`}
+                    onClick={() =>
+                      setPicked((l) =>
+                        l.map((x, j) => {
+                          if (x.name !== p.name) return x;
+                          const cur = x.color ?? defaultColor(j);
+                          return { ...x, color: DREAM_COLORS[(DREAM_COLORS.indexOf(cur) + 1) % DREAM_COLORS.length] };
+                        }),
+                      )
+                    }
+                    className="size-6 shrink-0 rounded-full ring-2 ring-surface transition-transform hover:scale-110"
+                    style={{ background: catColor({ color: p.color, position: i }) }}
+                  />
                   <EmojiPicker
                     size="sm"
                     value={p.emoji}

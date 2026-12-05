@@ -25,6 +25,11 @@ export function edge(color: string, amount = 24) {
   return `color-mix(in oklab, ${color} ${amount}%, var(--border))`;
 }
 
+/** 카테고리 칸 위쪽의 진한 색 띠 (고른 색이 바로 보이게) */
+export function band(color: string, px = 4) {
+  return `inset 0 ${px}px 0 ${color}`;
+}
+
 /** 실천 칸 하나 (3×3 확대 보기는 md, 9×9 전체 보기는 sm) */
 export function CellTile({
   model,
@@ -114,7 +119,7 @@ export function CategoryTile({ model, cat, onClick }: { model: DreamModel; cat: 
         "flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border p-2 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent sm:p-3",
         stats?.stalledDays != null && "border-dashed",
       )}
-      style={{ background: tint(color, v, 8), borderColor: edge(color, 34) }}
+      style={{ background: tint(color, v, 16), borderColor: edge(color, 50), boxShadow: band(color) }}
     >
       <span className="flex items-start justify-between gap-1">
         <span className="text-heading leading-none sm:text-title">{cat.emoji ?? "·"}</span>

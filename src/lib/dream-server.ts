@@ -80,3 +80,22 @@ export async function liveCategory(supabase: SupabaseClient, id: string) {
     .maybeSingle();
   return (data as (DreamCategoryRow & { dream_boards: unknown }) | null) ?? null;
 }
+
+/** 자리 0~7 중 빈 곳: 원래 자리가 비었으면 그대로, 아니면 앞에서부터 */
+export function freeSlot(taken: Iterable<number>, preferred: number) {
+  const used = new Set(taken);
+  if (preferred >= 0 && preferred <= 7 && !used.has(preferred)) return preferred;
+  for (let p = 0; p < 8; p++) if (!used.has(p)) return p;
+  return null;
+}
+
+/**
+ * 되살릴 칸들의 지속활동이 그새 다른 칸에 이어졌으면 그 칸들은 연결을 풀고 되살린다
+ * (지속활동 하나는 살아 있는 칸 하나에만 이어진다).
+ */
+export async function busyHabits(supabase: SupabaseClient, habitIds: string[]) {
+  if (habitIds.length === 0) return new Set<string>();
+  const { data, error } = await supabase.from("dream_cells").select("habit_id").in("habit_id", habitIds).is("archived_at", null);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.habit_id as string));
+}
