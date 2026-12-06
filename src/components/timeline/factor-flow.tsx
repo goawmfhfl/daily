@@ -50,7 +50,7 @@ export function FactorFlow({
               {rows.map((r) => (
                 <tr key={r.entity.id}>
                   <th scope="row" className="sticky left-0 z-10 max-w-[7rem] bg-surface pr-2 text-left font-medium">
-                    <Link href={`/timeline/factors/${r.entity.id}`} className="block truncate hover:underline">
+                    <Link href={`/dashboard/factors/${r.entity.id}`} className="block truncate hover:underline">
                       {r.entity.name}
                     </Link>
                   </th>

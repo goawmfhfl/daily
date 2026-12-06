@@ -14,7 +14,7 @@ import type { EntryWithTags } from "@/lib/types";
 /**
  * 감정 요인 뽑기·저장 (서버 전용).
  * - 기록 저장·수정·태그 수정 뒤 after() 로 refreshEntryFactors
- * - 타임라인을 열 때 밀린 기록은 backfill 로 몇 개씩
+ * - 대시보드를 열 때 밀린 기록은 backfill 로 몇 개씩
  */
 
 /** AI 한 번에 읽을 기록 수 (실험: 4개에 15~20초) */

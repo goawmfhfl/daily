@@ -230,7 +230,7 @@ function FactorRow({
             >
               <ListFilter className="size-3.5" /> {filtered ? "거르기 풀기" : "이 요인 기록만 보기"}
             </button>
-            <Link href={`/timeline/factors/${f.entity.id}`} className="inline-flex items-center gap-1 text-caption text-accent hover:underline">
+            <Link href={`/dashboard/factors/${f.entity.id}`} className="inline-flex items-center gap-1 text-caption text-accent hover:underline">
               <Sparkles className="size-3.5" /> {f.entity.name} 전체 보기 <ArrowRight className="size-3" />
             </Link>
           </div>

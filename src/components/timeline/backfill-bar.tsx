@@ -8,7 +8,7 @@ import type { EntryFactorsResponse } from "@/lib/types";
 
 /**
  * 아직 요인을 뽑지 않은 기록이 있으면 몇 개씩 읽어 나간다.
- * 처음 타임라인을 열 때 자동으로 시작하고, 멈추면 "다시 시도"로 이어 간다.
+ * 처음 대시보드를 열 때 자동으로 시작하고, 멈추면 "다시 시도"로 이어 간다.
  */
 export function BackfillBar({ data }: { data: EntryFactorsResponse | undefined }) {
   const backfill = useBackfillFactors();

@@ -3,11 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Activity, ChevronDown, Flag, Zap } from "lucide-react";
+import { ChevronDown, Flag, Zap } from "lucide-react";
 import { cn, formatDateKo, truncate } from "@/lib/utils";
 import { EMOTION_META, type Emotion } from "@/lib/constants";
 import type { EntryFactorsResponse, EntryWithTags, PeriodKind, ReportRow } from "@/lib/types";
-import { useBackfillState, useEntries, useEntryFactors, useReports, useToday } from "@/lib/query/hooks";
+import { useBackfillState, useEntryFactors } from "@/lib/query/hooks";
 import {
   aggregatePeriod,
   buildFactorIndex,
@@ -20,12 +20,8 @@ import {
   relativePeriodName,
   shiftPeriod,
 } from "@/lib/emotion-timeline";
-import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { TimelineCharts, type TimelineEntry, type ChangePoint } from "@/components/charts/timeline-chart";
 import { PeriodNav } from "@/components/timeline/period-nav";
 import { PeriodOverview } from "@/components/timeline/period-overview";
@@ -37,21 +33,19 @@ import { BackfillBar } from "@/components/timeline/backfill-bar";
 const STRIP = { week: 12, month: 12 } as const;
 const FLOW = { week: 8, month: 6 } as const;
 
-export function TimelineView() {
-  const today = useToday();
-  const entries = useEntries();
-  const reports = useReports();
+/**
+ * 시간에 따른 나: 주·월마다 어떤 사람·상황·활동에서 어떤 감정을 느꼈는지.
+ * 예전 타임라인 탭을 대시보드 안으로 옮겼다. 기간·거르기는 주소 검색어(p·s·e·f)에 남긴다.
+ * 요인(useEntryFactors)은 여기서 따로 받는다 (기록·리포트는 대시보드가 받은 것을 쓴다).
+ */
+export function TimelineSection({ today, entries, reports }: { today: string; entries: EntryWithTags[]; reports: ReportRow[] }) {
   const factors = useEntryFactors();
-
-  const failed = [entries, reports].find((q) => q.isError);
-  if (failed) return <QueryError error={failed.error} onRetry={() => { void entries.refetch(); void reports.refetch(); }} />;
-  if (!today || !entries.data || !reports.data) return <PageSkeleton />;
-
+  if (entries.length === 0) return null;
   return (
     <Timeline
       today={today}
-      entries={entries.data}
-      reports={reports.data.slice(0, 20)}
+      entries={entries}
+      reports={reports.slice(0, 20)}
       factors={factors.data}
       factorsStatus={factors.isError && !factors.data ? "error" : factors.data ? "ready" : "loading"}
     />
@@ -125,23 +119,12 @@ function Timeline({
   const factorsState: FactorsState =
     factorsStatus !== "ready" ? factorsStatus : !factors?.aiAvailable ? "no_ai" : reading ? "reading" : "ready";
 
-  if (entries.length === 0) {
-    return (
-      <div className="space-y-8">
-        <PageHeader title="시간에 따른 나" />
-        <EmptyState
-          icon={<Activity className="size-5" />}
-          title="아직 그릴 수 있는 시간이 없습니다"
-          description="기록이 쌓이면 주·월마다 어떤 일에서 어떤 감정을 느꼈는지 보여 드려요."
-          action={<ButtonLink href="/" variant="primary">기록 쓰기</ButtonLink>}
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <PageHeader title="시간에 따른 나" description="주·월마다 어떤 사람·상황·활동에서 어떤 감정을 느꼈는지 보여 줘요." />
+    <section className="space-y-6" aria-labelledby="timeline-title">
+      <div className="border-t border-border pt-8">
+        <h2 id="timeline-title" className="text-heading font-semibold">시간에 따른 나</h2>
+        <p className="mt-1 text-body text-muted">주·월마다 어떤 사람·상황·활동에서 어떤 감정을 느꼈는지 보여 줘요.</p>
+      </div>
 
       <BackfillBar data={factors} />
 
@@ -195,7 +178,7 @@ function Timeline({
       </div>
 
       <RecordFlow entries={entries} changePoints={changePoints} />
-    </div>
+    </section>
   );
 }
 

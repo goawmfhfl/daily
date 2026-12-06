@@ -2,8 +2,8 @@
  * React Query 키.
  *
  * 화면마다 따로 요청하지 않고, 리소스별로 "한 번 받아 모든 화면이 나눠 쓰는" 구조입니다.
- * - entries: 전체 기록(태그 포함). 대시보드·타임라인·목록·리포트 기간별 개수가 모두 여기서 파생
- * - reports: 리포트 목록(본문 포함). 상세·대시보드 최신 리포트·타임라인 변화 구간이 여기서 파생
+ * - entries: 전체 기록(태그 포함). 대시보드·목록·리포트 기간별 개수가 모두 여기서 파생
+ * - reports: 리포트 목록(본문 포함). 상세·대시보드 최신 리포트·변화 구간이 여기서 파생
  * - habitChecks: 최근 30일 체크. 기록 화면의 "오늘" 체크도 여기서 파생
  * - books / bookNotes: 도서관 전체. 서재·구절 모음·독후감·책 상세가 모두 여기서 파생
  * - dream: 꿈 만다라트 판 전체. 만다라트·진척·돌아보기·카테고리 상세가 모두 여기서 파생 (체크는 habitChecks 1년치)
@@ -21,7 +21,6 @@ export const qk = {
   /** 어제의 나: 기기 기준 오늘 날짜별 */
   brief: (today: string) => ["brief", today] as const,
   /** 주간 감정 요인 분석: 주의 월요일별 */
-  emotionInsight: (weekStart: string) => ["emotion-insight", weekStart] as const,
   /** 중국어 학습: 번역한 문장 전체(난이도별 번역 포함) */
   chinese: ["chinese"] as const,
   /** 번역 하나의 문장별 짝 (다시 번역하면 같은 id 라 만든 시각까지 키에 넣는다) */
@@ -31,8 +30,7 @@ export const qk = {
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
   hsk: (level: number) => ["hsk", level] as const,
   /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */
-  factorInsight: (today: string) => ["factor-insight", today] as const,
-  /** 감정 요인 전체 + 요인 사전 (타임라인 주·월 인사이트가 모두 여기서 파생) */
+  /** 감정 요인 전체 + 요인 사전 (대시보드 주·월 인사이트가 모두 여기서 파생) */
   entryFactors: ["entry-factors"] as const,
   /** 주·월 이야기 (AI): 기간 종류·시작일별 */
   periodInsight: (period: string, start: string) => ["period-insight", period, start] as const,

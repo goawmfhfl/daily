@@ -1,5 +1,4 @@
 import {
-  Activity,
   CalendarCheck,
   Gauge,
   Grid3x3,
@@ -54,7 +53,6 @@ export const SPACES: Space[] = [
     tabs: [
       { href: "/", label: "쓰기", icon: PenLine },
       { href: "/dashboard", label: "대시보드", icon: LayoutDashboard },
-      { href: "/timeline", label: "타임라인", icon: Activity },
       { href: "/reports", label: "리포트", icon: FileText },
       { href: "/entries", label: "기록 목록", icon: ListFilter },
     ],

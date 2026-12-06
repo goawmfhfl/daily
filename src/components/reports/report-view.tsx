@@ -198,7 +198,7 @@ export function ReportView({
               </li>
             ))}
           </ol>
-          <p className="text-caption text-subtle">타임라인에도 표시됩니다.</p>
+          <p className="text-caption text-subtle">대시보드의 “기록 흐름”에도 표시됩니다.</p>
         </section>
       )}
 

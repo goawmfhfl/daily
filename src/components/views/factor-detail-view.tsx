@@ -38,7 +38,7 @@ export function FactorDetailView({ id }: { id: string }) {
       <EmptyState
         title="요인을 찾을 수 없어요"
         description="합쳐졌거나 주소가 잘못되었어요."
-        action={<ButtonLink href="/timeline">타임라인으로</ButtonLink>}
+        action={<ButtonLink href="/dashboard">대시보드로</ButtonLink>}
       />
     );
   }
@@ -47,7 +47,7 @@ export function FactorDetailView({ id }: { id: string }) {
     return (
       <EmptyState
         title={`‘${entity.name}’${particle(entity.name, "은/는")} 다른 요인에 합쳐졌어요`}
-        action={<ButtonLink href={`/timeline/factors/${entity.merged_into}`}>{target ? `${target.name} 보기` : "합친 요인 보기"}</ButtonLink>}
+        action={<ButtonLink href={`/dashboard/factors/${entity.merged_into}`}>{target ? `${target.name} 보기` : "합친 요인 보기"}</ButtonLink>}
       />
     );
   }
@@ -101,8 +101,8 @@ function FactorDetail({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-3">
-        <Link href="/timeline" className="inline-flex items-center gap-1 text-caption text-muted hover:text-foreground">
-          <ArrowLeft className="size-3.5" /> 타임라인
+        <Link href="/dashboard" className="inline-flex items-center gap-1 text-caption text-muted hover:text-foreground">
+          <ArrowLeft className="size-3.5" /> 대시보드
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-title font-semibold sm:text-display">{entity.name}</h1>
@@ -141,7 +141,7 @@ function FactorDetail({
               {weeks.map((w) => (
                 <Link
                   key={w.start}
-                  href={`/timeline?s=${w.start}`}
+                  href={`/dashboard?s=${w.start}`}
                   className="group flex h-full flex-1 flex-col items-center justify-end gap-1"
                   title={`${periodLabel(w.start, "week")} · ${w.count}번`}
                 >
@@ -284,7 +284,7 @@ function ManageCard({
 
         <section className="space-y-2">
           <p className="text-micro font-semibold text-subtle">숨기기</p>
-          <p className="text-caption text-muted">숨기면 타임라인에서 세지 않아요. 기록은 그대로예요.</p>
+          <p className="text-caption text-muted">숨기면 대시보드에서 세지 않아요. 기록은 그대로예요.</p>
           <Button variant="ghost" size="sm" loading={update.isPending} onClick={() => update.mutate({ id: entity.id, hidden: !entity.hidden })}>
             {entity.hidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />} {entity.hidden ? "다시 보이기" : "숨기기"}
           </Button>
@@ -309,7 +309,7 @@ function ManageCard({
               onClick={() =>
                 merge.mutate(
                   { id: entity.id, into: target },
-                  { onSuccess: () => { setConfirm(false); router.replace(`/timeline/factors/${target}`); } },
+                  { onSuccess: () => { setConfirm(false); router.replace(`/dashboard/factors/${target}`); } },
                 )
               }
             >

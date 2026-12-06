@@ -17,8 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { EmotionFlowChart, type DayPoint } from "@/components/charts/emotion-flow";
 import { MeterList } from "@/components/charts/meter-list";
-import { EmotionInsightCard } from "@/components/dashboard/emotion-insight-card";
-import { FactorCards } from "@/components/dashboard/factor-cards";
+import { TimelineSection } from "@/components/timeline/timeline-section";
 
 const FLOW_DAYS = 14;
 
@@ -134,7 +133,7 @@ function Dashboard({
 
   return (
     <div className="space-y-8">
-      <PageHeader title="지금의 나" description="최근 기록이 말해주는 현재 상태입니다. 변화는 타임라인에서 봅니다." />
+      <PageHeader title="지금의 나" description="최근 기록이 말해주는 현재 상태와, 주·월마다 무엇에서 어떤 감정을 느꼈는지 봅니다." />
 
       {empty ? (
         <EmptyState
@@ -158,12 +157,8 @@ function Dashboard({
             </CardBody>
           </Card>
 
-          <EmotionInsightCard entries={entries} today={today} />
-
-          {/* 스트레스·평온 상위 요인 (최근 30일, 새 기록이 생기면 자동 재분석) */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <FactorCards today={today} entries={analyzable} />
-          </div>
+          {/* 예전 타임라인: 주·월 감정 · 감정 요인 · 그 기간 기록 */}
+          <TimelineSection today={today} entries={entries} reports={reports} />
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>

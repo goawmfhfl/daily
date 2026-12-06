@@ -23,7 +23,6 @@ import type {
   ReportRow,
   TagSuggestion,
   BriefResponse,
-  EmotionInsightResponse,
   ZhPhraseWithTranslations,
   ZhPair,
   HskAttemptRow,
@@ -35,7 +34,6 @@ import type {
   BookNoteRow,
   BookRow,
   BookStatus,
-  FactorInsightResponse,
   EntryFactorsResponse,
   FactorEntityRow,
   BackfillResponse,
@@ -213,30 +211,9 @@ export function useDailyBrief(today: string | null, enabled: boolean) {
   });
 }
 
-/** 주간 감정 요인: 저장된 분석만 조회 (만드는 건 useGenerateEmotionInsight) */
-export function useEmotionInsight(weekStart: string, enabled: boolean) {
-  return useQuery({
-    queryKey: qk.emotionInsight(weekStart),
-    queryFn: () => api<EmotionInsightResponse>(`/api/emotion-insights?week=${weekStart}`),
-    enabled,
-    refetchOnWindowFocus: false,
-  });
-}
-
-export function useGenerateEmotionInsight() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (weekStart: string) =>
-      api<EmotionInsightResponse>("/api/emotion-insights", { method: "POST", body: { week: weekStart } }),
-    onSuccess: (res, weekStart) => qc.setQueryData(qk.emotionInsight(weekStart), res),
-  });
-}
-
 /** 지난 기록이 바뀌면 브리핑도 다시 확인하게 */
 function staleBrief(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["brief"], refetchType: "none" });
-  // 주간 감정 분석도 "새 기록 반영" 여부를 다시 확인
-  void qc.invalidateQueries({ queryKey: ["emotion-insight"], refetchType: "none" });
   staleFactors(qc);
 }
 
@@ -368,9 +345,6 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.habits, fetchers.habits);
     p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
     p(qk.reports, fetchers.reports);
-  } else if (under("/timeline")) {
-    p(qk.entries, fetchers.entries);
-    p(qk.reports, fetchers.reports);
     p(qk.entryFactors, fetchers.entryFactors);
   } else if (under("/reports")) {
     p(qk.entries, fetchers.entries);
@@ -451,8 +425,6 @@ export function useCreateEntry() {
     }) => api<SaveEntryResponse>("/api/entries", { method: "POST", body }),
     onSuccess: (res) => {
       upsertEntry(qc, res.entry);
-      // 이번 주 감정 분석에 "새 기록 반영" 표시가 뜨도록
-      void qc.invalidateQueries({ queryKey: ["emotion-insight"], refetchType: "none" });
       staleFactors(qc);
     },
   });
@@ -628,8 +600,6 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: ["entries", "semantic"] });
       qc.removeQueries({ queryKey: ["reports", "detail"] });
       qc.removeQueries({ queryKey: ["brief"] });
-      qc.removeQueries({ queryKey: ["emotion-insight"] });
-      qc.removeQueries({ queryKey: ["factor-insight"] });
       qc.removeQueries({ queryKey: qk.entryFactors });
       qc.removeQueries({ queryKey: ["period-insight"] });
       qc.removeQueries({ queryKey: qk.dream });
@@ -1126,27 +1096,6 @@ export function useWeather() {
     staleTime: 10 * 60 * 1000,
     refetchInterval: 15 * 60 * 1000,
     retry: 1,
-  });
-}
-
-/* ───────────────────────── 대시보드 요인 분석 ───────────────────────── */
-
-/** 최근 30일 요인 분석. 대시보드를 열 때마다 "그 사이 새 기록이 있었는지"를 서버에 다시 묻는다 */
-export function useFactorInsight(today: string) {
-  return useQuery({
-    queryKey: qk.factorInsight(today),
-    queryFn: () => api<FactorInsightResponse>(`/api/factor-insights?today=${today}`),
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-  });
-}
-
-export function useGenerateFactorInsight(today: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => api<FactorInsightResponse>("/api/factor-insights", { method: "POST", body: { today } }),
-    onSuccess: (res) => qc.setQueryData(qk.factorInsight(today), res),
   });
 }
 

@@ -10,8 +10,6 @@ export const DELETE = handler(async () => {
   const steps = [
     supabase.from("reports").delete().eq("user_id", user.id),
     supabase.from("daily_briefs").delete().eq("user_id", user.id),
-    supabase.from("emotion_insights").delete().eq("user_id", user.id),
-    supabase.from("factor_insights").delete().eq("user_id", user.id),
     supabase.from("period_insights").delete().eq("user_id", user.id),
     // 기록별 감정 요인·뽑기 상태는 cascade, 요인 사전은 따로
     supabase.from("entries").delete().eq("user_id", user.id),
