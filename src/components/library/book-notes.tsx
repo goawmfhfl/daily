@@ -158,7 +158,7 @@ function NoteCard({ note, highlight }: { note: BookNoteRow; highlight?: boolean 
     <article
       id={`note-${note.id}`}
       className={cn(
-        "group rounded-md border border-border bg-surface px-5 py-4 shadow-sm transition-[border-color,box-shadow]",
+        "surface-card group px-5 py-4 transition-[border-color,box-shadow]",
         highlight && "border-accent/40 shadow-md animate-fade-up",
       )}
     >
@@ -177,8 +177,8 @@ function NoteCard({ note, highlight }: { note: BookNoteRow; highlight?: boolean 
       ) : (
         <>
           <div className="flex items-start gap-3">
-            <blockquote className="min-w-0 flex-1 whitespace-pre-line font-serif text-[1.0625rem] leading-[1.9] text-foreground">
-              <span className="highlight-marker">{note.quote}</span>
+            <blockquote className="min-w-0 flex-1 whitespace-pre-line border-l-2 border-accent/60 pl-4 font-serif text-[1.0625rem] leading-[1.85] text-foreground">
+              {note.quote}
             </blockquote>
             <div className="-mr-2 -mt-1 flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
               <button
@@ -215,8 +215,8 @@ function NoteCard({ note, highlight }: { note: BookNoteRow; highlight?: boolean 
               />
             </div>
           ) : note.thought.trim() ? (
-            <div className="mt-4 border-l-2 border-dashed border-accent/50 py-0.5 pl-3.5">
-              <p className="text-micro font-semibold text-accent">내 생각</p>
+            <div className="mt-3 rounded-lg bg-surface-2/70 px-4 py-3">
+              <p className="text-micro font-semibold text-subtle">내 생각</p>
               <p className="mt-1 whitespace-pre-line text-body leading-relaxed text-foreground/90">{note.thought}</p>
             </div>
           ) : (
@@ -230,7 +230,7 @@ function NoteCard({ note, highlight }: { note: BookNoteRow; highlight?: boolean 
           )}
 
           <p className="mt-3 text-micro text-subtle">
-            {note.page && <span className="mr-2 font-serif font-semibold tabular text-muted">{pageLabel(note.page)}</span>}
+            {note.page && <span className="mr-2 font-medium text-muted">{pageLabel(note.page)}</span>}
             {relativeDayLabel(todayKey(new Date(note.created_at)), today)}
           </p>
         </>

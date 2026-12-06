@@ -19,7 +19,6 @@ import { BookCover } from "@/components/library/book-cover";
 import { BookFormDialog } from "@/components/library/book-form-dialog";
 import { shrinkImage } from "@/components/library/cover-picker";
 import { BookNotes } from "@/components/library/book-notes";
-import { Plank } from "@/components/library/shelf";
 import { BookReview } from "@/components/library/book-review";
 
 /** 책 하나의 데이터: 목록 캐시에서 꺼낸다 (서재에서 들어오면 추가 요청 없음) */
@@ -126,11 +125,7 @@ function BookHeader({ book, notes }: { book: BookRow; notes: BookNoteRow[] }) {
 
   return (
     <header className="flex gap-5 sm:gap-8">
-      {/* 표지는 작은 선반 위에 세워 둔다 */}
-      <div className="w-24 shrink-0 self-start sm:w-36">
-        <QuickCover book={book} />
-        <Plank flush={false} className="-mx-2.5 rounded-[2px] sm:-mx-4" />
-      </div>
+      <QuickCover book={book} />
       <div className="min-w-0 flex-1 sm:py-1">
         <h1 className="font-serif text-title font-bold leading-tight tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-display">{book.title}</h1>
         {book.author && <p className="mt-1.5 text-body text-muted">{book.author}</p>}
@@ -216,9 +211,9 @@ function QuickCover({ book }: { book: BookRow }) {
         type="button"
         onClick={() => input.current?.click()}
         aria-label="표지 바꾸기"
-        className="group relative block w-full rounded-[6px] rounded-b-[2px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="group relative w-24 shrink-0 self-start rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-36"
       >
-        <BookCover book={book} size="lg" className="rounded-b-[2px]" />
+        <BookCover book={book} size="lg" />
         <span
           className={cn(
             "absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[6px] bg-black/45 text-micro font-medium text-white transition-opacity",

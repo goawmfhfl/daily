@@ -81,7 +81,7 @@ function ReviewEditor({ book }: { book: BookRow }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title={<span className="font-serif font-bold">독후감</span>}
+        title="독후감"
         description="이 책을 읽고 무엇이 남았는지 내 말로 적어 둡니다."
         action={<SaveBadge state={state} onRetry={flush} />}
       />
@@ -95,7 +95,7 @@ function ReviewEditor({ book }: { book: BookRow }) {
           placeholder={
             "인상 깊었던 장면, 읽기 전과 달라진 생각, 내 삶과 닮은 부분을 자유롭게 적어 보세요.\n\n멈추면 저절로 저장됩니다."
           }
-          className="paper-lines min-h-[320px] font-serif text-[1.0625rem] [--line:1.9em]"
+          className="min-h-[320px] font-serif text-[1.0625rem] leading-[1.9]"
         />
         <p className="mt-2 text-right text-micro tabular text-subtle">{length > 0 ? `${length.toLocaleString()}자` : ""}</p>
       </CardBody>
