@@ -70,7 +70,7 @@ export const CELL_KIND_LABEL: Record<DreamCellKind, string> = {
 
 export const CELL_KIND_HINT: Record<DreamCellKind, string> = {
   note: "아직 셀 수 없는 다짐이나 태도. 세지 않고 메모만 남겨요",
-  habit: "정한 요일에 되풀이. 쓰기 화면 '오늘 이어간 활동'에서 체크해요",
+  habit: "정한 요일마다, 또는 주 2회 · 월 1회처럼 횟수로 되풀이. 쓰기 화면 '오늘 이어간 활동'에서 체크해요",
   task: "끝나면 끝나는 일. 끝낸 날을 남겨요",
   number: "숫자로 잴 수 있는 목표. 값을 적으면 목표까지 얼마인지 세요",
 };

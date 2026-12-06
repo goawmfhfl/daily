@@ -17,6 +17,7 @@ import {
   weeklyMoves,
 } from "@/lib/dream-progress";
 import { addDaysKey, cn, formatDateKo, isHabitDay, truncate, weekStartKey } from "@/lib/utils";
+import { countBetween, isCountHabit } from "@/lib/habit-goal";
 import { WEEKDAY_LABEL } from "@/lib/constants";
 import type { DreamCategoryRow, DreamCellRow } from "@/lib/types";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -297,6 +298,9 @@ function HabitGrid({ model, cell, color }: { model: DreamModel; cell: DreamCellR
   const firstWeek = addDaysKey(weekStartKey(model.today), -77);
   const weeks = Array.from({ length: 12 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDaysKey(firstWeek, w * 7 + d)));
   const from = habit.started_at > kstDate(cell.created_at) ? habit.started_at : kstDate(cell.created_at);
+  // 횟수 활동은 정한 요일이 없어 못 한 날을 칠하지 않는다. 주 n회면 주마다 채웠는지 아래 줄로
+  const counted = isCountHabit(habit) ? habit : null;
+  const weekly = counted?.period === "week" ? counted.target : null;
   return (
     <div className="flex gap-1.5">
       <div className="flex flex-col gap-[3px] pt-px text-[9px] leading-[11px] text-subtle" aria-hidden>
@@ -310,7 +314,7 @@ function HabitGrid({ model, cell, color }: { model: DreamModel; cell: DreamCellR
             {days.map((d) => {
               const done = checks?.has(d);
               const future = d > model.today;
-              const due = !future && d >= from && isHabitDay(habit, d);
+              const due = !future && !counted && d >= from && isHabitDay(habit, d);
               return (
                 <span
                   key={d}
@@ -320,10 +324,40 @@ function HabitGrid({ model, cell, color }: { model: DreamModel; cell: DreamCellR
                 />
               );
             })}
+            {weekly !== null && <WeekMark days={days} checks={checks} target={weekly} from={from} today={model.today} color={color} />}
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+/** 주 n회 활동: 그 주를 채웠으면 진하게, 지난 주인데 못 채웠으면 옅게. 진행 중이고 아직이면 비운다 */
+function WeekMark({
+  days,
+  checks,
+  target,
+  from,
+  today,
+  color,
+}: {
+  days: string[];
+  checks: Set<string> | undefined;
+  target: number;
+  from: string;
+  today: string;
+  color: string;
+}) {
+  const end = days[6];
+  const count = countBetween(checks, days[0], end);
+  const met = count >= target;
+  const missed = !met && end < today && end >= from;
+  return (
+    <span
+      title={`${formatDateKo(days[0], "M/d")} 주 · ${count}/${target}${met ? " 채움" : ""}`}
+      className="mt-0.5 h-[3px] w-[11px] rounded-full"
+      style={{ background: met ? color : missed ? `color-mix(in oklab, ${color} 22%, var(--surface-2))` : "transparent" }}
+    />
   );
 }
 

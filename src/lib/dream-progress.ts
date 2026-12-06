@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format, parseISO, addMonths, startOfMonth, endOfMonth } from "date-fns";
 import { addDaysKey, habitDaysBetween, weekStartKey } from "@/lib/utils";
+import { PERIOD_WINDOW, PERIOD_WINDOW_LABEL, habitTally, isCountHabit, periodProgress } from "@/lib/habit-goal";
 import { HABIT_MIN_DUE, HABIT_WINDOW, STALL_DAYS, TREND_GAP } from "@/lib/dream";
 import type {
   DreamCategoryRow,
@@ -137,14 +138,18 @@ const EMPTY: Omit<CellProgress, "lastMoved"> = {
 
 const pctLabel = (v: number) => `${Math.round(v * 100)}%`;
 
-/** 반복 칸: asOf 까지 최근 4주. 오늘 아직 체크하지 않은 건 빠뜨린 날로 세지 않는다 */
-export function habitWindow(habit: HabitRow, checks: Set<string> | undefined, asOf: string, today: string, days = HABIT_WINDOW) {
-  const from = addDaysKey(asOf, -(days - 1));
-  const start = from > habit.started_at ? from : habit.started_at;
-  let dueDays = habitDaysBetween(habit, start, asOf);
-  if (asOf === today && !checks?.has(today)) dueDays = dueDays.filter((d) => d !== today);
-  const hit = dueDays.filter((d) => checks?.has(d)).length;
-  return { due: dueDays.length, hit, dueDays };
+/**
+ * 반복 칸: asOf 까지 최근 days 일 동안 해야 했던 만큼과 한 만큼 (habitTally).
+ * days 를 안 주면 요일 활동은 4주, 횟수 활동은 기간에 맞춰 (주 4주 · 월 3달 · 연 1년).
+ */
+export function habitWindow(habit: HabitRow, checks: Set<string> | undefined, asOf: string, today: string, days?: number) {
+  const n = days ?? (isCountHabit(habit) ? PERIOD_WINDOW[habit.period] : HABIT_WINDOW);
+  return habitTally(habit, checks, addDaysKey(asOf, -(n - 1)), asOf, today);
+}
+
+/** "최근 4주" · 횟수 활동은 기간에 맞춘 구간 이름 */
+export function habitWindowLabel(habit: HabitRow) {
+  return isCountHabit(habit) ? PERIOD_WINDOW_LABEL[habit.period] : "최근 4주";
 }
 
 /** 숫자 칸의 asOf 시점 값 */
@@ -194,8 +199,24 @@ export function cellProgress(cell: DreamCellRow, ctx: DreamCtx, asOf: string = c
     case "habit": {
       const habit = cell.habit_id ? ctx.habits.get(cell.habit_id) : undefined;
       if (!habit) return { ...EMPTY, status: "unlinked", sub: "이어진 활동 없음", lastMoved };
-      const { due, hit } = habitWindow(habit, ctx.checks.get(habit.id), asOf, ctx.today);
+      const checks = ctx.checks.get(habit.id);
+      const { due, hit, periods } = habitWindow(habit, checks, asOf, ctx.today);
       if (!habit.active) return { ...EMPTY, status: "paused", sub: "쉬는 중", due, hit, lastMoved };
+      if (isCountHabit(habit)) {
+        // 횟수 활동: 기간 두 번 넘게 쌓이면 비율, 그 전엔 이번 기간 횟수
+        const cur = periodProgress(habit, checks, asOf, ctx.today);
+        const enough = due >= HABIT_MIN_DUE || periods >= 2;
+        return {
+          ...EMPTY,
+          value: enough ? hit / due : Math.min(1, cur.count / cur.target),
+          counts: enough,
+          label: enough ? pctLabel(hit / due) : `${cur.count}/${cur.target}`,
+          sub: cur.partial ? `${cur.label} · ${cur.note}` : `${cur.label}${due ? ` · ${habitWindowLabel(habit)} ${hit}/${due}회` : ""}`,
+          due,
+          hit,
+          lastMoved,
+        };
+      }
       const enough = due >= HABIT_MIN_DUE;
       return {
         ...EMPTY,
@@ -467,9 +488,14 @@ export function cellsToTidy(data: Pick<DreamData, "categories" | "cells">, ctx: 
     if (cell.kind === "habit" && cell.habit_id) {
       const habit = ctx.habits.get(cell.habit_id);
       if (!habit?.active) continue;
-      const w = habitWindow(habit, ctx.checks.get(habit.id), ctx.today, ctx.today, 21);
-      if (w.due >= HABIT_MIN_DUE && w.hit === 0 && daysBetween(kstDate(cell.created_at), ctx.today) >= 21) {
-        out.push({ cell, reason: "3주 동안 한 번도 못 했어요" });
+      const oldEnough = daysBetween(kstDate(cell.created_at), ctx.today) >= 21;
+      if (isCountHabit(habit)) {
+        // 횟수 활동: 기본 구간에서 기간 두 번 넘게 지났는데 한 번도 안 했으면
+        const w = habitWindow(habit, ctx.checks.get(habit.id), ctx.today, ctx.today);
+        if (oldEnough && w.periods >= 2 && w.hit === 0) out.push({ cell, reason: `${habitWindowLabel(habit)} 한 번도 못 했어요` });
+      } else {
+        const w = habitWindow(habit, ctx.checks.get(habit.id), ctx.today, ctx.today, 21);
+        if (w.due >= HABIT_MIN_DUE && w.hit === 0 && oldEnough) out.push({ cell, reason: "3주 동안 한 번도 못 했어요" });
       }
     }
     if (cell.kind === "task" && !cell.done_on && cell.due_on && cell.due_on < ctx.today) {

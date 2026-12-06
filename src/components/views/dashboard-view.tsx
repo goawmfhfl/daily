@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { subDays, parseISO } from "date-fns";
 import { Flame, CalendarDays, Layers, ArrowRight, FileText } from "lucide-react";
-import { computeStreak, todayKey, formatDateTimeKo, habitDaysBetween, weekdaysLabel } from "@/lib/utils";
+import { computeStreak, todayKey, formatDateTimeKo, habitDaysBetween } from "@/lib/utils";
+import { habitTally, isCountHabit, periodBounds, periodProgress, scheduleLabel } from "@/lib/habit-goal";
 import type { EntryWithTags, HabitCheckRow, HabitRow, ReportRow } from "@/lib/types";
-import { useEntries, useHabits, useHabitChecks, useReports, useToday } from "@/lib/query/hooks";
+import { checksWindow, useEntries, useHabits, useHabitChecksRange, useReports, useToday } from "@/lib/query/hooks";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -25,7 +26,18 @@ export function DashboardView() {
   const today = useToday();
   const entries = useEntries();
   const habits = useHabits();
-  const checks = useHabitChecks(today);
+  // 최근 30일. 횟수 활동이 있으면 그 이번 주·달·해 첫날부터 (기간 횟수를 세려고)
+  const range = React.useMemo(() => {
+    if (!today || !habits.data) return null;
+    let from = checksWindow(today).from;
+    for (const h of habits.data) {
+      if (!isCountHabit(h)) continue;
+      const start = periodBounds(h.period, today).start;
+      if (start < from) from = start;
+    }
+    return { from, to: today };
+  }, [today, habits.data]);
+  const checks = useHabitChecksRange(range);
   const reports = useReports();
 
   const queries = [entries, habits, checks, reports];
@@ -38,7 +50,7 @@ export function DashboardView() {
       today={today}
       entries={entries.data}
       habits={habits.data}
-      checks30={checks.data}
+      checks={checks.data}
       reports={reports.data}
     />
   );
@@ -48,13 +60,14 @@ function Dashboard({
   today,
   entries,
   habits: allHabits,
-  checks30,
+  checks,
   reports,
 }: {
   today: string;
   entries: EntryWithTags[];
   habits: HabitRow[];
-  checks30: HabitCheckRow[];
+  /** 최근 30일 (횟수 활동이 있으면 그 기간 첫날부터) */
+  checks: HabitCheckRow[];
   reports: ReportRow[];
 }) {
   const from30 = todayKey(subDays(parseISO(today), 29));
@@ -92,8 +105,18 @@ function Dashboard({
     });
   }
 
-  // 지속 활동 체크율 (30일, 시작일 이후 + 그 활동의 요일만)
+  // 지속 활동 체크율 (30일, 시작일 이후 + 그 활동의 요일만). 횟수 활동은 기간마다 목표 횟수 (habitTally)
+  const checks30 = checks.filter((c) => c.entry_date >= from30);
   const habitRows = habits.map((h) => {
+    if (isCountHabit(h)) {
+      const dates = new Set(checks.filter((c) => c.habit_id === h.id && c.done).map((c) => c.entry_date));
+      const { due, hit } = habitTally(h, dates, from30, today);
+      const cur = periodProgress(h, dates, today, today);
+      // 아직 끝난 기간이 없으면 이번 기간 횟수로
+      return due
+        ? { name: h.name, value: hit / due, figure: `${hit}/${due}회`, hint: `${scheduleLabel(h)} · ${cur.label}` }
+        : { name: h.name, value: Math.min(1, cur.count / cur.target), figure: `${cur.count}/${cur.target}회`, hint: `${scheduleLabel(h)} · ${cur.name}` };
+    }
     const start = h.started_at > from30 ? h.started_at : from30;
     const due = new Set(habitDaysBetween(h, start, today));
     const days = Math.max(1, due.size);
@@ -102,7 +125,7 @@ function Dashboard({
       name: h.name,
       value: done / days,
       figure: `${done}/${days}일`,
-      hint: `${weekdaysLabel(h.weekdays)} · ${Math.round((done / days) * 100)}%`,
+      hint: `${scheduleLabel(h)} · ${Math.round((done / days) * 100)}%`,
     };
   });
 

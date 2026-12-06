@@ -4,9 +4,10 @@ import * as React from "react";
 import { Plus, Pause, Play, Trash2, Pencil, Check, X } from "lucide-react";
 import { useCreateHabit, useDeleteHabit, useHabits, useUpdateHabit } from "@/lib/query/hooks";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDateKo, todayKey, weekdaysLabel } from "@/lib/utils";
+import { formatDateKo, todayKey } from "@/lib/utils";
 import { ALL_WEEKDAYS } from "@/lib/constants";
-import { WeekdayPicker } from "@/components/ui/weekday-picker";
+import { scheduleLabel } from "@/lib/habit-goal";
+import { HabitSchedulePicker, type HabitScheduleValue } from "@/components/ui/habit-schedule-picker";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import type { HabitRow } from "@/lib/types";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { HabitDreamTag, useHabitDreamLinks } from "@/components/dream/habit-link";
 
+const NEW_SCHEDULE: HabitScheduleValue = { weekdays: ALL_WEEKDAYS, period: null, target: null };
+
 export function HabitsManager() {
   const toast = useToast();
   const habitsQuery = useHabits();
@@ -24,7 +27,7 @@ export function HabitsManager() {
   const updateHabit = useUpdateHabit();
   const deleteHabit = useDeleteHabit();
   const [name, setName] = React.useState("");
-  const [days, setDays] = React.useState<number[]>(ALL_WEEKDAYS);
+  const [schedule, setSchedule] = React.useState<HabitScheduleValue>(NEW_SCHEDULE);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const busy = createHabit.isPending || updateHabit.isPending || deleteHabit.isPending;
   const habits = habitsQuery.data ?? [];
@@ -42,7 +45,7 @@ export function HabitsManager() {
     <Card>
       <CardHeader
         title="지속하고 싶은 활동"
-        description="정한 요일에만 기록 화면에 나타납니다. 지속력 분석의 핵심 데이터입니다."
+        description="요일로 정하면 그 요일에, 횟수로 정하면(주 2회 · 월 1회) 날마다 기록 화면에 나타나 기간마다 셉니다. 지속력 분석의 핵심 데이터입니다."
       />
       <CardBody className="space-y-4">
         <form
@@ -51,9 +54,9 @@ export function HabitsManager() {
             if (!name.trim()) return;
             void run(
               () =>
-                createHabit.mutateAsync({ name: name.trim(), weekdays: days }).then(() => {
+                createHabit.mutateAsync({ name: name.trim(), ...schedule }).then(() => {
                   setName("");
-                  setDays(ALL_WEEKDAYS);
+                  setSchedule(NEW_SCHEDULE);
                 }),
               "활동을 추가했습니다",
             );
@@ -66,7 +69,7 @@ export function HabitsManager() {
               <Plus className="size-4" /> 추가
             </Button>
           </div>
-          <WeekdayPicker value={days} onChange={setDays} presets />
+          <HabitSchedulePicker value={schedule} onChange={setSchedule} presets />
         </form>
 
         {habitsQuery.isPending ? (
@@ -104,7 +107,7 @@ export function HabitsManager() {
                       <p className={h.active ? "font-medium" : "font-medium text-muted line-through"}>{h.name}</p>
                       <p className="flex flex-wrap items-center gap-x-1.5 text-micro text-subtle">
                         <span>
-                          {weekdaysLabel(h.weekdays)} · {formatDateKo(h.started_at, "yyyy.MM.dd")} 시작
+                          {scheduleLabel(h)} · {formatDateKo(h.started_at, "yyyy.MM.dd")} 시작
                         </span>
                         {dreamLinks.get(h.id) && <HabitDreamTag link={dreamLinks.get(h.id)!} />}
                       </p>
@@ -148,16 +151,13 @@ export function HabitsManager() {
                     >
                       <Trash2 className="size-4" />
                     </Button>
-                    <WeekdayPicker
+                    <HabitSchedulePicker
                       size="sm"
                       className="w-full"
-                      value={h.weekdays?.length ? h.weekdays : ALL_WEEKDAYS}
+                      value={{ weekdays: h.weekdays?.length ? h.weekdays : ALL_WEEKDAYS, period: h.period, target: h.target }}
                       disabled={!h.active || updateHabit.isPending}
-                      onChange={(weekdays) =>
-                        void run(
-                          () => updateHabit.mutateAsync({ id: h.id, weekdays }),
-                          `${h.name}: ${weekdaysLabel(weekdays)}`,
-                        )
+                      onChange={(v) =>
+                        void run(() => updateHabit.mutateAsync({ id: h.id, ...v }), `${h.name}: ${scheduleLabel(v)}`)
                       }
                     />
                   </>

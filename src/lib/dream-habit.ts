@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { fail } from "@/lib/api-server";
 import { todayKey } from "@/lib/utils";
+import { frequencyColumns } from "@/lib/habit-schema";
 import type { HabitLink } from "@/lib/dream-api";
 import type { HabitRow } from "@/lib/types";
 
@@ -39,6 +40,7 @@ export async function applyHabitLink(
       started_at: todayKey(),
       weekdays: link.weekdays,
       ...(link.emoji ? { emoji: link.emoji } : {}),
+      ...frequencyColumns(link),
       sort_order: (last?.sort_order ?? -1) + 1,
     })
     .select("*")

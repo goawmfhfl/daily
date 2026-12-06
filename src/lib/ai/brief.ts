@@ -1,4 +1,5 @@
 import { isHabitDay } from "@/lib/utils";
+import { isCountHabit } from "@/lib/habit-goal";
 import { zodTextFormat } from "openai/helpers/zod";
 import { openai, MODELS } from "@/lib/openai";
 import { z } from "zod";
@@ -70,10 +71,12 @@ export function briefStats(entries: EntryWithTags[], habits: HabitRow[], checks:
   for (const t of tags) if (t.kind === "emotion") emotionCount.set(t.value, (emotionCount.get(t.value) ?? 0) + 1);
   // 그날 시작해 있던 활동만 분모로
   // 그날 요일에 해야 했던 활동만 (중단했어도 그날 체크했으면 포함)
+  // 횟수 활동(주 2회)은 정한 날이 없으니 그날 했을 때만 센다
   const relevant = habits.filter(
     (h) =>
       h.started_at <= date &&
-      (isHabitDay(h, date) || checks.some((c) => c.habit_id === h.id && c.entry_date === date && c.done)) &&
+      ((!isCountHabit(h) && isHabitDay(h, date)) ||
+        checks.some((c) => c.habit_id === h.id && c.entry_date === date && c.done)) &&
       (h.active || checks.some((c) => c.habit_id === h.id)),
   );
   const doneIds = new Set(checks.filter((c) => c.done && c.entry_date === date).map((c) => c.habit_id));

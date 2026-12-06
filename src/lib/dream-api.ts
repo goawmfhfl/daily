@@ -1,21 +1,19 @@
 import { z } from "zod";
 import { fail } from "@/lib/api-server";
+import { FREQUENCY_ERROR, Weekdays, frequencyFields, validFrequency } from "@/lib/habit-schema";
 
 /** 꿈 만다라트 API 공통 입력 규칙 */
 
 export const DateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const Slot = z.number().int().min(0).max(7);
-export const Weekdays = z
-  .array(z.number().int().min(0).max(6))
-  .min(1)
-  .max(7)
-  .transform((a) => [...new Set(a)].sort());
 export const Emoji = z.string().trim().min(1).max(16).nullable();
 export const Color = z.string().trim().max(20).nullable();
 
 /** 반복 칸의 지속활동: 새로 만들기 / 이미 있는 것 잇기 / 끊기 */
 export const HabitLink = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("new"), weekdays: Weekdays, emoji: Emoji.optional() }),
+  z
+    .object({ mode: z.literal("new"), weekdays: Weekdays, emoji: Emoji.optional(), ...frequencyFields })
+    .refine(validFrequency, { message: FREQUENCY_ERROR }),
   z.object({ mode: z.literal("link"), habit_id: z.string().uuid() }),
   z.object({ mode: z.literal("unlink") }),
 ]);

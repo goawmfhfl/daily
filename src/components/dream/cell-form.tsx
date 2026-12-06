@@ -5,12 +5,12 @@ import { useSaveCell, type CellInput, type HabitLinkInput } from "@/lib/query/dr
 import { useUpdateHabit } from "@/lib/query/hooks";
 import { CELL_KIND_HINT, CELL_KIND_LABEL } from "@/lib/dream";
 import { ALL_WEEKDAYS } from "@/lib/constants";
-import { weekdaysLabel } from "@/lib/utils";
+import { isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import type { DreamCellKind, DreamCellRow, DreamMeasure, HabitRow } from "@/lib/types";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
-import { WeekdayPicker } from "@/components/ui/weekday-picker";
+import { HabitSchedulePicker, type HabitScheduleValue } from "@/components/ui/habit-schedule-picker";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { useToast } from "@/components/ui/toast";
 
@@ -26,7 +26,7 @@ function parseNum(s: string): number | null | undefined {
 
 /**
  * 실천 칸 만들기·고치기. 반복이면 지속활동을 새로 만들거나 이미 있는 것을 고른다.
- * 이미 이어진 지속활동의 요일은 여기서 바로 고친다 (지속활동 설정과 같은 값).
+ * 이미 이어진 지속활동의 요일·횟수는 여기서 바로 고친다 (지속활동 설정과 같은 값).
  */
 export function CellForm({
   cell,
@@ -62,16 +62,16 @@ export function CellForm({
   const free = habits.filter((h) => !takenHabitIds.has(h.id) || h.id === cell?.habit_id);
   const [habitMode, setHabitMode] = React.useState<"new" | "link">(linkedHabit ? "link" : "new");
   const [habitId, setHabitId] = React.useState(linkedHabit?.id ?? free[0]?.id ?? "");
-  const [weekdays, setWeekdays] = React.useState<number[]>(linkedHabit?.weekdays ?? ALL_WEEKDAYS);
+  const [schedule, setSchedule] = React.useState<HabitScheduleValue>(scheduleOf(linkedHabit));
   const [emoji, setEmoji] = React.useState<string | null>(linkedHabit?.emoji ?? null);
 
   const picked = habits.find((h) => h.id === habitId);
-  // 다른 지속활동을 고르면 그 요일·이모지를 보여 준다
+  // 다른 지속활동을 고르면 그 요일·횟수·이모지를 보여 준다
   function pickHabit(id: string) {
     setHabitId(id);
     const h = habits.find((x) => x.id === id);
     if (h) {
-      setWeekdays(h.weekdays);
+      setSchedule(scheduleOf(h));
       setEmoji(h.emoji);
     }
   }
@@ -79,7 +79,7 @@ export function CellForm({
     setHabitMode(m);
     if (m === "link") pickHabit(habitId);
     else if (linkedHabit) {
-      setWeekdays(ALL_WEEKDAYS);
+      setSchedule(scheduleOf(undefined));
       setEmoji(null);
     }
   }
@@ -114,16 +114,18 @@ export function CellForm({
         }
         if (habitId !== cell?.habit_id || cell?.kind !== "habit") habit = { mode: "link", habit_id: habitId };
       } else {
-        habit = { mode: "new", weekdays, emoji };
+        habit = { mode: "new", ...schedule, emoji };
       }
     }
     try {
-      // 이미 이어진 지속활동의 요일·이모지를 바꿨으면 지속활동도 고친다
+      // 이미 이어진 지속활동의 요일·횟수·이모지를 바꿨으면 지속활동도 고친다
       const target = habitMode === "link" ? picked : undefined;
       if (kind === "habit" && target) {
         const changed =
-          target.weekdays.join() !== [...weekdays].sort().join() || (target.emoji ?? null) !== (emoji ?? null);
-        if (changed) await updateHabit.mutateAsync({ id: target.id, weekdays, emoji });
+          scheduleLabel(target) !== scheduleLabel(schedule) ||
+          target.weekdays.join() !== [...schedule.weekdays].sort().join() ||
+          (target.emoji ?? null) !== (emoji ?? null);
+        if (changed) await updateHabit.mutateAsync({ id: target.id, ...schedule, emoji });
       }
       const res = cell
         ? await save.mutateAsync({ id: cell.id, ...body, ...(habit ? { habit } : {}) })
@@ -175,20 +177,22 @@ export function CellForm({
               {free.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.emoji ? `${h.emoji} ` : ""}
-                  {h.name} · {weekdaysLabel(h.weekdays)}
+                  {h.name} · {scheduleLabel(h)}
                   {h.active ? "" : " (쉬는 중)"}
                 </option>
               ))}
             </Select>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-start gap-2">
             <EmojiPicker value={emoji} onChange={setEmoji} size="sm" />
-            <WeekdayPicker value={weekdays} onChange={setWeekdays} presets size="sm" />
+            <HabitSchedulePicker value={schedule} onChange={setSchedule} presets size="sm" className="min-w-0 flex-1" />
           </div>
           <p className="text-caption text-subtle">
-            {habitMode === "new"
-              ? "칸 이름으로 지속활동을 만들어요. 쓰기 화면의 '오늘 이어간 활동'에 나타나요."
-              : "요일·이모지를 바꾸면 지속활동 설정도 함께 바뀌어요."}
+            {habitMode === "link"
+              ? "요일·횟수·이모지를 바꾸면 지속활동 설정도 함께 바뀌어요."
+              : isCountHabit(schedule)
+                ? "칸 이름으로 지속활동을 만들어요. 쓰기 화면에 날마다 나타나고, 정한 횟수를 채우면 그 기간은 끝이에요."
+                : "칸 이름으로 지속활동을 만들어요. 쓰기 화면의 '오늘 이어간 활동'에 나타나요."}
           </p>
         </div>
       )}
@@ -243,4 +247,11 @@ export function CellForm({
       </div>
     </form>
   );
+}
+
+/** 지속활동의 요일·횟수. 없으면 매일 */
+function scheduleOf(h: HabitRow | undefined): HabitScheduleValue {
+  return h
+    ? { weekdays: h.weekdays?.length ? h.weekdays : ALL_WEEKDAYS, period: h.period, target: h.target }
+    : { weekdays: ALL_WEEKDAYS, period: null, target: null };
 }

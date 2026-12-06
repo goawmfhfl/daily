@@ -6,8 +6,9 @@ import { Archive, ArrowUp, Check, PenLine, Trash2, X } from "lucide-react";
 import { useToggleHabitCheck } from "@/lib/query/hooks";
 import { useAddLog, useArchiveCell, useDeleteCell, useDeleteLog, useToggleTaskDone } from "@/lib/query/dream";
 import { CELL_KIND_LABEL, catColor, fmtNum } from "@/lib/dream";
-import { cellProgress, habitWindow } from "@/lib/dream-progress";
-import { addDaysKey, cn, formatDateKo, isHabitDay, relativeDayLabel, weekStartKey, weekdaysLabel } from "@/lib/utils";
+import { cellProgress, habitWindow, habitWindowLabel } from "@/lib/dream-progress";
+import { addDaysKey, cn, formatDateKo, isHabitDay, relativeDayLabel, weekStartKey } from "@/lib/utils";
+import { isCountHabit, periodProgress, scheduleLabel } from "@/lib/habit-goal";
 import { WEEKDAY_LABEL } from "@/lib/constants";
 import type { DreamCategoryRow, DreamCellRow } from "@/lib/types";
 import { Dialog } from "@/components/ui/dialog";
@@ -252,9 +253,13 @@ function HabitBody({ model, cell, color, readOnly }: { model: DreamModel; cell: 
   const checks = model.ctx.checks.get(habit.id);
   const today = model.today;
   const doneToday = !!checks?.has(today);
-  const dueToday = isHabitDay(habit, today);
+  // 횟수 활동(주 2회)은 정한 요일이 없다: 이번 기간에 몇 번 했는지를 보여 준다
+  const counted = isCountHabit(habit) ? habit : null;
+  const cur = counted ? periodProgress(counted, checks, today, today) : null;
+  const dueToday = !counted && isHabitDay(habit, today);
   const w = habitWindow(habit, checks, today, today);
   const week = Array.from({ length: 7 }, (_, i) => addDaysKey(weekStartKey(today), i));
+  const showWeek = !counted || counted.period === "week";
 
   function flip() {
     toggle.mutate(
@@ -269,38 +274,80 @@ function HabitBody({ model, cell, color, readOnly }: { model: DreamModel; cell: 
         <CheckRow
           done={doneToday}
           color={color}
-          label={doneToday ? "오늘 했어요" : dueToday ? "오늘 체크하기" : "쉬는 요일이지만 체크하기"}
-          meta={`${habit.emoji ? `${habit.emoji} ` : ""}${weekdaysLabel(habit.weekdays)}`}
+          label={doneToday ? "오늘 했어요" : counted || dueToday ? "오늘 체크하기" : "쉬는 요일이지만 체크하기"}
+          meta={`${habit.emoji ? `${habit.emoji} ` : ""}${scheduleLabel(habit)}`}
           onClick={readOnly ? undefined : flip}
         />
       ) : (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-caption text-muted">지속활동을 쉬는 중이에요. 설정 &gt; 활동 관리에서 다시 시작할 수 있어요.</p>
       )}
       <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex gap-2" aria-label="이번 주">
-          {week.map((d) => {
-            const due = isHabitDay(habit, d) && d >= habit.started_at;
-            const done = checks?.has(d);
-            return (
-              <div key={d} className="flex flex-col items-center gap-1">
-                <span className={cn("text-micro", d === today ? "font-semibold text-foreground" : "text-subtle")}>
-                  {WEEKDAY_LABEL[new Date(d + "T00:00:00").getDay()]}
-                </span>
-                <span
-                  className={cn("size-2.5 rounded-full", !done && "bg-foreground/10")}
-                  style={done ? { background: color } : due ? { boxShadow: `inset 0 0 0 1.5px ${color}`, background: "transparent" } : undefined}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <div className="text-right">
-          <p className="text-heading font-semibold tabular leading-none">{w.due >= 4 ? `${Math.round((w.hit / w.due) * 100)}%` : `${w.hit}/${w.due}`}</p>
-          <p className="mt-1 text-micro text-subtle">
-            최근 4주 {w.hit}/{w.due}
-          </p>
-        </div>
+        {showWeek ? (
+          <div className="flex gap-2" aria-label="이번 주">
+            {week.map((d) => {
+              const due = !counted && isHabitDay(habit, d) && d >= habit.started_at;
+              const done = checks?.has(d);
+              return (
+                <div key={d} className="flex flex-col items-center gap-1">
+                  <span className={cn("text-micro", d === today ? "font-semibold text-foreground" : "text-subtle")}>
+                    {WEEKDAY_LABEL[new Date(d + "T00:00:00").getDay()]}
+                  </span>
+                  <span
+                    className={cn("size-2.5 rounded-full", !done && "bg-foreground/10")}
+                    style={done ? { background: color } : due ? { boxShadow: `inset 0 0 0 1.5px ${color}`, background: "transparent" } : undefined}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          cur && <PeriodPips count={cur.count} target={cur.target} name={cur.name} color={color} />
+        )}
+        {cur ? (
+          <div className="text-right">
+            <p className="text-heading font-semibold tabular leading-none" style={cur.met ? { color } : undefined}>
+              {cur.count}/{cur.target}
+            </p>
+            <p className="mt-1 text-micro text-subtle">
+              {cur.met ? `${cur.name} 채웠어요` : cur.name}
+              {cur.partial
+                ? ` · ${cur.note}`
+                : w.due
+                  ? ` · ${habitWindowLabel(habit)} ${Math.round((w.hit / w.due) * 100)}%`
+                  : ""}
+            </p>
+          </div>
+        ) : (
+          <div className="text-right">
+            <p className="text-heading font-semibold tabular leading-none">{w.due >= 4 ? `${Math.round((w.hit / w.due) * 100)}%` : `${w.hit}/${w.due}`}</p>
+            <p className="mt-1 text-micro text-subtle">
+              최근 4주 {w.hit}/{w.due}
+            </p>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** 횟수 활동(월·연)의 이번 기간: 목표만큼 점, 한 만큼 채운다. 점이 너무 많으면 막대로 */
+function PeriodPips({ count, target, name, color }: { count: number; target: number; name: string; color: string }) {
+  return (
+    <div className="min-w-0 space-y-1.5" aria-label={`${name} ${count}/${target}`}>
+      <p className="text-micro text-subtle">{name}</p>
+      {target <= 14 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from({ length: target }, (_, i) => (
+            <span
+              key={i}
+              className="size-2.5 rounded-full"
+              style={i < count ? { background: color } : { boxShadow: `inset 0 0 0 1.5px ${color}` }}
+            />
+          ))}
+        </div>
+      ) : (
+        <Bar value={Math.min(1, count / target)} color={color} className="h-1.5 w-32" />
+      )}
     </div>
   );
 }

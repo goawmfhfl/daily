@@ -26,11 +26,14 @@ import type { HabitRow } from "@/lib/types";
 import {
   useHabits,
   useHabitChecks,
+  useHabitChecksRange,
   useReorderHabits,
+  useToday,
   useToggleHabitCheck,
   useUpdateHabit,
 } from "@/lib/query/hooks";
 import { cn, isHabitDay, weekdayOf } from "@/lib/utils";
+import { isCountHabit, periodBounds, periodProgress, scheduleLabel } from "@/lib/habit-goal";
 import { WEEKDAY_LABEL } from "@/lib/constants";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
@@ -49,11 +52,35 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
   const reorder = useReorderHabits();
   const updateHabit = useUpdateHabit();
   const dreamLinks = useHabitDreamLinks();
+  const today = useToday() ?? dateKey;
 
   const all = React.useMemo(() => habitsQuery.data ?? [], [habitsQuery.data]);
   const active = React.useMemo(() => all.filter((h) => h.active), [all]);
-  // 오늘 요일에 해당하는 활동만
-  const habits = React.useMemo(() => active.filter((h) => isHabitDay(h, dateKey)), [active, dateKey]);
+  // 오늘 요일에 해당하는 활동 + 횟수 활동은 날마다
+  const habits = React.useMemo(
+    () => active.filter((h) => isCountHabit(h) || isHabitDay(h, dateKey)),
+    [active, dateKey],
+  );
+  // 횟수 활동의 그날이 든 주·달·해 체크를 한 번에 받는다
+  const range = React.useMemo(() => {
+    const bounds = habits.filter(isCountHabit).map((h) => periodBounds(h.period, dateKey));
+    if (!bounds.length) return null;
+    return {
+      from: bounds.reduce((m, b) => (b.start < m ? b.start : m), bounds[0].start),
+      to: bounds.reduce((m, b) => (b.end > m ? b.end : m), bounds[0].end),
+    };
+  }, [habits, dateKey]);
+  const periodQuery = useHabitChecksRange(range);
+  const progress = React.useMemo(() => {
+    const byHabit = new Map<string, string[]>();
+    for (const c of periodQuery.data ?? []) {
+      if (!c.done) continue;
+      byHabit.set(c.habit_id, [...(byHabit.get(c.habit_id) ?? []), c.entry_date]);
+    }
+    const out = new Map<string, ReturnType<typeof periodProgress>>();
+    for (const h of habits) if (isCountHabit(h)) out.set(h.id, periodProgress(h, byHabit.get(h.id), dateKey, today));
+    return out;
+  }, [habits, periodQuery.data, dateKey, today]);
   const dayLabel = WEEKDAY_LABEL[weekdayOf(dateKey)];
   const done = React.useMemo(
     () =>
@@ -107,7 +134,7 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
     });
   }
 
-  if (habitsQuery.isPending || checksQuery.isPending) {
+  if (habitsQuery.isPending || checksQuery.isPending || (range && periodQuery.isPending)) {
     return (
       <Card>
         <CardBody className="space-y-3">
@@ -125,7 +152,7 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
         title="오늘 이어간 활동"
         description={
           habits.length
-            ? `${dayLabel}요일 · ${habits.filter((h) => done.has(h.id)).length}/${habits.length} 완료`
+            ? `${dayLabel}요일 · ${habits.filter((h) => done.has(h.id) || progress.get(h.id)?.met).length}/${habits.length} 완료`
             : active.length
               ? `${dayLabel}요일`
               : "지속하고 싶은 활동을 등록하세요"
@@ -143,7 +170,7 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
       <CardBody className="pt-4">
         {active.length === 0 ? (
           <p className="text-caption text-muted">
-            예: 아침 산책, 영어 10분, 코딩 1시간. 설정에서 요일과 함께 추가할 수 있습니다.
+            예: 아침 산책, 영어 10분, 주 3회 운동. 설정에서 요일이나 횟수(주 2회 · 월 1회)와 함께 추가할 수 있습니다.
           </p>
         ) : habits.length === 0 ? (
           <p className="text-caption text-muted">오늘은 예정된 활동이 없어요. 쉬어 가는 날입니다.</p>
@@ -156,6 +183,7 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
                     key={h.id}
                     habit={h}
                     on={done.has(h.id)}
+                    period={progress.get(h.id)}
                     dream={dreamLinks.get(h.id)}
                     onToggle={() => toggle(h.id)}
                     onEmoji={(e) => setEmoji(h.id, e)}
@@ -173,12 +201,15 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
 function HabitItem({
   habit: h,
   on,
+  period,
   dream,
   onToggle,
   onEmoji,
 }: {
   habit: HabitRow;
   on: boolean;
+  /** 횟수 활동: 그날이 든 기간에 몇 번 했는지 */
+  period?: ReturnType<typeof periodProgress>;
   /** 이어진 만다라트 카테고리 */
   dream?: HabitDreamLink;
   onToggle: () => void;
@@ -232,8 +263,8 @@ function HabitItem({
 
       <EmojiPicker value={h.emoji} onChange={onEmoji} size="sm" />
 
-      {/* 이름이 먼저: 이어진 만다라트 카테고리는 이름 아래 작은 줄로 (이름을 줄이지 않게) */}
-      <div className={cn("flex min-w-0 flex-1 flex-col pl-1", dream ? "py-1" : "py-0")}>
+      {/* 이름이 먼저: 횟수 · 이어진 만다라트 카테고리는 이름 아래 작은 줄로 (이름을 줄이지 않게) */}
+      <div className={cn("flex min-w-0 flex-1 flex-col pl-1", dream || period ? "py-1" : "py-0")}>
         <button
           type="button"
           onClick={onToggle}
@@ -241,14 +272,45 @@ function HabitItem({
           aria-hidden
           className={cn(
             "w-full truncate text-left text-body",
-            dream ? "leading-snug" : "py-2",
+            dream || period ? "leading-snug" : "py-2",
             on && "text-muted line-through decoration-border-strong",
           )}
         >
           {h.name}
         </button>
-        {dream && <HabitDreamTag link={dream} className="self-start" />}
+        {(dream || period) && (
+          <div className="flex min-w-0 items-center gap-2">
+            {period && <PeriodCount habit={h} period={period} />}
+            {dream && <HabitDreamTag link={dream} className="min-w-0" />}
+          </div>
+        )}
       </div>
     </li>
+  );
+}
+
+/** 횟수 활동의 기간 진척: ●○ 이번 주 1/2. 다 채우면 표시가 바뀐다 */
+function PeriodCount({ habit, period }: { habit: HabitRow; period: ReturnType<typeof periodProgress> }) {
+  const pips = period.target <= 7;
+  return (
+    <span
+      className={cn("inline-flex shrink-0 items-center gap-1 text-micro tabular", period.met ? "font-medium text-accent" : "text-subtle")}
+      title={`${scheduleLabel(habit)} · ${period.label}${period.note ? ` (${period.note})` : ""}`}
+    >
+      {pips && (
+        <span className="flex gap-0.5" aria-hidden>
+          {Array.from({ length: period.target }, (_, i) => (
+            <span
+              key={i}
+              className={cn("size-1.5 rounded-full", i < period.count ? "bg-accent" : "bg-foreground/15")}
+            />
+          ))}
+        </span>
+      )}
+      {period.met ? <Check className="size-3" strokeWidth={3} aria-hidden /> : null}
+      <span>
+        {period.name} {period.count}/{period.target}
+      </span>
+    </span>
   );
 }

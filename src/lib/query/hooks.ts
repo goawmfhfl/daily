@@ -19,6 +19,7 @@ import type {
   EntryWithTags,
   HabitCheckRow,
   HabitRow,
+  HabitPeriod,
   ReportRow,
   TagSuggestion,
   BriefResponse,
@@ -160,6 +161,15 @@ export function useHabitChecks(today: string | null) {
     queryKey: qk.habitChecks(w?.from ?? "", w?.to ?? ""),
     queryFn: () => fetchers.habitChecks(w!.from, w!.to),
     enabled: !!w,
+  });
+}
+
+/** 정한 구간의 체크 (횟수 활동의 이번 주·달·해). null 이면 받지 않는다 */
+export function useHabitChecksRange(range: { from: string; to: string } | null) {
+  return useQuery({
+    queryKey: qk.habitChecks(range?.from ?? "", range?.to ?? ""),
+    queryFn: () => fetchers.habitChecks(range!.from, range!.to),
+    enabled: !!range,
   });
 }
 
@@ -537,7 +547,13 @@ export function useToggleHabitCheck() {
 export function useCreateHabit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; weekdays?: number[]; emoji?: string | null }) =>
+    mutationFn: (body: {
+      name: string;
+      weekdays?: number[];
+      emoji?: string | null;
+      period?: HabitPeriod | null;
+      target?: number | null;
+    }) =>
       api<{ habit: HabitRow }>("/api/habits", { method: "POST", body }),
     onSuccess: ({ habit }) =>
       qc.setQueryData<HabitRow[]>(qk.habits, (list) => (list ? [...list, habit] : list)),
@@ -557,6 +573,9 @@ export function useUpdateHabit() {
       started_at?: string;
       weekdays?: number[];
       emoji?: string | null;
+      /** null 이면 요일 활동으로 */
+      period?: HabitPeriod | null;
+      target?: number | null;
     }) =>
       api<{ habit: HabitRow }>(`/api/habits/${id}`, { method: "PATCH", body }),
     onSuccess: ({ habit }) => {

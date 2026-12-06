@@ -103,7 +103,7 @@ function Progress({ model }: { model: DreamModel }) {
           label="반복 칸 지킨 날"
           value={sum.habitDue ? Math.round((sum.habitHit / sum.habitDue) * 100) : "–"}
           unit={sum.habitDue ? "%" : undefined}
-          hint={sum.habitDue ? `해야 한 ${sum.habitDue}일 중 ${sum.habitHit}일` : "반복 칸이 없어요"}
+          hint={sum.habitDue ? `해야 한 ${sum.habitDue}번 중 ${sum.habitHit}번` : "반복 칸이 없어요"}
         />
         <StatTile label="끝낸 한 번 칸" value={sum.tasksDone.length} unit="개" />
         <StatTile label="움직인 날" value={sum.activeDays} unit="일" hint="어느 카테고리든 체크·끝냄·값을 적은 날" />

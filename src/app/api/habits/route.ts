@@ -2,13 +2,17 @@ import { z } from "zod";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { todayKey } from "@/lib/utils";
 import { fetchHabits } from "@/lib/data";
+import { FREQUENCY_ERROR, Weekdays, frequencyColumns, frequencyFields, validFrequency } from "@/lib/habit-schema";
 
-const Body = z.object({
-  name: z.string().trim().min(1).max(60),
-  started_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).transform((a) => [...new Set(a)].sort()).optional(),
-  emoji: z.string().trim().min(1).max(16).nullable().optional(),
-});
+const Body = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    started_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    weekdays: Weekdays.optional(),
+    emoji: z.string().trim().min(1).max(16).nullable().optional(),
+    ...frequencyFields,
+  })
+  .refine(validFrequency, { message: FREQUENCY_ERROR });
 
 export const GET = handler(async () => {
   const { supabase } = await requireUser();
@@ -18,7 +22,9 @@ export const GET = handler(async () => {
 export const POST = handler(async (req) => {
   const { supabase, user } = await requireUser();
   const parsed = Body.safeParse(await req.json());
-  if (!parsed.success) return fail("활동 이름을 입력하세요.");
+  if (!parsed.success) {
+    return fail(parsed.error.issues.some((i) => i.path[0] === "name") ? "활동 이름을 입력하세요." : FREQUENCY_ERROR);
+  }
   // 새 활동은 맨 뒤에
   const { data: last } = await supabase
     .from("habits")
@@ -34,6 +40,7 @@ export const POST = handler(async (req) => {
       started_at: parsed.data.started_at ?? todayKey(),
       ...(parsed.data.weekdays ? { weekdays: parsed.data.weekdays } : {}),
       ...(parsed.data.emoji ? { emoji: parsed.data.emoji } : {}),
+      ...frequencyColumns(parsed.data),
       sort_order: (last?.sort_order ?? -1) + 1,
     })
     .select("*")

@@ -1,4 +1,5 @@
-import { habitDaysBetween, weekdaysLabel } from "@/lib/utils";
+import { habitDaysBetween } from "@/lib/utils";
+import { countBetween, habitTally, isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import { parseISO } from "date-fns";
 import { metricsSummary, seoulHour, WEEKDAY_KO, type ReportMetrics } from "@/lib/report-metrics";
 import { zodTextFormat } from "openai/helpers/zod";
@@ -75,13 +76,21 @@ function habitSummary(
 ) {
   if (!habits.length) return "등록된 지속 활동 없음.";
   // 분모는 그 활동을 하기로 한 요일만 센다 (예: 평일 활동이면 주말은 제외)
+  // 횟수 활동(주 2회)은 기간마다 목표 횟수: 끝난 기간은 목표만큼, 진행 중인 기간은 채웠을 때만
   return habits
     .map((h) => {
+      if (isCountHabit(h)) {
+        const dates = new Set(checks.filter((c) => c.habit_id === h.id && c.done).map((c) => c.entry_date));
+        const { due, hit } = habitTally(h, dates, periodStart, periodEnd);
+        const did = countBetween(dates, h.started_at > periodStart ? h.started_at : periodStart, periodEnd);
+        const rate = due ? `${hit}/${due}회 (${Math.round((hit / due) * 100)}%)` : `기간이 아직 진행 중, ${did}회 함`;
+        return `- ${h.name} (${scheduleLabel(h)}): ${rate}${h.active ? "" : " [중단됨]"}`;
+      }
       const start = h.started_at > periodStart ? h.started_at : periodStart;
       const due = new Set(habitDaysBetween(h, start, periodEnd));
       const days = Math.max(1, due.size);
       const done = checks.filter((c) => c.habit_id === h.id && c.done && due.has(c.entry_date)).length;
-      return `- ${h.name} (${weekdaysLabel(h.weekdays)}): ${done}/${days}일 (${Math.round((done / days) * 100)}%)${h.active ? "" : " [중단됨]"}`;
+      return `- ${h.name} (${scheduleLabel(h)}): ${done}/${days}일 (${Math.round((done / days) * 100)}%)${h.active ? "" : " [중단됨]"}`;
     })
     .join("\n");
 }

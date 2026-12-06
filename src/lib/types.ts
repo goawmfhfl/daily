@@ -32,14 +32,19 @@ export interface EntryWithTags extends EntryRow {
   entry_tags: EntryTagRow[];
 }
 
+export type HabitPeriod = "week" | "month" | "year";
+
 export interface HabitRow {
   id: string;
   user_id: string;
   name: string;
   started_at: string;
   active: boolean;
-  /** 해야 하는 요일 (0=일 … 6=토) */
+  /** 해야 하는 요일 (0=일 … 6=토). 횟수 활동이면 쓰지 않는다 */
   weekdays: number[];
+  /** 횟수 활동: 기간마다 target 번 (주 2회 · 월 1회). 둘 다 null 이면 요일 활동 */
+  period: HabitPeriod | null;
+  target: number | null;
   /** 보여 주는 순서 (작을수록 위) */
   sort_order: number;
   emoji: string | null;

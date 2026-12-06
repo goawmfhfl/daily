@@ -132,7 +132,7 @@ function Summary({ sum, isCurrent, readOnly }: { sum: DreamPeriodSummary; isCurr
       </p>
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-muted">
         <span>
-          반복 칸 <b className="font-semibold text-foreground tabular">{sum.habitHit}</b>/{sum.habitDue}일
+          반복 칸 <b className="font-semibold text-foreground tabular">{sum.habitHit}</b>/{sum.habitDue}번
         </span>
         <span>
           끝낸 한 번 칸 <b className="font-semibold text-foreground tabular">{sum.tasksDone.length}</b>개

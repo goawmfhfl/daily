@@ -6,6 +6,7 @@ import { qk } from "./keys";
 import { fetchers, yearWindow } from "./hooks";
 import type {
   DreamBoardRow,
+  HabitPeriod,
   DreamCategoryRow,
   DreamCellKind,
   DreamCellRow,
@@ -183,7 +184,7 @@ export function useRestoreCell() {
 /* ───────── 칸 ───────── */
 
 export type HabitLinkInput =
-  | { mode: "new"; weekdays: number[]; emoji?: string | null }
+  | { mode: "new"; weekdays: number[]; emoji?: string | null; period?: HabitPeriod | null; target?: number | null }
   | { mode: "link"; habit_id: string }
   | { mode: "unlink" };
 
