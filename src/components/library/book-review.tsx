@@ -81,7 +81,7 @@ function ReviewEditor({ book }: { book: BookRow }) {
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="독후감"
+        title={<span className="font-serif font-bold">독후감</span>}
         description="이 책을 읽고 무엇이 남았는지 내 말로 적어 둡니다."
         action={<SaveBadge state={state} onRetry={flush} />}
       />
@@ -95,7 +95,7 @@ function ReviewEditor({ book }: { book: BookRow }) {
           placeholder={
             "인상 깊었던 장면, 읽기 전과 달라진 생각, 내 삶과 닮은 부분을 자유롭게 적어 보세요.\n\n멈추면 저절로 저장됩니다."
           }
-          className="min-h-[320px] text-[1.0625rem] leading-[1.8]"
+          className="paper-lines min-h-[320px] font-serif text-[1.0625rem] [--line:1.9em]"
         />
         <p className="mt-2 text-right text-micro tabular text-subtle">{length > 0 ? `${length.toLocaleString()}자` : ""}</p>
       </CardBody>
@@ -226,7 +226,7 @@ function InsightBody({ book }: { book: BookRow }) {
   const insight = book.insight!;
   return (
     <div className="space-y-5 animate-fade-in">
-      <p className="text-heading font-semibold leading-snug text-foreground">{insight.headline}</p>
+      <p className="font-serif text-heading font-bold leading-snug text-foreground">{insight.headline}</p>
       {insight.themes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {insight.themes.map((t) => (
@@ -243,7 +243,7 @@ function InsightBody({ book }: { book: BookRow }) {
               <span className="text-micro font-bold tabular text-accent">{String(i + 1).padStart(2, "0")}</span>
               {it.title}
             </p>
-            <blockquote className="whitespace-pre-line border-l-2 border-border-strong pl-3 text-caption leading-relaxed text-muted">
+            <blockquote className="whitespace-pre-line border-l-2 border-border-strong pl-3 font-serif text-caption leading-[1.8] text-muted">
               {it.quote}
               {it.page && <span className="ml-1.5 text-micro text-subtle">p.{it.page.replace(/^p\.?\s*/i, "")}</span>}
             </blockquote>
