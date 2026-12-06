@@ -5,7 +5,7 @@
 **핵심**: 기록마다 "무엇 때문에 그 감정을 느꼈는지"(요인)를 한 번 뽑아 **쌓아 둔다**. 주·월 숫자와 흐름은 코드가 세고, AI는 두 가지만 한다. 기록을 읽고 요인을 뽑는 일, 그리고 주·월 이야기를 짧게 쓰는 일이다.
 
 **2026-12-06 — 대시보드로 합침**: 타임라인 탭을 없애고 이 화면 전체를 대시보드의 "시간에 따른 나" 구역으로 옮겼다 (`src/components/timeline/timeline-section.tsx`, 최근 감정 흐름 바로 아래). 기간·거르기 검색어(`p`·`s`·`e`·`f`)는 그대로 `/dashboard?…` 에 남고, 요인 상세는 `/dashboard/factors/[id]`. 예전 `/timeline` · `/timeline/factors/[id]` 주소는 넘겨 준다 (`next.config.ts`). 기록 공간 탭은 쓰기 · 대시보드 · 리포트 · 기록 목록.
-대시보드의 '감정 분포'(주간 감정 요인 AI, `emotion_insights`)와 '스트레스·평온 상위 요인'(30일 요인 AI, `factor_insights`) 카드는 화면·API(`/api/emotion-insights`·`/api/factor-insights`)·AI 함수·타입·캐시 키까지 모두 지웠다. 아래 본문에서 두 카드를 말하는 곳은 지난 기록이다.
+대시보드의 '감정 분포'(주간 감정 요인 AI, `emotion_insights`)와 '스트레스·평온 상위 요인'(30일 요인 AI, `factor_insights`) 카드는 화면·API(`/api/emotion-insights`·`/api/factor-insights`)·AI 함수·타입·캐시 키까지 모두 지웠고, 배포가 올라간 뒤 두 테이블도 지웠다 (`0022_drop_ai_insight_tables.sql`). 아래 본문에서 두 카드를 말하는 곳은 지난 기록이다.
 
 ## 구현 현황 (2026-12-05)
 
