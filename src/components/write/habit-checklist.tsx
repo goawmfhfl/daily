@@ -38,6 +38,18 @@ import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { useToast } from "@/components/ui/toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HabitDreamTag, useHabitDreamLinks, type HabitDreamLink } from "@/components/dream/habit-link";
+import {
+  NoteAddButton,
+  NoteComposer,
+  NoteLine,
+  NotesLink,
+  lastNotesBefore,
+  notesOn,
+  storedNoteIds,
+  useCheckNotes,
+  type CheckNotes,
+  type LastNote,
+} from "./check-note";
 
 /** 위아래로만 끌리게 */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -67,6 +79,11 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
       ),
     [checksQuery.data, dateKey],
   );
+  // 체크하고 남긴 메모 · 지난 메모 (같은 30일 체크 캐시에서)
+  const notes = React.useMemo(() => notesOn(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
+  const stored = React.useMemo(() => storedNoteIds(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
+  const lastNotes = React.useMemo(() => lastNotesBefore(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
+  const note = useCheckNotes(dateKey, notes);
 
   const sensors = useSensors(
     // 살짝 움직여야 끌기 시작 (손잡이를 눌렀다 떼는 건 무시)
@@ -77,9 +94,13 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
   );
 
   function toggle(habitId: string) {
+    const on = !done.has(habitId);
+    // 체크하면 그 아래 메모 칸을 연다 (이미 남긴 메모가 있으면 그대로 보여 준다)
+    if (on && !stored.has(habitId)) note.open(habitId);
+    if (!on) note.dismiss(habitId);
     // 캐시를 먼저 바꾸고(낙관적 업데이트) 실패하면 되돌린다
     toggleCheck.mutate(
-      { habit_id: habitId, entry_date: dateKey, done: !done.has(habitId) },
+      { habit_id: habitId, entry_date: dateKey, done: on },
       {
         onError: (e) =>
           toast.push({ tone: "error", title: "체크를 저장하지 못했습니다", description: e.message }),
@@ -137,13 +158,16 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
               : "지속하고 싶은 활동을 등록하세요"
         }
         action={
-          <Link
-            href="/settings#habits"
-            className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
-            aria-label="활동 관리"
-          >
-            <Plus className="size-4" />
-          </Link>
+          <div className="flex items-center">
+            <NotesLink />
+            <Link
+              href="/settings#habits"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
+              aria-label="활동 관리"
+            >
+              <Plus className="size-4" />
+            </Link>
+          </div>
         }
       />
       <CardBody className="pt-4">
@@ -163,6 +187,9 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
                     habit={h}
                     on={done.has(h.id)}
                     dream={dreamLinks.get(h.id)}
+                    note={notes.get(h.id)}
+                    last={lastNotes.get(h.id)}
+                    notes={note}
                     onToggle={() => toggle(h.id)}
                     onEmoji={(e) => setEmoji(h.id, e)}
                   />
@@ -180,6 +207,9 @@ function HabitItem({
   habit: h,
   on,
   dream,
+  note,
+  last,
+  notes,
   onToggle,
   onEmoji,
 }: {
@@ -187,74 +217,107 @@ function HabitItem({
   on: boolean;
   /** 이어진 만다라트 카테고리 */
   dream?: HabitDreamLink;
+  /** 그날 남긴 메모 */
+  note?: string;
+  /** 지난 메모 */
+  last?: LastNote;
+  notes: CheckNotes;
   onToggle: () => void;
   onEmoji: (emoji: string | null) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: h.id,
   });
+  const composing = notes.openId === h.id;
+  const showNote = on && !!note && !composing;
+  const sub = !!dream || showNote;
 
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "group relative flex items-center gap-1 rounded-md pr-1.5 transition-[background-color,box-shadow]",
-        isDragging ? "z-10 bg-surface shadow-md ring-1 ring-border" : "hover:bg-surface-2",
+        "group relative rounded-md transition-[background-color,box-shadow]",
+        isDragging ? "z-10 bg-surface shadow-md ring-1 ring-border" : !composing && "hover:bg-surface-2",
       )}
     >
-      {/* 손잡이: 끌어서 순서 바꾸기 */}
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`${h.name} 순서 바꾸기`}
-        className={cn(
-          "flex h-9 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-subtle transition-opacity active:cursor-grabbing",
-          "opacity-40 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60",
-          isDragging && "opacity-100",
-        )}
-      >
-        <GripVertical className="size-3.5" />
-      </button>
-
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={on}
-        aria-label={`${h.name} ${on ? "완료 취소" : "완료"}`}
-        className="flex h-9 shrink-0 items-center px-1"
-      >
-        <span
+      <div className="flex items-center gap-1 pr-1.5">
+        {/* 손잡이: 끌어서 순서 바꾸기 */}
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`${h.name} 순서 바꾸기`}
           className={cn(
-            "flex size-5 items-center justify-center rounded-[6px] border transition-colors",
-            on ? "border-transparent bg-accent text-accent-foreground" : "border-border-strong bg-surface",
+            "flex h-9 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-subtle transition-opacity active:cursor-grabbing",
+            "opacity-40 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60",
+            isDragging && "opacity-100",
           )}
         >
-          {on && <Check className="size-3.5" strokeWidth={3} />}
-        </span>
-      </button>
+          <GripVertical className="size-3.5" />
+        </button>
 
-      <EmojiPicker value={h.emoji} onChange={onEmoji} size="sm" />
-
-      {/* 이름이 먼저: 이어진 만다라트 카테고리는 이름 아래 작은 줄로 (이름을 줄이지 않게) */}
-      <div className={cn("flex min-w-0 flex-1 flex-col pl-1", dream ? "py-1" : "py-0")}>
         <button
           type="button"
           onClick={onToggle}
-          tabIndex={-1}
-          aria-hidden
-          className={cn(
-            "w-full truncate text-left text-body",
-            dream ? "leading-snug" : "py-2",
-            on && "text-muted line-through decoration-border-strong",
-          )}
+          aria-pressed={on}
+          aria-label={`${h.name} ${on ? "완료 취소" : "완료"}`}
+          className="flex h-9 shrink-0 items-center px-1"
         >
-          {h.name}
+          <span
+            className={cn(
+              "flex size-5 items-center justify-center rounded-[6px] border transition-colors",
+              on ? "border-transparent bg-accent text-accent-foreground" : "border-border-strong bg-surface",
+            )}
+          >
+            {on && <Check className="size-3.5" strokeWidth={3} />}
+          </span>
         </button>
-        {dream && <HabitDreamTag link={dream} className="self-start" />}
+
+        <EmojiPicker value={h.emoji} onChange={onEmoji} size="sm" />
+
+        {/* 이름이 먼저: 이어진 만다라트 카테고리 · 남긴 메모는 이름 아래 작은 줄로 (이름을 줄이지 않게) */}
+        <div className={cn("flex min-w-0 flex-1 flex-col pl-1", showNote ? "gap-0.5 py-1.5" : dream ? "py-1" : "py-0")}>
+          <button
+            type="button"
+            onClick={onToggle}
+            tabIndex={-1}
+            aria-hidden
+            className={cn(
+              "w-full truncate text-left text-body",
+              sub ? "leading-snug" : "py-2",
+              on && "text-muted line-through decoration-border-strong",
+            )}
+          >
+            {h.name}
+          </button>
+          {dream && <HabitDreamTag link={dream} className="self-start" />}
+          {showNote && <NoteLine note={note} onEdit={() => notes.open(h.id)} />}
+        </div>
+
+        {/* 체크했는데 메모가 없으면 다시 열 수 있게 */}
+        {on && !note && !composing && (
+          <NoteAddButton
+            name={h.name}
+            onClick={() => notes.open(h.id)}
+            className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+          />
+        )}
       </div>
+
+      {composing && (
+        <NoteComposer
+          key={`${h.id}:${note ?? ""}`}
+          name={h.name}
+          initial={note}
+          last={last}
+          onDraft={(t) => notes.onDraft(h.id, t)}
+          onSubmit={(t) => notes.submit(h.id, t)}
+          onClose={notes.close}
+          className="mb-2 ml-6 mr-1 mt-0.5"
+        />
+      )}
     </li>
   );
 }

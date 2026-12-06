@@ -16,6 +16,10 @@ export const qk = {
   semantic: (q: string) => ["entries", "semantic", q] as const,
   habits: ["habits"] as const,
   habitChecks: (from: string, to: string) => ["habit-checks", from, to] as const,
+  /** 활동 메모: 체크하고 남긴 메모 전체 (모아 보기) */
+  habitNotes: ["habit-notes"] as const,
+  /** 메모 돌아보기 (AI): "all" 또는 활동 id 별 */
+  habitNoteInsight: (scope: string) => ["habit-note-insight", scope] as const,
   reports: ["reports"] as const,
   report: (id: string) => ["reports", "detail", id] as const,
   /** 어제의 나: 기기 기준 오늘 날짜별 */

@@ -16,6 +16,8 @@ export const DELETE = handler(async () => {
     supabase.from("factor_entities").delete().eq("user_id", user.id),
     // 꿈 만다라트: 카테고리·칸·칸 기록·돌아보기·요인 잇기는 판 삭제 시 cascade
     supabase.from("dream_boards").delete().eq("user_id", user.id),
+    // 활동 메모는 체크와 함께 cascade, 메모 돌아보기는 "전체" 정리가 활동에 묶이지 않아 따로
+    supabase.from("habit_note_insights").delete().eq("user_id", user.id),
     supabase.from("habits").delete().eq("user_id", user.id),
     supabase.from("experiences").delete().eq("user_id", user.id),
     supabase.from("zh_vocab").delete().eq("user_id", user.id),

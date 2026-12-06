@@ -40,6 +40,7 @@ import type {
   PeriodInsightResponse,
   PeriodKind,
   DreamData,
+  HabitNoteInsightResponse,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
@@ -86,6 +87,7 @@ export const fetchers = {
     api<{ checks: HabitCheckRow[] }>(
       `/api/habit-checks?from=${from}&to=${to}`,
     ).then((r) => r.checks),
+  habitNotes: () => api<{ notes: HabitCheckRow[] }>("/api/habit-notes").then((r) => r.notes),
   reports: () => api<{ reports: ReportRow[] }>("/api/reports").then((r) => r.reports),
   report: (id: string) => api<{ report: ReportRow }>(`/api/reports/${id}`).then((r) => r.report),
   zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
@@ -168,6 +170,30 @@ export function useHabitChecksRange(range: { from: string; to: string } | null) 
     queryKey: qk.habitChecks(range?.from ?? "", range?.to ?? ""),
     queryFn: () => fetchers.habitChecks(range!.from, range!.to),
     enabled: !!range,
+  });
+}
+
+/** 활동 메모 전체 (체크한 날 메모만, 최근부터) */
+export function useHabitNotes() {
+  return useQuery({ queryKey: qk.habitNotes, queryFn: fetchers.habitNotes });
+}
+
+/** 메모 돌아보기: 저장된 것만 조회 (쓰는 건 useGenerateHabitNoteInsight) */
+export function useHabitNoteInsight(scope: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.habitNoteInsight(scope),
+    queryFn: () => api<HabitNoteInsightResponse>(`/api/habit-notes/insight?scope=${scope}`),
+    enabled,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useGenerateHabitNoteInsight() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (scope: string) =>
+      api<HabitNoteInsightResponse>("/api/habit-notes/insight", { method: "POST", body: { scope } }),
+    onSuccess: (res, scope) => qc.setQueryData(qk.habitNoteInsight(scope), res),
   });
 }
 
@@ -346,6 +372,9 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
     p(qk.reports, fetchers.reports);
     p(qk.entryFactors, fetchers.entryFactors);
+  } else if (under("/notes")) {
+    p(qk.habitNotes, fetchers.habitNotes);
+    p(qk.habits, fetchers.habits);
   } else if (under("/reports")) {
     p(qk.entries, fetchers.entries);
     p(qk.reports, fetchers.reports);
@@ -498,20 +527,109 @@ export function useToggleHabitCheck() {
         qc.setQueryData<HabitCheckRow[]>(key, (list = []) => {
           const existing = list.find((c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date);
           const rest = list.filter((c) => !(c.habit_id === body.habit_id && c.entry_date === body.entry_date));
-          return [
-            ...rest,
-            {
-              id: existing?.id ?? `optimistic-${body.habit_id}-${body.entry_date}`,
-              user_id: existing?.user_id ?? "",
-              ...body,
-            },
-          ];
+          // 메모는 그대로 둔다 (체크를 풀면 숨었다가 다시 체크하면 돌아온다)
+          return [...rest, { ...blankCheck(body), ...existing, ...body }];
         });
       }
-      return { prev: touched };
+      // 모아 보기: 메모가 있던 체크는 함께 숨기거나 되살린다
+      const notes = qc.getQueryData<HabitCheckRow[]>(qk.habitNotes);
+      if (notes) {
+        const hidden = hiddenNotes.get(noteKey(body));
+        if (!body.done) {
+          const row = notes.find((c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date);
+          if (row) {
+            hiddenNotes.set(noteKey(body), row);
+            qc.setQueryData<HabitCheckRow[]>(qk.habitNotes, sortNotes(notes.filter((c) => c !== row)));
+          }
+        } else if (hidden) {
+          hiddenNotes.delete(noteKey(body));
+          qc.setQueryData<HabitCheckRow[]>(qk.habitNotes, sortNotes([...notes, { ...hidden, done: true }]));
+        }
+      }
+      return { prev: touched, notes };
     },
     onError: (_e, _body, ctx) => {
       for (const [key, data] of ctx?.prev ?? []) qc.setQueryData(key, data);
+      if (ctx?.notes) qc.setQueryData(qk.habitNotes, ctx.notes);
+    },
+    onSuccess: (_res, body) => {
+      // 모아 보기 캐시에 없던 메모가 다시 체크로 돌아올 수 있어 다음에 다시 받는다
+      if (body.done) void qc.invalidateQueries({ queryKey: qk.habitNotes, refetchType: "none" });
+      void qc.invalidateQueries({ queryKey: ["habit-note-insight"], refetchType: "none" });
+    },
+  });
+}
+
+/** 체크를 풀어 모아 보기에서 잠시 숨긴 메모 (다시 체크하면 바로 되돌린다) */
+const hiddenNotes = new Map<string, HabitCheckRow>();
+const noteKey = (c: { habit_id: string; entry_date: string }) => `${c.habit_id}|${c.entry_date}`;
+
+function blankCheck(c: { habit_id: string; entry_date: string }): HabitCheckRow {
+  return {
+    id: `optimistic-${c.habit_id}-${c.entry_date}`,
+    user_id: "",
+    habit_id: c.habit_id,
+    entry_date: c.entry_date,
+    done: true,
+    note: null,
+    noted_at: null,
+  };
+}
+
+/** 최근 날짜부터, 같은 날이면 최근에 고친 것부터 */
+function sortNotes(list: HabitCheckRow[]) {
+  return [...list].sort((a, b) =>
+    a.entry_date !== b.entry_date ? (a.entry_date < b.entry_date ? 1 : -1) : (b.noted_at ?? "").localeCompare(a.noted_at ?? ""),
+  );
+}
+
+/**
+ * 체크하고 남기는 한 줄 메모. 메모를 남기면 그날은 체크한 것으로 둔다.
+ * 빈 글이면 메모를 지운다. 체크 캐시(30일·1년)와 모아 보기 캐시를 함께 바꾸고, 실패하면 되돌린다.
+ */
+export function useSaveHabitNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { habit_id: string; entry_date: string; note: string }) =>
+      api("/api/habit-checks", { method: "PUT", body: { ...body, done: true } }),
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: ["habit-checks"] });
+      await qc.cancelQueries({ queryKey: qk.habitNotes });
+      const text = body.note.trim();
+      const patch = { done: true, note: text || null, noted_at: text ? new Date().toISOString() : null };
+      const same = (c: HabitCheckRow) => c.habit_id === body.habit_id && c.entry_date === body.entry_date;
+
+      const touched = qc.getQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }).filter(([key]) => {
+        const [, from, to] = key as readonly string[];
+        return from <= body.entry_date && body.entry_date <= to;
+      });
+      let base: HabitCheckRow | undefined;
+      for (const [key] of touched) {
+        qc.setQueryData<HabitCheckRow[]>(key, (list = []) => {
+          const existing = list.find(same);
+          base ??= existing;
+          return [...list.filter((c) => !same(c)), { ...blankCheck(body), ...existing, ...patch }];
+        });
+      }
+      const notes = qc.getQueryData<HabitCheckRow[]>(qk.habitNotes);
+      if (notes) {
+        const existing = notes.find(same);
+        const rest = notes.filter((c) => !same(c));
+        qc.setQueryData<HabitCheckRow[]>(
+          qk.habitNotes,
+          text ? sortNotes([...rest, { ...blankCheck(body), ...(existing ?? base), ...patch }]) : rest,
+        );
+      }
+      hiddenNotes.delete(noteKey(body));
+      return { prev: touched, notes };
+    },
+    onError: (_e, _body, ctx) => {
+      for (const [key, data] of ctx?.prev ?? []) qc.setQueryData(key, data);
+      if (ctx?.notes) qc.setQueryData(qk.habitNotes, ctx.notes);
+    },
+    onSuccess: () => {
+      // 돌아보기의 "새 메모 n개"를 다시 센다 (화면에 있으면 바로, 아니면 다음에)
+      void qc.invalidateQueries({ queryKey: ["habit-note-insight"] });
     },
   });
 }
@@ -568,6 +686,10 @@ export function useDeleteHabit() {
       qc.setQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }, (list) =>
         list?.filter((c) => c.habit_id !== id),
       );
+      // 메모도 체크와 함께 지워진다 (그 활동 돌아보기도 cascade)
+      qc.setQueryData<HabitCheckRow[]>(qk.habitNotes, (list) => list?.filter((c) => c.habit_id !== id));
+      qc.removeQueries({ queryKey: qk.habitNoteInsight(id) });
+      void qc.invalidateQueries({ queryKey: qk.habitNoteInsight("all"), refetchType: "none" });
       // 이어진 만다라트 칸은 남고 활동 연결만 풀린다 (habit_id → null)
       qc.setQueryData<DreamData>(qk.dream, (d) =>
         d ? { ...d, cells: d.cells.map((c) => (c.habit_id === id ? { ...c, habit_id: null } : c)) } : d,
@@ -596,6 +718,8 @@ export function useWipeAccount() {
       qc.setQueryData(qk.reports, []);
       qc.setQueryData(qk.habits, []);
       qc.setQueriesData({ queryKey: ["habit-checks"] }, []);
+      qc.setQueryData(qk.habitNotes, []);
+      qc.removeQueries({ queryKey: ["habit-note-insight"] });
       qc.removeQueries({ queryKey: ["entries", "detail"] });
       qc.removeQueries({ queryKey: ["entries", "semantic"] });
       qc.removeQueries({ queryKey: ["reports", "detail"] });

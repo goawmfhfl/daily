@@ -3,7 +3,7 @@ import { handler, requireUser } from "@/lib/api-server";
 /** GET /api/export — 내 데이터 전체를 JSON 으로 내려받기 */
 export const GET = handler(async () => {
   const { supabase, user } = await requireUser();
-  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong, books, bookNotes, factorEntities, entryFactors, periodInsights, dreamBoards, dreamCategories, dreamCells, dreamLogs, dreamReviews, dreamCellFactors] = await Promise.all([
+  const [entries, tags, habits, checks, reports, evidence, zhPhrases, zhTranslations, zhVocab, hskSets, hskAttempts, hskWrong, books, bookNotes, factorEntities, entryFactors, periodInsights, dreamBoards, dreamCategories, dreamCells, dreamLogs, dreamReviews, dreamCellFactors, habitNoteInsights] = await Promise.all([
     supabase.from("entries").select("*").order("entry_date"),
     supabase.from("entry_tags").select("*"),
     supabase.from("habits").select("*"),
@@ -27,6 +27,7 @@ export const GET = handler(async () => {
     supabase.from("dream_logs").select("*").order("log_date"),
     supabase.from("dream_reviews").select("*").order("period_start"),
     supabase.from("dream_cell_factors").select("*"),
+    supabase.from("habit_note_insights").select("*").order("created_at"),
   ]);
   const payload = {
     exported_at: new Date().toISOString(),
@@ -35,6 +36,7 @@ export const GET = handler(async () => {
     entry_tags: tags.data ?? [],
     habits: habits.data ?? [],
     habit_checks: checks.data ?? [],
+    habit_note_insights: habitNoteInsights.data ?? [],
     reports: reports.data ?? [],
     report_evidence: evidence.data ?? [],
     zh_phrases: zhPhrases.data ?? [],

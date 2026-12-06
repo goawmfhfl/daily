@@ -5,13 +5,25 @@ import Link from "next/link";
 import { Check, Settings2 } from "lucide-react";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import type { HabitPeriod, HabitRow } from "@/lib/types";
-import { useHabits, useHabitChecksRange, useToday, useToggleHabitCheck } from "@/lib/query/hooks";
+import { useHabits, useHabitChecks, useHabitChecksRange, useToday, useToggleHabitCheck } from "@/lib/query/hooks";
 import { HABIT_PERIODS, isCountHabit, periodBounds, periodProgress } from "@/lib/habit-goal";
 import { cn, formatDateKo } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { HabitDreamTag, useHabitDreamLinks, type HabitDreamLink } from "@/components/dream/habit-link";
+import {
+  NoteAddButton,
+  NoteComposer,
+  NoteLine,
+  NotesLink,
+  lastNotesBefore,
+  notesOn,
+  storedNoteIds,
+  useCheckNotes,
+  type CheckNotes,
+  type LastNote,
+} from "./check-note";
 
 type Progress = ReturnType<typeof periodProgress>;
 type Goal = HabitRow & { period: HabitPeriod; target: number };
@@ -41,6 +53,12 @@ export function HabitGoals({ dateKey }: { dateKey: string }) {
     };
   }, [goals, dateKey]);
   const checksQuery = useHabitChecksRange(range);
+  // 메모 · 지난 메모는 "오늘 이어간 활동"과 같은 30일 체크 캐시에서 (따로 요청하지 않는다)
+  const recentQuery = useHabitChecks(dateKey);
+  const notes = React.useMemo(() => notesOn(recentQuery.data, dateKey), [recentQuery.data, dateKey]);
+  const stored = React.useMemo(() => storedNoteIds(recentQuery.data, dateKey), [recentQuery.data, dateKey]);
+  const lastNotes = React.useMemo(() => lastNotesBefore(recentQuery.data, dateKey), [recentQuery.data, dateKey]);
+  const note = useCheckNotes(dateKey, notes);
 
   const byHabit = React.useMemo(() => {
     const m = new Map<string, string[]>();
@@ -78,6 +96,9 @@ export function HabitGoals({ dateKey }: { dateKey: string }) {
   const met = all.filter((x) => x.p.met).length;
 
   function flip(habit: Goal, on: boolean) {
+    // 체크하면 그 아래 메모 칸을 연다
+    if (!on && !stored.has(habit.id)) note.open(habit.id);
+    if (on) note.dismiss(habit.id);
     toggle.mutate(
       { habit_id: habit.id, entry_date: dateKey, done: !on },
       { onError: (e) => toast.push({ tone: "error", title: "체크를 저장하지 못했습니다", description: e.message }) },
@@ -90,13 +111,16 @@ export function HabitGoals({ dateKey }: { dateKey: string }) {
         title="횟수로 채우는 목표"
         description={met === all.length ? `${all.length}개 모두 채웠어요` : `${all.length}개 중 ${met}개 채움 · 한 날 체크하면 한 번`}
         action={
-          <Link
-            href="/settings#habits"
-            className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
-            aria-label="목표 관리"
-          >
-            <Settings2 className="size-4" />
-          </Link>
+          <div className="flex items-center">
+            <NotesLink />
+            <Link
+              href="/settings#habits"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
+              aria-label="목표 관리"
+            >
+              <Settings2 className="size-4" />
+            </Link>
+          </div>
         }
       />
       <CardBody className="space-y-5 pt-4">
@@ -113,6 +137,9 @@ export function HabitGoals({ dateKey }: { dateKey: string }) {
                   dateKey={dateKey}
                   today={today}
                   dream={dreamLinks.get(habit.id)}
+                  note={notes.get(habit.id)}
+                  last={lastNotes.get(habit.id)}
+                  notes={note}
                   onToggle={() => flip(habit, on)}
                 />
               ))}
@@ -145,6 +172,9 @@ function GoalRow({
   dateKey,
   today,
   dream,
+  note,
+  last,
+  notes,
   onToggle,
 }: {
   habit: Goal;
@@ -154,47 +184,77 @@ function GoalRow({
   dateKey: string;
   today: string;
   dream?: HabitDreamLink;
+  /** 그날 남긴 메모 */
+  note?: string;
+  /** 지난 메모 */
+  last?: LastNote;
+  notes: CheckNotes;
   onToggle: () => void;
 }) {
   const left = Math.max(0, p.target - p.count);
   const day = dateKey === today ? "오늘" : formatDateKo(dateKey, "M/d");
+  const composing = notes.openId === h.id;
   return (
-    <li className={cn("flex items-center gap-3 rounded-lg px-2 py-2 transition-colors", p.met ? "bg-accent/[0.06]" : "hover:bg-surface-2")}>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={on}
-        aria-label={`${h.name} ${day} ${on ? "체크 취소" : "했어요"}`}
-        title={on ? `${day} 한 번 — 다시 누르면 취소` : `${day} 했으면 눌러서 한 번 세기`}
-        className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-          on ? "border-transparent bg-accent text-accent-foreground" : "border-border-strong text-transparent hover:border-accent hover:text-accent/60",
-        )}
-      >
-        <Check className="size-4" strokeWidth={3} />
-      </button>
+    <li className={cn("group rounded-lg px-2 py-2 transition-colors", p.met ? "bg-accent/[0.06]" : !composing && "hover:bg-surface-2")}>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={on}
+          aria-label={`${h.name} ${day} ${on ? "체크 취소" : "했어요"}`}
+          title={on ? `${day} 한 번 — 다시 누르면 취소` : `${day} 했으면 눌러서 한 번 세기`}
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+            on ? "border-transparent bg-accent text-accent-foreground" : "border-border-strong text-transparent hover:border-accent hover:text-accent/60",
+          )}
+        >
+          <Check className="size-4" strokeWidth={3} />
+        </button>
 
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1.5 text-body leading-snug">
-          {h.emoji && <span aria-hidden>{h.emoji}</span>}
-          <span className={cn("truncate", p.met && "text-muted")}>{h.name}</span>
-        </p>
-        <div className="mt-1.5 flex min-w-0 items-center gap-2">
-          <Pips count={p.count} target={p.target} met={p.met} />
-          {p.partial && <span className="shrink-0 text-micro text-subtle">{p.note}</span>}
-          {dream && <HabitDreamTag link={dream} compact className="min-w-0" />}
+        <div className="min-w-0 flex-1">
+          <p className="flex min-w-0 items-center gap-1.5 text-body leading-snug">
+            {h.emoji && <span aria-hidden>{h.emoji}</span>}
+            <span className={cn("truncate", p.met && "text-muted")}>{h.name}</span>
+          </p>
+          <div className="mt-1.5 flex min-w-0 items-center gap-2">
+            <Pips count={p.count} target={p.target} met={p.met} />
+            {p.partial && <span className="shrink-0 text-micro text-subtle">{p.note}</span>}
+            {dream && <HabitDreamTag link={dream} compact className="min-w-0" />}
+          </div>
+          {on && note && !composing && <NoteLine note={note} onEdit={() => notes.open(h.id)} className="mt-1.5" />}
+        </div>
+
+        {on && !note && !composing && (
+          <NoteAddButton
+            name={h.name}
+            onClick={() => notes.open(h.id)}
+            className="-mx-1.5 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+          />
+        )}
+
+        <div className="shrink-0 text-right">
+          <p className={cn("text-body font-semibold tabular leading-none", p.met && "text-accent")}>
+            {p.count}
+            <span className="font-normal text-subtle">/{p.target}</span>
+          </p>
+          <p className={cn("mt-1 text-micro", p.met ? "font-medium text-accent" : "text-subtle")}>
+            {p.met ? "채웠어요" : `${left}번 남음`}
+          </p>
         </div>
       </div>
 
-      <div className="shrink-0 text-right">
-        <p className={cn("text-body font-semibold tabular leading-none", p.met && "text-accent")}>
-          {p.count}
-          <span className="font-normal text-subtle">/{p.target}</span>
-        </p>
-        <p className={cn("mt-1 text-micro", p.met ? "font-medium text-accent" : "text-subtle")}>
-          {p.met ? "채웠어요" : `${left}번 남음`}
-        </p>
-      </div>
+      {composing && (
+        <NoteComposer
+          key={`${h.id}:${note ?? ""}`}
+          name={h.name}
+          initial={note}
+          last={last}
+          onDraft={(t) => notes.onDraft(h.id, t)}
+          onSubmit={(t) => notes.submit(h.id, t)}
+          onClose={notes.close}
+          className="mb-0.5 ml-10 mt-2"
+        />
+      )}
     </li>
   );
 }

@@ -57,6 +57,10 @@ export interface HabitCheckRow {
   user_id: string;
   entry_date: string;
   done: boolean;
+  /** 체크하고 남긴 한 줄 메모 (체크를 풀어도 남아 있다가 다시 체크하면 돌아온다) */
+  note: string | null;
+  /** 메모를 마지막으로 고친 때 */
+  noted_at: string | null;
 }
 
 export interface ReportRow {
@@ -342,6 +346,49 @@ export type PeriodInsightResponse =
   | { status: "ok"; insight: PeriodInsightRow; stale: boolean }
   | { status: "none" }
   /** 기록이 적어 이야기를 쓰지 않음 */
+  | { status: "few"; min: number; count: number }
+  | { status: "no_ai" };
+
+/* ───────── 활동 메모 ───────── */
+
+/** 메모 돌아보기 근거: 입력의 [N번호]를 서버가 실제 메모로 바꾼다 (정리한 때의 글 그대로) */
+export interface NoteEvidence {
+  habit_id: string;
+  date: string;
+  note: string;
+}
+
+/** 메모 돌아보기 (AI) */
+export interface HabitNoteInsightContent {
+  /** 메모 전체가 말해 주는 것 한두 문장 */
+  headline: string;
+  /** 이 활동(들)에서 얻고 있는 것 */
+  gains: string[];
+  /** 자주 보이는 흐름: 잘 될 때 · 힘들 때 · 되풀이되는 말 */
+  patterns: { text: string; evidence: NoteEvidence[] }[];
+  /** 처음 메모와 요즘 메모가 달라진 점 (뚜렷할 때만) */
+  shift: string | null;
+}
+
+export interface HabitNoteInsightRow {
+  id: string;
+  user_id: string;
+  /** "all" 또는 활동 id */
+  scope: string;
+  habit_id: string | null;
+  content_json: HabitNoteInsightContent;
+  model: string;
+  note_count: number;
+  source_sig: string;
+  created_at: string;
+}
+
+/** GET·POST /api/habit-notes/insight 응답 */
+export type HabitNoteInsightResponse =
+  /** stale: 정리한 뒤로 메모가 바뀜. fresh: 그 뒤로 남기거나 고친 메모 수 */
+  | { status: "ok"; insight: HabitNoteInsightRow; stale: boolean; fresh: number }
+  | { status: "none"; count: number }
+  /** 메모가 적어 정리하지 않음 */
   | { status: "few"; min: number; count: number }
   | { status: "no_ai" };
 
