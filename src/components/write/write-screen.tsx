@@ -15,6 +15,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TagConfirm, type ConfirmedTag } from "./tag-confirm";
 import { HabitChecklist } from "./habit-checklist";
+import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/write-draft";
 import { DailyBriefDialog } from "./daily-brief-dialog";
@@ -269,6 +270,7 @@ export function WriteScreen({
           <AfterSave saved={saved} phase={phase} onConfirm={confirmTags} onSkip={skipTags} />
         </div>
         <HabitChecklist dateKey={dateKey} />
+        <HabitGoals dateKey={dateKey} />
       </aside>
     </div>
   );
