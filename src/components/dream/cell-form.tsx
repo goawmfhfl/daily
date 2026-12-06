@@ -7,7 +7,9 @@ import { CELL_KIND_HINT, CELL_KIND_LABEL } from "@/lib/dream";
 import { ALL_WEEKDAYS } from "@/lib/constants";
 import { isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import type { DreamCellKind, DreamCellRow, DreamMeasure, HabitRow } from "@/lib/types";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Plus, Repeat } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Field, Input, Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { HabitSchedulePicker, type HabitScheduleValue } from "@/components/ui/habit-schedule-picker";
@@ -59,29 +61,36 @@ export function CellForm({
   const [startValue, setStartValue] = React.useState(cell?.start_value?.toString() ?? "");
   const [targetValue, setTargetValue] = React.useState(cell?.target_value?.toString() ?? "");
   const [measure, setMeasure] = React.useState<DreamMeasure>(cell?.measure ?? "latest");
-  const free = habits.filter((h) => !takenHabitIds.has(h.id) || h.id === cell?.habit_id);
-  const [habitMode, setHabitMode] = React.useState<"new" | "link">(linkedHabit ? "link" : "new");
-  const [habitId, setHabitId] = React.useState(linkedHabit?.id ?? free[0]?.id ?? "");
-  const [schedule, setSchedule] = React.useState<HabitScheduleValue>(scheduleOf(linkedHabit));
-  const [emoji, setEmoji] = React.useState<string | null>(linkedHabit?.emoji ?? null);
+  // 이을 수 있는 지속활동: 다른 칸에 이어지지 않은 것. 지금 이어진 것 → 이름이 비슷한 것 → 하는 중 → 쉬는 중 순
+  const free = React.useMemo(() => {
+    const own = habits.filter((h) => !takenHabitIds.has(h.id) || h.id === cell?.habit_id);
+    const rank = (h: HabitRow) => (h.id === cell?.habit_id ? 0 : 1);
+    return own
+      .map((h, i) => ({ h, i, sim: nameSimilarity(h.name, title) }))
+      .sort((a, b) => rank(a.h) - rank(b.h) || Number(b.sim >= SIMILAR) - Number(a.sim >= SIMILAR) || Number(b.h.active) - Number(a.h.active) || a.i - b.i)
+      .map(({ h, sim }) => ({ habit: h, similar: sim >= SIMILAR }));
+  }, [habits, takenHabitIds, cell?.habit_id, title]);
 
-  const picked = habits.find((h) => h.id === habitId);
-  // 다른 지속활동을 고르면 그 요일·횟수·이모지를 보여 준다
+  // 고른 지속활동: 직접 고르기 전에는 지금 이어진 것, 없으면 이름이 같은 것, 없으면 새로
+  const [choice, setChoice] = React.useState<string | null>(null);
+  const sameName = linkedHabit ? undefined : free.find((f) => sameHabitName(f.habit.name, title))?.habit;
+  const picked = habits.find((h) => h.id === (choice ?? linkedHabit?.id ?? sameName?.id));
+  const linking = choice !== NEW && !!picked;
+  const auto = choice === null && !!sameName;
+
+  // 요일·횟수·이모지는 고른 지속활동 것을 보여 주고, 고치면 그 지속활동에 대해서만 기억한다
+  const selectedKey = linking ? picked.id : NEW;
+  const [draft, setDraft] = React.useState<{ key: string; schedule: HabitScheduleValue; emoji: string | null } | null>(null);
+  const shown = draft?.key === selectedKey ? draft : { schedule: scheduleOf(linking ? picked : undefined), emoji: linking ? picked.emoji : null };
+  const { schedule, emoji } = shown;
+  const setSchedule = (v: HabitScheduleValue) => setDraft({ key: selectedKey, schedule: v, emoji });
+  const setEmoji = (v: string | null) => setDraft({ key: selectedKey, schedule, emoji: v });
+
   function pickHabit(id: string) {
-    setHabitId(id);
+    setChoice(id);
     const h = habits.find((x) => x.id === id);
-    if (h) {
-      setSchedule(scheduleOf(h));
-      setEmoji(h.emoji);
-    }
-  }
-  function switchMode(m: "new" | "link") {
-    setHabitMode(m);
-    if (m === "link") pickHabit(habitId);
-    else if (linkedHabit) {
-      setSchedule(scheduleOf(undefined));
-      setEmoji(null);
-    }
+    // 새 칸이고 이름을 아직 안 적었으면 지속활동 이름을 그대로
+    if (h && !title.trim()) setTitle(h.name);
   }
 
   const busy = save.isPending || updateHabit.isPending;
@@ -107,25 +116,20 @@ export function CellForm({
     }
     let habit: HabitLinkInput | undefined;
     if (kind === "habit") {
-      if (habitMode === "link") {
-        if (!habitId) {
-          toast.push({ tone: "error", title: "이을 지속활동을 고르세요" });
-          return;
-        }
-        if (habitId !== cell?.habit_id || cell?.kind !== "habit") habit = { mode: "link", habit_id: habitId };
+      if (linking) {
+        if (picked.id !== cell?.habit_id || cell?.kind !== "habit") habit = { mode: "link", habit_id: picked.id };
       } else {
         habit = { mode: "new", ...schedule, emoji };
       }
     }
     try {
-      // 이미 이어진 지속활동의 요일·횟수·이모지를 바꿨으면 지속활동도 고친다
-      const target = habitMode === "link" ? picked : undefined;
-      if (kind === "habit" && target) {
+      // 이은 지속활동의 요일·횟수·이모지를 바꿨으면 지속활동도 고친다
+      if (kind === "habit" && linking) {
         const changed =
-          scheduleLabel(target) !== scheduleLabel(schedule) ||
-          target.weekdays.join() !== [...schedule.weekdays].sort().join() ||
-          (target.emoji ?? null) !== (emoji ?? null);
-        if (changed) await updateHabit.mutateAsync({ id: target.id, ...schedule, emoji });
+          scheduleLabel(picked) !== scheduleLabel(schedule) ||
+          picked.weekdays.join() !== [...schedule.weekdays].sort().join() ||
+          (picked.emoji ?? null) !== (emoji ?? null);
+        if (changed) await updateHabit.mutateAsync({ id: picked.id, ...schedule, emoji });
       }
       const res = cell
         ? await save.mutateAsync({ id: cell.id, ...body, ...(habit ? { habit } : {}) })
@@ -162,38 +166,50 @@ export function CellForm({
       {kind === "habit" && (
         <div className="space-y-3 rounded-lg border border-border p-3">
           {free.length > 0 && (
-            <Segmented
-              size="sm"
-              value={habitMode}
-              onChange={switchMode}
-              options={[
-                { value: "new", label: "새 지속활동으로" },
-                { value: "link", label: "이미 있는 지속활동" },
-              ]}
-            />
-          )}
-          {habitMode === "link" && free.length > 0 && (
-            <Select value={habitId} onChange={(e) => pickHabit(e.target.value)} aria-label="이을 지속활동">
-              {free.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.emoji ? `${h.emoji} ` : ""}
-                  {h.name} · {scheduleLabel(h)}
-                  {h.active ? "" : " (쉬는 중)"}
-                </option>
-              ))}
-            </Select>
+            <div className="space-y-1.5">
+              <p className="text-caption font-medium text-muted">어느 지속활동으로 셀까</p>
+              <div role="radiogroup" aria-label="이을 지속활동" className="-mx-1 max-h-96 space-y-0.5 overflow-y-auto px-1">
+                {free.map(({ habit: h, similar }) => (
+                  <HabitChoice
+                    key={h.id}
+                    on={linking && picked.id === h.id}
+                    onClick={() => pickHabit(h.id)}
+                    lead={h.emoji ?? <Repeat className="size-3.5 text-subtle" />}
+                    name={h.name}
+                    sub={[
+                      scheduleLabel(h),
+                      h.id === cell?.habit_id ? "지금 이어진 활동" : sameHabitName(h.name, title) ? "이름이 같아요" : similar ? "이름이 비슷해요" : null,
+                      h.active ? null : "쉬는 중",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  />
+                ))}
+                <HabitChoice
+                  on={!linking}
+                  onClick={() => setChoice(NEW)}
+                  lead={<Plus className="size-3.5 text-subtle" />}
+                  name="새 지속활동 만들기"
+                  sub="칸 이름으로 만들어요"
+                />
+              </div>
+              {auto && <p className="text-caption text-accent">이름이 같은 지속활동이 있어 그대로 이어요. 지난 체크도 함께 셉니다.</p>}
+            </div>
           )}
           <div className="flex items-start gap-2">
             <EmojiPicker value={emoji} onChange={setEmoji} size="sm" />
             <HabitSchedulePicker value={schedule} onChange={setSchedule} presets size="sm" className="min-w-0 flex-1" />
           </div>
           <p className="text-caption text-subtle">
-            {habitMode === "link"
+            {linking
               ? "요일·횟수·이모지를 바꾸면 지속활동 설정도 함께 바뀌어요."
               : isCountHabit(schedule)
                 ? "칸 이름으로 지속활동을 만들어요. 쓰기 화면에 날마다 나타나고, 정한 횟수를 채우면 그 기간은 끝이에요."
                 : "칸 이름으로 지속활동을 만들어요. 쓰기 화면의 '오늘 이어간 활동'에 나타나요."}
           </p>
+          {takenHabitIds.size > 0 && (
+            <p className="text-micro text-subtle">다른 칸에 이어진 지속활동 {takenHabitIds.size}개는 목록에 없어요 · 지속활동 하나는 칸 하나에만 이어요.</p>
+          )}
         </div>
       )}
 
@@ -246,6 +262,61 @@ export function CellForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+const NEW = "new";
+/** 이름이 이만큼 비슷하면 위로 올리고 "이름이 비슷해요" */
+const SIMILAR = 0.5;
+
+const squash = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+function sameHabitName(a: string, b: string) {
+  return !!squash(b) && squash(a) === squash(b);
+}
+/** 두 이름이 얼마나 비슷한지 (0~1, 띄어쓰기 무시한 두 글자씩 겹침) */
+function nameSimilarity(a: string, b: string) {
+  const pairs = (s: string) => {
+    const t = squash(s);
+    return Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2));
+  };
+  const x = pairs(a);
+  const y = pairs(b);
+  if (!x.length || !y.length) return 0;
+  const left = [...y];
+  let hit = 0;
+  for (const p of x) {
+    const i = left.indexOf(p);
+    if (i >= 0) {
+      hit++;
+      left.splice(i, 1);
+    }
+  }
+  return (2 * hit) / (x.length + y.length);
+}
+
+function HabitChoice({ on, onClick, lead, name, sub }: { on: boolean; onClick: () => void; lead: React.ReactNode; name: string; sub: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors",
+        on ? "border-accent bg-accent/[0.06]" : "border-transparent hover:bg-surface-2",
+      )}
+    >
+      <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border-2", on ? "border-accent" : "border-border-strong")}>
+        {on && <span className="size-1.5 rounded-full bg-accent" />}
+      </span>
+      <span className="flex w-5 shrink-0 justify-center" aria-hidden>
+        {lead}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-caption font-medium text-foreground">{name}</span>
+        <span className="block truncate text-micro text-subtle">{sub}</span>
+      </span>
+    </button>
   );
 }
 
