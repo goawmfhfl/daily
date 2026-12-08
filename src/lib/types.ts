@@ -672,3 +672,120 @@ export type DreamStoryResponse =
   /** 움직임이 너무 적어 쓰지 않음 */
   | { status: "few"; min: number; count: number }
   | { status: "no_ai" };
+
+/* ───────── 중국어 회화 (롤플레잉) ───────── */
+
+export type TalkLevel = "beginner" | "intermediate" | "advanced";
+export type TalkSource = "preset" | "custom" | "vocab";
+export type TalkGender = "female" | "male";
+
+/** 단어장 모드에서 써 볼 단어 (단어장 카드 그대로) */
+export interface TalkWord {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+export interface TalkScenario {
+  title: string;
+  /** 장면 설명 (한국어, 2~3문장) */
+  setting: string;
+  /** 상대 역할 (한국어, 예: 카페 바리스타) */
+  ai_role: string;
+  /** 내 역할 */
+  user_role: string;
+  /** 상대 목소리 */
+  ai_gender: TalkGender;
+  /** 미션 (한국어, 3개) */
+  goals: string[];
+  target_words: TalkWord[];
+}
+
+/** 미리 보는 표현 · 힌트 */
+export interface TalkExpression {
+  hanzi: string;
+  pinyin: string;
+  ko: string;
+}
+
+/** 대화 중 내 말을 더 자연스럽게 (접힌 채로 보인다) */
+export interface TalkFix {
+  hanzi: string;
+  pinyin: string;
+  /** 한국어 한 줄 이유 */
+  note: string;
+}
+
+export interface TalkAiMessage {
+  role: "ai";
+  hanzi: string;
+  pinyin: string;
+  segments: ZhSegment[];
+  /** 한국어 해석 */
+  ko: string;
+  at: string;
+}
+
+export interface TalkUserMessage {
+  role: "user";
+  text: string;
+  via: "voice" | "text";
+  /** 받아쓰기 확신이 낮았던 글자 위치 (코드포인트 기준) */
+  unclear: number[];
+  fix: TalkFix | null;
+  at: string;
+}
+
+export type TalkMessage = TalkAiMessage | TalkUserMessage;
+
+export type TalkCorrectionKind = "grammar" | "word" | "natural" | "pronunciation";
+
+export interface TalkCorrection {
+  /** 내 말 번호 (0부터, 내 말만 센다) */
+  turn: number;
+  /** 내가 한 말 (저장된 글자) */
+  original: string;
+  hanzi: string;
+  pinyin: string;
+  why: string;
+  kind: TalkCorrectionKind;
+}
+
+export interface TalkFeedback {
+  summary: string;
+  /** 1~5 */
+  scores: { task: number; accuracy: number; fluency: number };
+  /** 미션 순서대로 */
+  goals: { done: boolean; note: string }[];
+  strengths: string[];
+  corrections: TalkCorrection[];
+  expressions: (TalkExpression & { when: string })[];
+  /** 지난 연습의 "다음에 집중할 것"을 이번에 어떻게 했는지. 없으면 "" */
+  since_last: string;
+  next_focus: string;
+  model: string;
+  created_at: string;
+}
+
+export interface TalkSessionRow {
+  id: string;
+  user_id: string;
+  level: TalkLevel;
+  source: TalkSource;
+  preset_id: string | null;
+  scenario: TalkScenario;
+  expressions: TalkExpression[];
+  messages: TalkMessage[];
+  goals_done: number[];
+  user_turns: number;
+  hints_used: number;
+  status: "active" | "ended";
+  feedback: TalkFeedback | null;
+  model: string | null;
+  created_at: string;
+  updated_at: string;
+  ended_at: string | null;
+}
+
+/** 목록용 (대화·표현 제외) */
+export type TalkSessionSummary = Omit<TalkSessionRow, "messages" | "expressions">;

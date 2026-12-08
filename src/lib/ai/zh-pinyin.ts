@@ -14,10 +14,26 @@ function toneless(s: string) {
 
 export const isHan = (ch: string) => /\p{Script=Han}/u.test(ch);
 
+const hasTone = (s: string) => /[̀-ͯ]/.test(s.normalize("NFD"));
+
 function acceptable(ch: string, ai: string) {
-  const candidates = toPinyin(ch, { multiple: true, type: "array" }).map(toneless);
   // 儿化(r)는 儿 의 읽기로 인정
-  return candidates.includes(toneless(ai)) || (ch === "儿" && toneless(ai) === "r");
+  if (ch === "儿" && toneless(ai) === "r") return true;
+  const candidates = toPinyin(ch, { multiple: true, type: "array" });
+  // 성조 기호가 있으면 소리만 맞으면 된다 (一·不 성조 변화를 살리려고)
+  if (hasTone(ai)) return candidates.map(toneless).includes(toneless(ai));
+  // 성조 기호가 없으면 경성 읽기(么 me, 的 de)와 똑같을 때만. 성조를 빠뜨린 것(wo)은 받지 않는다
+  return candidates.includes(ai.toLowerCase());
+}
+
+const isAsciiWord = (ch: string | undefined) => !!ch && /^[A-Za-z0-9]$/.test(ch);
+
+/** 음절을 공백으로 잇되, 영문·숫자가 이어지면(WiFi, 5G) 붙여 쓴다 */
+function joinSyllables(chars: string[], syllables: string[]) {
+  return syllables.reduce(
+    (acc, syl, i) => (i === 0 ? syl : acc + (isAsciiWord(chars[i]) && isAsciiWord(chars[i - 1]) ? "" : " ") + syl),
+    "",
+  );
 }
 
 /** 단어 분절 단위로 검증. AI 분절이 원문과 다르면 글자 단위로 다시 나눈다 */
@@ -44,7 +60,7 @@ export function verifySegments(
       return ai && acceptable(ch, ai) ? ai : lib;
     });
     offset += segChars.length;
-    return { hanzi: seg.hanzi, pinyin: syllables.join(" "), ko: seg.ko.trim() };
+    return { hanzi: seg.hanzi, pinyin: joinSyllables(segChars, syllables), ko: seg.ko.trim() };
   });
 }
 
@@ -90,5 +106,5 @@ export function verifyPinyin(hanzi: string, aiPinyin: string) {
     if (!(next && k < ai.length && acceptable(next, ai[k]))) k += 1;
     return lib;
   });
-  return tidyPinyin(out.join(" "));
+  return tidyPinyin(joinSyllables(chars, out));
 }

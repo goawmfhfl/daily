@@ -31,6 +31,10 @@ export const qk = {
   zhPairs: (translationId: string, version: string) => ["chinese", "pairs", translationId, version] as const,
   /** 중국어 단어장 */
   zhVocab: ["zh-vocab"] as const,
+  /** 중국어 회화: 연습 목록 (대화 제외) */
+  talk: ["talk"] as const,
+  /** 연습 하나 (대화 포함) */
+  talkSession: (id: string) => ["talk", "session", id] as const,
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
   hsk: (level: number) => ["hsk", level] as const,
   /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */

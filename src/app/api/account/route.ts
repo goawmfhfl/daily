@@ -21,6 +21,7 @@ export const DELETE = handler(async () => {
     supabase.from("habits").delete().eq("user_id", user.id),
     supabase.from("experiences").delete().eq("user_id", user.id),
     supabase.from("zh_vocab").delete().eq("user_id", user.id),
+    supabase.from("talk_sessions").delete().eq("user_id", user.id),
     supabase.from("zh_phrases").delete().eq("user_id", user.id),
     // 풀이·오답노트는 세트 삭제 시 cascade
     supabase.from("hsk_sets").delete().eq("user_id", user.id),

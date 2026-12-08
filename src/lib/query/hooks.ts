@@ -41,6 +41,10 @@ import type {
   PeriodKind,
   DreamData,
   HabitNoteInsightResponse,
+  TalkExpression,
+  TalkLevel,
+  TalkSessionRow,
+  TalkSessionSummary,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
@@ -93,6 +97,8 @@ export const fetchers = {
   zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
   zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
   hsk: (level: number) => api<HskSummary>(`/api/hsk?level=${level}`),
+  talk: () => api<{ sessions: TalkSessionSummary[] }>("/api/talk").then((r) => r.sessions),
+  talkSession: (id: string) => api<{ session: TalkSessionRow }>(`/api/talk/${id}`).then((r) => r.session),
   books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
   bookNotes: () => api<{ notes: BookNoteRow[] }>("/api/book-notes").then((r) => r.notes),
   weather: () => api<{ weather: WeatherNow }>("/api/weather").then((r) => r.weather),
@@ -386,6 +392,12 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.chinese, fetchers.zhPhrases);
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
+  } else if (under("/chinese/talk")) {
+    p(qk.talk, fetchers.talk);
+    p(qk.zhVocab, fetchers.zhVocab);
+    p(qk.me, fetchers.me);
+    const id = path.match(/^\/chinese\/talk\/([0-9a-f-]{36})$/)?.[1];
+    if (id) p(qk.talkSession(id), () => fetchers.talkSession(id));
   } else if (under("/chinese/hsk")) {
     // HSK 독해. 듣기·쓰기·말하기를 열면 영역별로 나눈다
     p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
@@ -729,6 +741,7 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: qk.dream });
       qc.removeQueries({ queryKey: ["dream-board"] });
       qc.removeQueries({ queryKey: ["dream-story"] });
+      qc.removeQueries({ queryKey: qk.talk });
     },
   });
 }
@@ -1208,6 +1221,125 @@ export function useReportHsk() {
       api(`/api/hsk/sets/${id}`, { method: "PATCH", body: { status: "reported" } }),
     onSuccess: (_r, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level) }),
   });
+}
+
+/* ───────────────────────── 중국어 회화 (롤플레잉) ───────────────────────── */
+
+export function useTalkSessions() {
+  return useQuery({ queryKey: qk.talk, queryFn: fetchers.talk });
+}
+
+/** 연습 하나: 목록에 없던 것이면 받아 온다 (대화는 목록에 없으므로 늘 상세를 쓴다) */
+export function useTalkSession(id: string) {
+  return useQuery({ queryKey: qk.talkSession(id), queryFn: () => fetchers.talkSession(id) });
+}
+
+function talkSummary(s: TalkSessionRow): TalkSessionSummary {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { messages, expressions, ...rest } = s;
+  return rest;
+}
+
+/** 상세와 목록을 함께 갱신 */
+function putTalk(qc: QueryClient, s: TalkSessionRow) {
+  qc.setQueryData(qk.talkSession(s.id), s);
+  qc.setQueryData<TalkSessionSummary[]>(qk.talk, (list) =>
+    list
+      ? [talkSummary(s), ...list.filter((x) => x.id !== s.id)].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      : list,
+  );
+}
+
+export type CreateTalkVars =
+  | { level: TalkLevel; preset_id: string }
+  | { level: TalkLevel; theme: string | null; vocab: boolean }
+  | { level: TalkLevel; from: string };
+
+export function useCreateTalk() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTalkVars) =>
+      api<{ session: TalkSessionRow }>("/api/talk", { method: "POST", body }).then((r) => r.session),
+    onSuccess: (s) => putTalk(qc, s),
+  });
+}
+
+export type TalkTurnVars = { text: string; via: "voice" | "text"; unclear: number[] };
+
+/** 내 말 보내기: 내 말은 바로 보이고, 상대 답이 오면 저장된 대화로 바꾼다. 실패하면 내 말을 되돌린다 */
+export function useTalkTurn(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TalkTurnVars) =>
+      api<{ session: TalkSessionRow; ended: boolean }>(`/api/talk/${id}/turn`, { method: "POST", body }),
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: qk.talkSession(id) });
+      const prev = qc.getQueryData<TalkSessionRow>(qk.talkSession(id));
+      if (prev) {
+        qc.setQueryData<TalkSessionRow>(qk.talkSession(id), {
+          ...prev,
+          messages: [...prev.messages, { role: "user", ...body, fix: null, at: new Date().toISOString() }],
+        });
+      }
+      return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.talkSession(id), ctx.prev);
+      // 다른 화면에서 이어졌으면 저장된 대화를 새로 받는다
+      if (e instanceof ApiError && e.status === 409) void qc.invalidateQueries({ queryKey: qk.talkSession(id) });
+    },
+    onSuccess: (r) => putTalk(qc, r.session),
+  });
+}
+
+export function useTalkHint(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<{ hints: TalkExpression[]; hints_used: number }>(`/api/talk/${id}/hint`, { method: "POST" }),
+    onSuccess: ({ hints_used }) => {
+      const s = qc.getQueryData<TalkSessionRow>(qk.talkSession(id));
+      if (s) putTalk(qc, { ...s, hints_used });
+    },
+  });
+}
+
+/** 마치고 피드백 (15~40초). 화면을 떠나도 끝까지 반영된다 */
+export function useEndTalk(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ["talk", "end", id],
+    mutationFn: () => api<{ session: TalkSessionRow }>(`/api/talk/${id}/end`, { method: "POST" }).then((r) => r.session),
+    onSuccess: (s) => putTalk(qc, s),
+    // 피드백만 실패했어도 대화는 마친 것으로 저장됐을 수 있다
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: qk.talkSession(id) });
+      void qc.invalidateQueries({ queryKey: qk.talk, exact: true });
+    },
+  });
+}
+
+/** 다른 화면에서 시작한 피드백 만들기가 아직 진행 중인지 */
+export function useEndingTalk(id: string) {
+  return useMutationState({ filters: { mutationKey: ["talk", "end", id], status: "pending" } }).length > 0;
+}
+
+export function useDeleteTalk() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/talk/${id}`, { method: "DELETE" }),
+    onSuccess: (_r, id) => {
+      qc.setQueryData<TalkSessionSummary[]>(qk.talk, (list) => list?.filter((s) => s.id !== id));
+      qc.removeQueries({ queryKey: qk.talkSession(id) });
+    },
+  });
+}
+
+export function transcribeSpeech(audio: Blob, context: string) {
+  const form = new FormData();
+  form.append("audio", audio);
+  form.append("context", context);
+  return apiForm<{ text: string; unclear: number[] }>("/api/talk/transcribe", form, "POST");
 }
 
 /* ───────────────────────── 날씨 ───────────────────────── */

@@ -11,6 +11,7 @@ import {
   Library,
   ListFilter,
   MessageSquareQuote,
+  MessagesSquare,
   NotebookPen,
   PenLine,
   Quote,
@@ -62,12 +63,13 @@ export const SPACES: Space[] = [
   {
     id: "chinese",
     label: "중국어",
-    hint: "단어 · 번역 · HSK",
+    hint: "단어 · 번역 · 회화 · HSK",
     icon: Languages,
     width: "mx-auto max-w-3xl",
     tabs: [
       { href: "/chinese/vocab", label: "단어장", icon: BookOpen },
       { href: "/chinese/translate", label: "번역", icon: Languages },
+      { href: "/chinese/talk", label: "회화", icon: MessagesSquare },
       { href: HSK_HOME, label: "HSK", icon: BookOpenCheck, sections: HSK_SECTION_PATHS },
     ],
   },
