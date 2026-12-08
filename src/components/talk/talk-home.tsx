@@ -96,8 +96,8 @@ export function TalkHome() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="상황 속에서 중국어로 말하기"
-        description="상황을 고르면 AI가 상대역이 되어 말을 걸어요. 마이크로 대답하며 대화하고, 끝나면 피드백을 받아요."
+        title="상황 속에서 중국어로 대화하기"
+        description="상황을 고르면 AI가 상대역이 되어 말을 걸어요. 중국어로 쳐서 대답하며 대화하고, 끝나면 피드백을 받아요."
       />
 
       <section className="space-y-3">

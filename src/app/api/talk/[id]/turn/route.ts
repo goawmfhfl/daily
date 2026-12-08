@@ -9,8 +9,6 @@ export const maxDuration = 60;
 
 const Body = z.object({
   text: z.string().trim().min(1).max(TALK_TEXT_MAX),
-  via: z.enum(["voice", "text"]),
-  unclear: z.array(z.number().int().min(0)).max(TALK_TEXT_MAX).default([]),
 });
 
 /**
@@ -30,13 +28,9 @@ export const POST = handler(async (req, { params }) => {
   if (s.status !== "active") return fail("이미 마친 대화예요.", 409);
   if (s.user_turns >= TALK_MAX_TURNS) return fail(`한 번의 연습에서는 ${TALK_MAX_TURNS}번까지 말할 수 있어요. 마치고 피드백을 받아 보세요.`, 409);
 
-  const { text, via, unclear } = parsed.data;
-  const length = [...text].length;
   const mine: TalkUserMessage = {
     role: "user",
-    text,
-    via,
-    unclear: [...new Set(unclear)].filter((i) => i < length).sort((a, b) => a - b),
+    text: parsed.data.text,
     fix: null,
     at: new Date().toISOString(),
   };

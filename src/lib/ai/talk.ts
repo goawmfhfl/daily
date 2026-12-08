@@ -222,7 +222,7 @@ export async function startCustom(
 [상황 만들기]
 - 중국(대륙)에서 실제로 겪을 법한 구체적인 장면 하나. 장소·시간·이유가 드러나게 2~3문장.
 - 상대 역할은 그 장면의 사람 한 명(AI가 연기), 학습자 역할은 그 장면 속 사람(손님, 지원자, 이웃 등).
-- 미션 3개: 대화 안에서 학습자가 직접 말로 해내야 하는 일. 짧고 구체적으로(예: "크기와 온도 말하기"), 순서대로 자연스럽게 이어지게.
+- 미션 3개: 대화 안에서 학습자가 직접 해내야 하는 일. 짧고 구체적으로(예: "크기와 온도 말하기"), 순서대로 자연스럽게 이어지게.
 - 난이도 ${meta.label} (${meta.hsk})에 맞는 장면과 미션. 입문이면 단순한 일상 장면.
 - 학습자가 원하는 장면이 있으면 그것을 따른다. 없으면 일상·여행·사람·일 중에서 고르되 흔한 카페 주문·택시 같은 장면 말고 조금 새로운 것.
 - 써 보려는 단어가 있으면, 학습자가 그 단어들을 자연스럽게 말하게 되는 장면과 미션으로 만든다. 단어끼리 어울리지 않으면 억지로 엮지 말고, 실제로 그 말들이 오갈 법한 대화 주제를 고른다.
@@ -315,9 +315,9 @@ function assessSystem(s: TalkScenario, level: TalkLevel) {
 ${scenarioBlock(s, level)}
 
 [fix: 학습자의 마지막 말 고치기]
-- 다음 중 하나면 고친다: 문법·어휘·어순·양사 오류가 있다 / 뜻은 통해도 원어민이 그렇게 말하지 않는다 / 한국어로 말했다(한국어가 조금이라도 섞였다).
-  hanzi = 학습자의 뜻을 살린 자연스러운 중국어 한 문장(난이도에 맞게), pinyin = 성조 기호를 붙여 글자마다 한 음절, note = 무엇이 달라졌는지 한국어 한 줄(40자 이내).
-  한국어로 말했으면 note 는 "중국어로는 이렇게 말해요" 처럼.
+- 다음 중 하나면 고친다: 문법·어휘·어순·양사 오류가 있다 / 병음 입력기로 소리가 같거나 비슷한 다른 글자를 골랐다(예: 再→在) / 뜻은 통해도 원어민이 그렇게 말하지 않는다 / 한국어로 말했다(한국어가 조금이라도 섞였다).
+  hanzi = 학습자의 뜻을 살린 자연스러운 중국어 한 문장(난이도에 맞게), pinyin = 소문자로 성조 기호를 붙여 글자마다 한 음절, note = 무엇이 달라졌는지 한국어 한 줄(40자 이내).
+  note 는 반드시 한국어다. 예) "'在来' 대신 '再来': 再는 '한 번 더'예요." / 한국어로 말했으면 "중국어로는 이렇게 말해요".
 - 자연스럽고 맞는 중국어면 null. 문장부호·띄어쓰기 같은 사소한 것은 고치지 않는다.
 
 [goals_done]
@@ -336,8 +336,8 @@ const AssessSchema = z.object({
   fix: z
     .object({
       hanzi: z.string(),
-      pinyin: z.string(),
-      note: z.string().describe(`한 줄 이유. ${KO}`),
+      pinyin: z.string().describe("소문자 병음, 성조 기호, 글자마다 한 음절"),
+      note: z.string().describe(`무엇이 달라졌는지 한국어 한 줄. 중국어 문장으로 쓰지 않는다. ${KO}`),
     })
     .nullable(),
   goals_done: z.array(z.number().int()),
@@ -454,7 +454,12 @@ export async function talkReply(
     reply,
     fix:
       as?.fix && fixHanzi && fixHanzi !== (last?.role === "user" ? squeeze(last.text) : "")
-        ? { hanzi: fixHanzi, pinyin: verifyPinyin(fixHanzi, as.fix.pinyin), note: as.fix.note.trim() }
+        ? {
+            hanzi: fixHanzi,
+            pinyin: verifyPinyin(fixHanzi, as.fix.pinyin),
+            // 설명이 중국어로 왔으면 싣지 않는다 (고친 문장만 보여 준다)
+            note: isKoreanText(as.fix.note) ? as.fix.note.trim() : "",
+          }
         : null,
     goals_done: goals,
     ended: as?.ended ?? false,
@@ -513,9 +518,9 @@ const FeedbackSchema = z.object({
     z.object({
       turn: z.number().int().describe("학습자 말 번호 (U 뒤의 숫자)"),
       hanzi: z.string().describe("고친 자연스러운 중국어 문장"),
-      pinyin: z.string(),
+      pinyin: z.string().describe("소문자 병음, 성조 기호, 글자마다 한 음절"),
       why: z.string().describe(`무엇을 왜 고쳤는지 1~2문장. ${KO}`),
-      kind: z.enum(["grammar", "word", "natural", "pronunciation"]),
+      kind: z.enum(["grammar", "word", "natural", "char"]),
     }),
   ),
   expressions: z.array(
@@ -537,8 +542,7 @@ function feedbackSystem(level: TalkLevel) {
 학습자가 고른 난이도는 ${meta.label} (${meta.hsk})입니다. 점수와 지적은 이 난이도에서 기대하는 수준을 기준으로 합니다.
 
 [읽는 법]
-- [U번호] 가 학습자의 말이다. (음성)은 마이크로 말한 것을 받아쓴 글자, (글)은 직접 쓴 것.
-- ⟦ ⟧ 로 감싼 글자는 받아쓰기가 확신하지 못한 글자다. 발음이 또렷하지 않았을 수 있다.
+- [U번호] 가 학습자의 말이다. 학습자는 병음 입력기로 중국어를 직접 쳐서 대화했다(막히면 한국어로 쓰기도 한다).
 
 [점수] 1~5 정수
 - task: 1 미션을 거의 못 하고 뜻이 잘 안 통함 · 3 일부 미션이나 도움을 받아 전달 · 5 모든 미션을 스스로 분명하게
@@ -547,12 +551,12 @@ function feedbackSystem(level: TalkLevel) {
 
 [쓰는 법]
 - summary: 이번 대화를 한눈에. 무엇을 해냈고 무엇이 가장 아쉬웠는지.
-- goals: 미션 순서대로 하나씩, 실제로 말로 해냈는지와 한 줄 이유.
+- goals: 미션 순서대로 하나씩, 실제로 해냈는지와 한 줄 이유.
 - strengths: 2~3개. 학습자가 실제로 한 말을 인용해 구체적으로.
 - corrections: 고칠 말 최대 6개. 의사소통에 영향이 크거나 되풀이된 오류부터. 같은 오류는 한 번만.
   - turn 은 그 말의 U 번호. hanzi 는 학습자의 뜻을 살린 자연스러운 문장(난이도에 맞게), why 는 무엇을 왜 고쳤는지.
   - 한국어로 말한 부분은 중국어로 어떻게 말하는지 알려 준다(kind=word).
-  - kind=pronunciation 은 받아쓴 글자가 문맥과 어긋나는데 발음이 비슷한 다른 말(성조·비슷한 소리)로 보일 때, 또는 ⟦ ⟧ 글자가 핵심일 때만. "발음 때문일 수 있어요"처럼 조심스럽게 쓴다. 성조를 들은 것처럼 단정하지 않는다.
+  - kind=char 는 병음 입력기로 소리가 같거나 비슷한 다른 글자를 고른 경우(예: 再→在, 的·得·地, 做→作). 뜻이 통해도 글자가 틀렸으면 짚어 주고, why 에 두 글자의 차이를 쓴다.
   - 사소한 문장부호·띄어쓰기는 고치지 않는다. 고칠 것이 없으면 빈 배열.
 - expressions: 3~4개. 이 상황에서 학습자가 쓰지 않았지만 쓰면 좋았을 표현, 난이도보다 반 단계 위까지.
 - since_last: 지난 연습의 "다음에 집중할 것"이 주어졌으면 이번 대화에서 그것을 어떻게 했는지 한 문장. 없으면 빈 문자열.
@@ -571,11 +575,7 @@ function transcript(s: TalkSessionRow) {
     .map((m) => {
       if (m.role === "ai") return `[상대] ${m.hanzi}`;
       u += 1;
-      const chars = [...m.text];
-      const marked = m.unclear.length
-        ? chars.map((c, i) => (m.unclear.includes(i) ? `⟦${c}⟧` : c)).join("")
-        : m.text;
-      return `[U${u} · ${m.via === "voice" ? "음성" : "글"}] ${marked}`;
+      return `[U${u}] ${m.text}`;
     })
     .join("\n");
 }

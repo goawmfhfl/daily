@@ -9,22 +9,18 @@ import {
   Circle,
   CircleCheck,
   Flag,
-  Keyboard,
   Lightbulb,
-  Mic,
-  Pencil,
+  MessagesSquare,
   RotateCcw,
   Send,
-  Square,
   Target,
   Trash2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
-import { useLocalFlag, useLocalPref } from "@/lib/local-pref";
+import { useLocalFlag } from "@/lib/local-pref";
 import {
-  transcribeSpeech,
   useDeleteTalk,
   useEndTalk,
   useEndingTalk,
@@ -37,11 +33,10 @@ import {
   TALK_LEVEL_META,
   TALK_MAX_TURNS,
   TALK_MIN_TURNS_FOR_FEEDBACK,
-  TALK_RECORD_MAX_SEC,
   TALK_TEXT_MAX,
   talkStats,
 } from "@/lib/talk";
-import type { TalkAiMessage, TalkExpression, TalkSessionRow } from "@/lib/types";
+import type { TalkExpression, TalkSessionRow } from "@/lib/types";
 import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -52,9 +47,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
-import { AiBubble, ExpressionRow, SpokenText, TypingBubble, UserBubble } from "./talk-bits";
+import { AiBubble, ExpressionRow, TypingBubble, UserBubble } from "./talk-bits";
 import { TalkFeedbackView } from "./talk-feedback";
-import { useRecorder } from "./use-recorder";
 
 /*
  * 연습 하나 (/chinese/talk/<id>): 브리핑 → 대화 → 마치기 → 피드백.
@@ -69,8 +63,7 @@ function useTalkPrefs() {
   const [ko, toggleKo] = useLocalFlag("daily:talk-ko", false);
   const [listen, toggleListen] = useLocalFlag("daily:talk-listen", false);
   const [autoplay, toggleAutoplay] = useLocalFlag("daily:talk-autoplay", true);
-  const [autoSend, toggleAutoSend] = useLocalFlag("daily:talk-autosend", false);
-  return { pinyin, togglePinyin, ko, toggleKo, listen, toggleListen, autoplay, toggleAutoplay, autoSend, toggleAutoSend };
+  return { pinyin, togglePinyin, ko, toggleKo, listen, toggleListen, autoplay, toggleAutoplay };
 }
 type Prefs = ReturnType<typeof useTalkPrefs>;
 
@@ -211,17 +204,17 @@ function TalkSession({ s }: { s: TalkSessionRow }) {
       <Dialog
         open={confirmEnd}
         onClose={() => setConfirmEnd(false)}
-        title={enough ? "대화를 마칠까요?" : "조금 더 말해 볼까요?"}
+        title={enough ? "대화를 마칠까요?" : "조금 더 이어 가 볼까요?"}
         description={
           enough
             ? "마치면 이 대화는 더 이어 갈 수 없고, 지금까지의 대화로 피드백을 만들어요."
-            : `피드백을 받으려면 적어도 ${TALK_MIN_TURNS_FOR_FEEDBACK}번은 말해야 해요. 지금은 ${s.user_turns}번 말했어요.`
+            : `피드백을 받으려면 적어도 ${TALK_MIN_TURNS_FOR_FEEDBACK}번은 주고받아야 해요. 지금은 ${s.user_turns}번 했어요.`
         }
         footer={
           enough ? (
             <>
               <Button variant="ghost" onClick={() => setConfirmEnd(false)}>
-                계속 말하기
+                계속 대화하기
               </Button>
               <Button onClick={finish}>
                 <Flag className="size-4" /> 마치고 피드백 받기
@@ -232,7 +225,7 @@ function TalkSession({ s }: { s: TalkSessionRow }) {
               <Button variant="ghost" onClick={remove} loading={del.isPending}>
                 연습 지우기
               </Button>
-              <Button onClick={() => setConfirmEnd(false)}>계속 말하기</Button>
+              <Button onClick={() => setConfirmEnd(false)}>계속 대화하기</Button>
             </>
           )
         }
@@ -300,7 +293,7 @@ function Briefing({ s, onStart }: { s: TalkSessionRow; onStart?: () => void }) {
         {s.expressions.length > 0 && (
           <div>
             <h2 className="text-caption font-semibold text-muted">미리 보는 표현</h2>
-            <p className="text-micro text-subtle">눌러서 듣고 소리 내어 따라 해 보세요.</p>
+            <p className="text-micro text-subtle">눌러서 소리로도 들어 볼 수 있어요.</p>
             <div className="divide-y divide-border">
               {s.expressions.map((e, i) => (
                 <ExpressionRow key={i} id={`${s.id}:ex:${i}`} e={e} />
@@ -312,7 +305,7 @@ function Briefing({ s, onStart }: { s: TalkSessionRow; onStart?: () => void }) {
         {onStart && (
           <div className="space-y-2 pt-1">
             <Button size="lg" className="w-full" onClick={onStart}>
-              <Mic className="size-4" /> 대화 시작
+              <MessagesSquare className="size-4" /> 대화 시작
             </Button>
             <p className="text-center text-micro text-subtle">
               시작하면 {sc.ai_role}이(가) 먼저 말을 걸어요. 소리가 나니 볼륨을 확인해 주세요.
@@ -397,9 +390,6 @@ function PrefChips({ prefs, live }: { prefs: Prefs; live?: boolean }) {
           <Chip size="sm" selected={prefs.autoplay} onClick={prefs.toggleAutoplay}>
             자동 재생
           </Chip>
-          <Chip size="sm" selected={prefs.autoSend} onClick={prefs.toggleAutoSend} title="말을 멈추면 확인 없이 바로 보내기">
-            말하고 바로 보내기
-          </Chip>
         </>
       )}
     </div>
@@ -412,25 +402,22 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
   const toast = useToast();
   const turn = useTalkTurn(s.id);
   const hint = useTalkHint(s.id);
-  const [mode, setMode] = useLocalPref<"voice" | "text">("daily:talk-input", "voice", ["voice", "text"] as const);
-  const [review, setReview] = React.useState<{ text: string; unclear: number[] } | null>(null);
   const [draft, setDraft] = React.useState("");
-  const [transcribing, setTranscribing] = React.useState(false);
   const [hints, setHints] = React.useState<TalkExpression[] | null>(null);
   const [sceneEnded, setSceneEnded] = React.useState(false);
   const endRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const seen = React.useRef(s.messages.length);
   const gender = s.scenario.ai_gender;
 
-  const lastAi = s.messages.findLast((m): m is TalkAiMessage => m.role === "ai");
   const limit = s.user_turns >= TALK_MAX_TURNS;
   const allDone = s.goals_done.length >= s.scenario.goals.length;
-  const busy = turn.isPending || transcribing;
 
-  // 이어서 하는 대화면 처음 열 때 마지막 말로
+  // 이어서 하는 대화면 처음 열 때 마지막 말로. 키보드가 있는 기기면 바로 칠 수 있게
   const resumed = React.useRef(s.messages.length > 1);
   React.useEffect(() => {
     if (resumed.current) endRef.current?.scrollIntoView({ block: "end" });
+    if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true });
   }, []);
 
   // 새 말이 붙으면 아래로, 상대의 새 말이면 소리 내기
@@ -444,56 +431,26 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
     seen.current = n;
   }, [s.messages, s.id, gender, prefs.autoplay]);
 
-  function send(text: string, via: "voice" | "text", unclear: number[]) {
-    const t = text.trim().slice(0, TALK_TEXT_MAX);
+  function send() {
+    const t = draft.trim().slice(0, TALK_TEXT_MAX);
     if (!t || turn.isPending || limit) return;
     stopSpeech();
+    unlockAudio();
     setHints(null);
-    setReview(null);
-    if (via === "text") setDraft("");
+    setDraft("");
+    inputRef.current?.focus({ preventScroll: true });
     turn.mutate(
-      { text: t, via, unclear },
+      { text: t },
       {
         onSuccess: (r) => {
           if (r.ended) setSceneEnded(true);
         },
         onError: (e) => {
-          if (via === "voice") setReview({ text: t, unclear });
-          else setDraft(t);
+          setDraft(t);
           toast.push({ tone: "error", title: "보내지 못했어요", description: e.message });
         },
       },
     );
-  }
-
-  const { state: recState, seconds, start, stop, cancel, meterRef } = useRecorder({
-    maxSec: TALK_RECORD_MAX_SEC,
-    onDone: async (audio) => {
-      setTranscribing(true);
-      try {
-        const r = await transcribeSpeech(audio, lastAi?.hanzi ?? "");
-        if (prefs.autoSend) send(r.text, "voice", r.unclear);
-        else setReview(r);
-      } catch (e) {
-        toast.push({ tone: "error", title: "받아쓰지 못했어요", description: e instanceof Error ? e.message : undefined });
-      } finally {
-        setTranscribing(false);
-      }
-    },
-    onError: (message) => toast.push({ tone: "error", title: message }),
-  });
-  const recording = recState === "recording";
-
-  function mic() {
-    if (recording) {
-      stop();
-      return;
-    }
-    if (recState !== "idle" || busy || limit) return;
-    stopSpeech();
-    unlockAudio();
-    setReview(null);
-    void start();
   }
 
   function askHint() {
@@ -503,18 +460,6 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
       onError: (e) => toast.push({ tone: "error", title: "힌트를 받지 못했어요", description: e.message }),
     });
   }
-
-  const status = recording
-    ? `0:${String(seconds).padStart(2, "0")} · 다시 누르면 멈춰요`
-    : recState === "starting"
-      ? "마이크 준비 중…"
-      : transcribing
-        ? "글자로 옮기는 중…"
-        : turn.isPending
-          ? "상대가 답하는 중…"
-          : limit
-            ? "더 말할 수 없어요"
-            : "눌러서 말하기";
 
   return (
     <div className="space-y-4">
@@ -551,7 +496,7 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
           {hints && (
             <div className="max-h-[38vh] overflow-y-auto rounded-lg border border-border bg-surface px-3 animate-fade-in">
               <div className="flex items-center justify-between pt-2">
-                <span className="text-micro font-semibold text-subtle">이렇게 말해 볼 수 있어요 · 듣고 따라 말해 보세요</span>
+                <span className="text-micro font-semibold text-subtle">이렇게 말해 볼 수 있어요</span>
                 <button
                   type="button"
                   onClick={() => setHints(null)}
@@ -569,11 +514,11 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
             </div>
           )}
 
-          {(allDone || sceneEnded || limit) && !busy && (
+          {(allDone || sceneEnded || limit) && !turn.isPending && (
             <div className="flex flex-col gap-2 rounded-lg bg-accent-soft px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-caption text-foreground">
                 {limit
-                  ? `${TALK_MAX_TURNS}번을 다 말했어요. 마치고 피드백을 받아 보세요.`
+                  ? `${TALK_MAX_TURNS}번을 다 주고받았어요. 마치고 피드백을 받아 보세요.`
                   : allDone
                     ? "미션을 모두 이뤘어요. 더 이어 가도 되고, 마치고 피드백을 받아도 좋아요."
                     : "대화가 자연스럽게 끝났어요. 마치고 피드백을 받아 볼까요?"}
@@ -584,122 +529,31 @@ function Conversation({ s, prefs, onEnd }: { s: TalkSessionRow; prefs: Prefs; on
             </div>
           )}
 
-          {review && (
-            <div className="rounded-lg bg-surface-2 px-3 py-2.5 animate-fade-in">
-              <p className="text-micro font-medium text-subtle">들린 대로</p>
-              <p className="mt-0.5 text-[1.0625rem] leading-relaxed">
-                <SpokenText text={review.text} unclear={review.unclear} />
-              </p>
-              {review.unclear.length > 0 && (
-                <p className="mt-0.5 text-micro text-warning">점선 글자는 또렷하게 들리지 않았어요. 다시 말해 봐도 좋아요.</p>
-              )}
-              <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setDraft(review.text);
-                    setReview(null);
-                    setMode("text");
-                  }}
-                >
-                  <Pencil className="size-3.5" /> 고쳐 쓰기
-                </Button>
-                <Button size="sm" variant="secondary" onClick={mic} disabled={busy}>
-                  <RotateCcw className="size-3.5" /> 다시 말하기
-                </Button>
-                <Button size="sm" onClick={() => send(review.text, "voice", review.unclear)} disabled={busy}>
-                  <Send className="size-3.5" /> 보내기
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {mode === "text" ? (
-            <div className="flex items-end gap-1.5">
-              <Button size="icon" variant="ghost" aria-label="말로 하기" title="말로 하기" onClick={() => setMode("voice")}>
-                <Mic className="size-4" />
-              </Button>
-              <Button size="icon" variant="ghost" aria-label="힌트" title="힌트" onClick={askHint} disabled={limit}>
-                {hint.isPending ? <Spinner className="size-4" /> : <Lightbulb className="size-4" />}
-              </Button>
-              <Textarea
-                autoResize
-                rows={1}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    send(draft, "text", []);
-                  }
-                }}
-                maxLength={TALK_TEXT_MAX}
-                disabled={limit}
-                placeholder="중국어로 써 보세요 (막히면 한국어도 괜찮아요)"
-                className="min-h-10 flex-1 py-2"
-              />
-              <Button
-                size="icon"
-                aria-label="보내기"
-                onClick={() => send(draft, "text", [])}
-                disabled={!draft.trim() || turn.isPending || limit}
-              >
-                {turn.isPending ? <Spinner className="size-4" /> : <Send className="size-4" />}
-              </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <div>
-                <Button size="sm" variant="ghost" onClick={askHint} disabled={limit || recording} loading={hint.isPending}>
-                  <Lightbulb className="size-4" /> 힌트
-                </Button>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <button
-                  type="button"
-                  onClick={mic}
-                  disabled={!recording && (busy || limit || recState !== "idle")}
-                  aria-label={recording ? "멈추기" : "말하기"}
-                  aria-pressed={recording}
-                  className={cn(
-                    "relative flex size-16 items-center justify-center rounded-full shadow-md transition-[transform,background-color] active:scale-95 disabled:opacity-50",
-                    recording ? "bg-danger text-white" : "bg-accent text-accent-foreground hover:opacity-90",
-                  )}
-                >
-                  {recording && (
-                    <span
-                      ref={meterRef}
-                      aria-hidden
-                      className="absolute inset-0 rounded-full bg-danger/30 transition-transform duration-75"
-                      style={{ transform: "scale(calc(1 + var(--level, 0) * 0.55))" }}
-                    />
-                  )}
-                  <span className="relative">
-                    {recording ? (
-                      <Square className="size-5 fill-current" />
-                    ) : transcribing || recState === "starting" ? (
-                      <Spinner className="size-5" />
-                    ) : (
-                      <Mic className="size-6" />
-                    )}
-                  </span>
-                </button>
-                <span className="text-micro tabular-nums text-subtle">{status}</span>
-              </div>
-              <div className="flex justify-end">
-                {recording ? (
-                  <Button size="sm" variant="ghost" onClick={cancel}>
-                    <X className="size-4" /> 취소
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="ghost" onClick={() => setMode("text")} disabled={busy}>
-                    <Keyboard className="size-4" /> 글로
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
+          <div className="flex items-end gap-1.5">
+            <Button size="icon" variant="ghost" aria-label="힌트" title="힌트" onClick={askHint} disabled={limit}>
+              {hint.isPending ? <Spinner className="size-4" /> : <Lightbulb className="size-4" />}
+            </Button>
+            <Textarea
+              ref={inputRef}
+              autoResize
+              rows={1}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              maxLength={TALK_TEXT_MAX}
+              disabled={limit}
+              placeholder="중국어로 써 보세요 (막히면 한국어도 괜찮아요)"
+              className="min-h-10 flex-1 py-2"
+            />
+            <Button size="icon" aria-label="보내기" onClick={send} disabled={!draft.trim() || turn.isPending || limit}>
+              {turn.isPending ? <Spinner className="size-4" /> : <Send className="size-4" />}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

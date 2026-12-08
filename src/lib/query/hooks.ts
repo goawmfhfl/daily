@@ -1264,7 +1264,7 @@ export function useCreateTalk() {
   });
 }
 
-export type TalkTurnVars = { text: string; via: "voice" | "text"; unclear: number[] };
+export type TalkTurnVars = { text: string };
 
 /** 내 말 보내기: 내 말은 바로 보이고, 상대 답이 오면 저장된 대화로 바꾼다. 실패하면 내 말을 되돌린다 */
 export function useTalkTurn(id: string) {
@@ -1304,7 +1304,7 @@ export function useTalkHint(id: string) {
   });
 }
 
-/** 마치고 피드백 (15~40초). 화면을 떠나도 끝까지 반영된다 */
+/** 마치고 피드백 (30초~1분). 화면을 떠나도 끝까지 반영된다 */
 export function useEndTalk(id: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -1333,13 +1333,6 @@ export function useDeleteTalk() {
       qc.removeQueries({ queryKey: qk.talkSession(id) });
     },
   });
-}
-
-export function transcribeSpeech(audio: Blob, context: string) {
-  const form = new FormData();
-  form.append("audio", audio);
-  form.append("context", context);
-  return apiForm<{ text: string; unclear: number[] }>("/api/talk/transcribe", form, "POST");
 }
 
 /* ───────────────────────── 날씨 ───────────────────────── */

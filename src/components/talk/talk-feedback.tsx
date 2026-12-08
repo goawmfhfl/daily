@@ -13,7 +13,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
-import { AddToVocab, ExpressionRow, PlayButtons, ScoreDots, SpokenText } from "./talk-bits";
+import { AddToVocab, ExpressionRow, PlayButtons, ScoreDots } from "./talk-bits";
 
 const SCORES = [
   { key: "task", label: "미션 달성" },
@@ -25,7 +25,7 @@ const KIND: Record<TalkCorrectionKind, { label: string; tone: "neutral" | "accen
   grammar: { label: "문법", tone: "danger" },
   word: { label: "단어", tone: "accent" },
   natural: { label: "자연스러움", tone: "neutral" },
-  pronunciation: { label: "발음", tone: "warning" },
+  char: { label: "글자", tone: "warning" },
 };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -50,7 +50,6 @@ export function TalkFeedbackView({ s }: { s: TalkSessionRow }) {
   const create = useCreateTalk();
   if (!f) return null;
   const stats = talkStats(s);
-  const mine = s.messages.filter((m) => m.role === "user");
 
   function retry() {
     create.mutate(
@@ -84,7 +83,7 @@ export function TalkFeedbackView({ s }: { s: TalkSessionRow }) {
           </div>
           <p className="text-body leading-relaxed text-foreground">{f.summary}</p>
           <p className="text-caption text-subtle">
-            내 말 {stats.turns}번{stats.voice ? ` (말로 ${stats.voice}번)` : ""} · 평균 {stats.avgChars}자 · 힌트{" "}
+            내 말 {stats.turns}번 · 평균 {stats.avgChars}자 · 힌트{" "}
             {stats.hints}번{stats.minutes ? ` · ${stats.minutes}분` : ""}
           </p>
           {s.scenario.target_words.length > 0 && (
@@ -147,7 +146,7 @@ export function TalkFeedbackView({ s }: { s: TalkSessionRow }) {
       )}
 
       {f.corrections.length > 0 && (
-        <Section title="고쳐 말하기" hint="듣고 소리 내어 따라 말해 보세요">
+        <Section title="고쳐 쓰기" hint="어디가 달라졌는지 비교해 보고, 고친 문장을 직접 다시 쳐 보세요">
           <ul className="divide-y divide-border">
             {f.corrections.map((c, i) => (
               <li key={i} className="py-3 first:pt-1">
@@ -156,11 +155,9 @@ export function TalkFeedbackView({ s }: { s: TalkSessionRow }) {
                   <span className="text-micro text-subtle">내 말 {c.turn + 1}</span>
                 </div>
                 <p className="mt-1.5 text-caption text-muted">
-                  <SpokenText
-                    text={c.original}
-                    unclear={mine[c.turn]?.unclear ?? []}
-                    className="line-through decoration-danger/40"
-                  />
+                  <span lang="zh-CN" className="line-through decoration-danger/40">
+                    {c.original}
+                  </span>
                 </p>
                 <div className="mt-1 flex items-start justify-between gap-2">
                   <div className="min-w-0">

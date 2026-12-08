@@ -17,7 +17,6 @@ export const TALK_MIN_TURNS_FOR_FEEDBACK = 2;
 /** 내 말 한 번의 글자 수 */
 export const TALK_TEXT_MAX = 300;
 /** 녹음 한 번의 길이 (초) */
-export const TALK_RECORD_MAX_SEC = 60;
 /** 원하는 상황을 직접 쓸 때 */
 export const TALK_THEME_MAX = 120;
 
@@ -34,7 +33,6 @@ export const userMessages = (s: Pick<TalkSessionRow, "messages">) =>
 
 export interface TalkStats {
   turns: number;
-  voice: number;
   /** 내 말 한 번의 평균 한자 수 */
   avgChars: number;
   hints: number;
@@ -53,7 +51,6 @@ export function talkStats(s: Pick<TalkSessionRow, "messages" | "hints_used" | "s
   const said = mine.map((m) => m.text).join(" ");
   return {
     turns: mine.length,
-    voice: mine.filter((m) => m.via === "voice").length,
     avgChars: mine.length ? Math.round(chars / mine.length) : 0,
     hints: s.hints_used,
     minutes,

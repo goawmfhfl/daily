@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookmarkCheck, BookmarkPlus, Ear, Mic, Snail, Sparkles, Square, Volume2 } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, Ear, Snail, Sparkles, Square, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { playSpeech, usePlayState } from "@/lib/talk-audio";
 import { useAddZhVocab, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
@@ -122,29 +122,6 @@ export function AiBubble({
   );
 }
 
-/** 받아쓴 글자: 확신이 낮았던 글자는 점선 밑줄 */
-export function SpokenText({ text, unclear, className }: { text: string; unclear: number[]; className?: string }) {
-  if (!unclear.length) return <span lang="zh-CN" className={className}>{text}</span>;
-  const set = new Set(unclear);
-  return (
-    <span lang="zh-CN" className={className}>
-      {[...text].map((c, i) =>
-        set.has(i) ? (
-          <span
-            key={i}
-            title="또렷하게 들리지 않았어요"
-            className="underline decoration-warning decoration-dotted decoration-2 underline-offset-4"
-          >
-            {c}
-          </span>
-        ) : (
-          <React.Fragment key={i}>{c}</React.Fragment>
-        ),
-      )}
-    </span>
-  );
-}
-
 /** 내 말 (+ 접힌 "더 자연스럽게") */
 export function UserBubble({ id, msg, pending }: { id: string; msg: TalkUserMessage; pending?: boolean }) {
   const [open, setOpen] = React.useState(false);
@@ -156,26 +133,18 @@ export function UserBubble({ id, msg, pending }: { id: string; msg: TalkUserMess
           pending && "opacity-70",
         )}
       >
-        <SpokenText text={msg.text} unclear={msg.unclear} />
+        <span lang="zh-CN">{msg.text}</span>
       </div>
-      <div className="flex items-center gap-2 px-1 text-micro text-subtle">
-        {msg.via === "voice" && (
-          <span className="inline-flex items-center gap-0.5">
-            <Mic className="size-3" /> 말함
-          </span>
-        )}
-        {msg.unclear.length > 0 && <span className="text-warning">밑줄: 또렷하게 들리지 않은 글자</span>}
-        {msg.fix && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 font-medium text-muted hover:text-foreground"
-          >
-            <Sparkles className="size-3" /> {open ? "접기" : "더 자연스럽게"}
-          </button>
-        )}
-      </div>
+      {msg.fix && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="mr-1 inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-micro font-medium text-muted hover:text-foreground"
+        >
+          <Sparkles className="size-3" /> {open ? "접기" : "더 자연스럽게"}
+        </button>
+      )}
       {open && msg.fix && (
         <div className="w-full rounded-lg border border-dashed border-border-strong/70 bg-surface px-3 py-2 animate-fade-in">
           <div className="flex items-start justify-between gap-2">

@@ -729,16 +729,13 @@ export interface TalkAiMessage {
 export interface TalkUserMessage {
   role: "user";
   text: string;
-  via: "voice" | "text";
-  /** 받아쓰기 확신이 낮았던 글자 위치 (코드포인트 기준) */
-  unclear: number[];
   fix: TalkFix | null;
   at: string;
 }
 
 export type TalkMessage = TalkAiMessage | TalkUserMessage;
 
-export type TalkCorrectionKind = "grammar" | "word" | "natural" | "pronunciation";
+export type TalkCorrectionKind = "grammar" | "word" | "natural" | "char";
 
 export interface TalkCorrection {
   /** 내 말 번호 (0부터, 내 말만 센다) */
