@@ -178,10 +178,10 @@ export function WriteScreen({
   const composerDisabled = phase !== "idle";
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    // 한 줄로: 입력 → 저장 후 확인 → 지속 활동 (넓은 화면에서도 가로로 벌리지 않는다)
+    <div className="mx-auto max-w-3xl space-y-6">
       <DailyBriefDialog open={briefOpen || showAuto} onClose={closeBrief} today={today} query={brief} />
 
-      {/* 왼쪽: 입력 */}
       <section className="min-w-0">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -258,20 +258,11 @@ export function WriteScreen({
           </p>
         )}
 
-        {/* 모바일: 저장 후 확인 패널을 입력창 바로 아래에 */}
-        <div className="mt-6 space-y-6 lg:hidden">
-          <AfterSave saved={saved} phase={phase} onConfirm={confirmTags} onSkip={skipTags} />
-        </div>
       </section>
 
-      {/* 오른쪽: AI 응답 + 태그 확인 + 지속 활동 */}
-      <aside className="space-y-6">
-        <div className="hidden space-y-6 lg:block">
-          <AfterSave saved={saved} phase={phase} onConfirm={confirmTags} onSkip={skipTags} />
-        </div>
-        <HabitChecklist dateKey={dateKey} />
-        <HabitGoals dateKey={dateKey} />
-      </aside>
+      <AfterSave saved={saved} phase={phase} onConfirm={confirmTags} onSkip={skipTags} />
+      <HabitChecklist dateKey={dateKey} />
+      <HabitGoals dateKey={dateKey} />
     </div>
   );
 }

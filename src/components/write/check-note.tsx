@@ -294,6 +294,32 @@ export function MissButton({ name, onClick, className }: { name: string; onClick
   );
 }
 
+/** 카드 머리 아래 얇은 막대: 했어요(초록) · 못 했어요(노랑) · 남은 것 */
+export function StatusBar({
+  done,
+  missed = 0,
+  total,
+  className,
+}: {
+  done: number;
+  missed?: number;
+  total: number;
+  className?: string;
+}) {
+  if (!total) return null;
+  const width = (n: number) => `${Math.min(100, (n / total) * 100)}%`;
+  return (
+    <div
+      role="img"
+      aria-label={`${total}개 중 ${done}개 완료${missed ? `, ${missed}개 못 함` : ""}`}
+      className={cn("flex h-1.5 overflow-hidden rounded-full bg-foreground/10", className)}
+    >
+      <span className="h-full bg-accent transition-[width] duration-300" style={{ width: width(done) }} />
+      <span className="h-full bg-warning transition-[width] duration-300" style={{ width: width(missed) }} />
+    </div>
+  );
+}
+
 /** 카드 머리의 "메모 모아 보기" */
 export function NotesLink() {
   return (

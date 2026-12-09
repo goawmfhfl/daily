@@ -17,6 +17,7 @@ import {
   NoteComposer,
   NoteLine,
   NotesLink,
+  StatusBar,
   lastNotesBefore,
   notesOn,
   storedNoteIds,
@@ -124,10 +125,11 @@ export function HabitGoals({ dateKey }: { dateKey: string }) {
         }
       />
       <CardBody className="space-y-5 pt-4">
+        <StatusBar done={met} total={all.length} />
         {groups.map(({ period, items }) => (
-          <section key={period} className="space-y-1.5">
+          <section key={period} className="space-y-2">
             <PeriodHeading period={period} p={items[0].p} today={today} />
-            <ul className="space-y-1">
+            <ul className="grid gap-2 sm:grid-cols-2">
               {items.map(({ habit, p, on }) => (
                 <GoalRow
                   key={habit.id}
@@ -157,8 +159,8 @@ function PeriodHeading({ period, p, today }: { period: HabitPeriod; p: Progress;
   const left = current ? differenceInCalendarDays(parseISO(p.end), parseISO(today)) : null;
   const span = period === "week" ? `${formatDateKo(p.start, "M/d")}–${formatDateKo(p.end, "M/d")}` : null;
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 px-1 text-micro text-subtle">
-      <span className="font-semibold text-muted">{p.name}</span>
+    <p className="flex flex-wrap items-baseline gap-x-1.5 px-0.5 text-micro text-subtle">
+      <span className="text-caption font-semibold text-foreground">{p.name}</span>
       {span && <span className="tabular">{span}</span>}
       {left !== null && <span>· {left === 0 ? "오늘이 마지막 날" : `${left}일 남음`}</span>}
     </p>
@@ -195,7 +197,15 @@ function GoalRow({
   const day = dateKey === today ? "오늘" : formatDateKo(dateKey, "M/d");
   const composing = notes.openId === h.id;
   return (
-    <li className={cn("group rounded-lg px-2 py-2 transition-colors", p.met ? "bg-accent/[0.06]" : !composing && "hover:bg-surface-2")}>
+    // 목표 하나가 작은 타일. 메모를 쓰는 동안은 두 칸을 차지한다
+    <li
+      className={cn(
+        "group rounded-xl border px-3 py-2.5 transition-colors",
+        p.met ? "border-accent/30 bg-accent/[0.06]" : "border-border",
+        !p.met && !composing && "hover:border-border-strong hover:bg-surface-2/60",
+        composing && "sm:col-span-2",
+      )}
+    >
       <div className="flex items-center gap-3">
         <button
           type="button"

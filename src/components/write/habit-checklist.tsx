@@ -44,6 +44,7 @@ import {
   NoteComposer,
   NoteLine,
   NotesLink,
+  StatusBar,
   lastNotesBefore,
   missedOn,
   notesOn,
@@ -196,8 +197,14 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
           <p className="text-caption text-muted">오늘은 예정된 활동이 없어요. 쉬어 가는 날입니다.</p>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={onDragEnd}>
+            <StatusBar
+              done={habits.filter((h) => done.has(h.id)).length}
+              missed={habits.filter((h) => missed.has(h.id)).length}
+              total={habits.length}
+              className="mb-3"
+            />
             <SortableContext items={habits.map((h) => h.id)} strategy={verticalListSortingStrategy}>
-              <ul className="space-y-0.5">
+              <ul className="space-y-1">
                 {habits.map((h) => (
                   <HabitItem
                     key={h.id}
@@ -262,8 +269,14 @@ function HabitItem({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "group relative rounded-md transition-[background-color,box-shadow]",
-        isDragging ? "z-10 bg-surface shadow-md ring-1 ring-border" : !composing && "hover:bg-surface-2",
+        "group relative rounded-lg transition-[background-color,box-shadow]",
+        isDragging
+          ? "z-10 bg-surface shadow-md ring-1 ring-border"
+          : on
+            ? "bg-accent/[0.06]"
+            : missed
+              ? "bg-warning/[0.07]"
+              : !composing && "hover:bg-surface-2",
       )}
     >
       <div className="flex items-center gap-1 pr-1.5">
