@@ -57,6 +57,8 @@ export interface HabitCheckRow {
   user_id: string;
   entry_date: string;
   done: boolean;
+  /** 못 했어요로 체크한 날 (done 과 함께 true 일 수 없다). 지속률 셈은 done 만 본다 */
+  missed: boolean;
   /** 체크하고 남긴 한 줄 메모 (체크를 풀어도 남아 있다가 다시 체크하면 돌아온다) */
   note: string | null;
   /** 메모를 마지막으로 고친 때 */

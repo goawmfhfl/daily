@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MessageSquarePlus, MessageSquareQuote, Pencil } from "lucide-react";
+import { MessageSquarePlus, MessageSquareQuote, Pencil, X } from "lucide-react";
 import type { HabitCheckRow } from "@/lib/types";
 import { NOTE_COUNT_FROM, NOTE_MAX, isVisibleNote } from "@/lib/habit-note";
 import { useSaveHabitNote } from "@/lib/query/hooks";
@@ -14,11 +14,14 @@ import { useToast } from "@/components/ui/toast";
  * 체크하고 남기는 한 줄 메모.
  * 체크하면 그 활동 아래에 메모 칸이 열리고, 남긴 메모는 이름 아래 한 줄로 보인다 (누르면 고치기).
  * 한 카드에 메모 칸은 하나만: 다른 활동을 체크하면 쓰던 글은 남겨 두고 그쪽으로 옮겨 간다.
+ * "못 했어요"로 체크해도 메모 칸이 열린다 (왜 못 했는지). 못 한 날 메모는 노란 줄로 구분한다.
  */
 
 export interface LastNote {
   date: string;
   note: string;
+  /** 못 한 날 남긴 메모 */
+  missed: boolean;
 }
 
 /** 활동별로 그 날짜 전 마지막 메모 (메모 칸에 "지난 메모"로) */
@@ -27,12 +30,17 @@ export function lastNotesBefore(checks: HabitCheckRow[] | undefined, dateKey: st
   for (const c of checks ?? []) {
     if (!isVisibleNote(c) || c.entry_date >= dateKey) continue;
     const prev = m.get(c.habit_id);
-    if (!prev || c.entry_date > prev.date) m.set(c.habit_id, { date: c.entry_date, note: c.note });
+    if (!prev || c.entry_date > prev.date) m.set(c.habit_id, { date: c.entry_date, note: c.note, missed: !!c.missed });
   }
   return m;
 }
 
-/** 그날 메모 (체크한 활동만) */
+/** 그날 못 했어요로 체크한 활동 */
+export function missedOn(checks: HabitCheckRow[] | undefined, dateKey: string) {
+  return new Set((checks ?? []).filter((c) => c.entry_date === dateKey && c.missed).map((c) => c.habit_id));
+}
+
+/** 그날 메모 (했어요 · 못 했어요로 체크한 활동만) */
 export function notesOn(checks: HabitCheckRow[] | undefined, dateKey: string) {
   const m = new Map<string, string>();
   for (const c of checks ?? []) if (c.entry_date === dateKey && isVisibleNote(c)) m.set(c.habit_id, c.note);
@@ -44,8 +52,8 @@ export function storedNoteIds(checks: HabitCheckRow[] | undefined, dateKey: stri
   return new Set((checks ?? []).filter((c) => c.entry_date === dateKey && c.note).map((c) => c.habit_id));
 }
 
-/** 카드 하나의 메모 칸: 어느 활동 칸이 열려 있는지 · 저장 */
-export function useCheckNotes(dateKey: string, notes: Map<string, string>) {
+/** 카드 하나의 메모 칸: 어느 활동 칸이 열려 있는지 · 저장 (못 했어요로 체크한 활동은 그 상태 그대로 메모만) */
+export function useCheckNotes(dateKey: string, notes: Map<string, string>, missed?: Set<string>) {
   const toast = useToast();
   const save = useSaveHabitNote();
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -63,11 +71,11 @@ export function useCheckNotes(dateKey: string, notes: Map<string, string>) {
     (habitId: string, text: string) => {
       draft.current = null;
       save.mutate(
-        { habit_id: habitId, entry_date: dateKey, note: text },
+        { habit_id: habitId, entry_date: dateKey, note: text, missed: missed?.has(habitId) },
         { onError: (e) => toast.push({ tone: "error", title: "메모를 저장하지 못했습니다", description: e.message }) },
       );
     },
-    [save, dateKey, toast],
+    [save, dateKey, toast, missed],
   );
 
   /** 쓰던 글이 있으면 남겨 두고 닫는다 */
@@ -117,6 +125,7 @@ export function NoteComposer({
   name,
   initial,
   last,
+  missed,
   onDraft,
   onSubmit,
   onClose,
@@ -127,6 +136,8 @@ export function NoteComposer({
   initial?: string;
   /** 지난 메모 (새로 쓸 때만 보여 준다) */
   last?: LastNote;
+  /** 못 했어요로 체크한 날의 메모 (왜 못 했는지) */
+  missed?: boolean;
   onDraft?: (text: string) => void;
   /** 빈 글이면 지운다 */
   onSubmit: (text: string) => void;
@@ -161,11 +172,18 @@ export function NoteComposer({
   }
 
   return (
-    <div className={cn("animate-fade-up rounded-lg border border-border bg-surface px-3 pb-2 pt-2.5 shadow-sm", className)}>
+    <div
+      className={cn(
+        "animate-fade-up rounded-lg border bg-surface px-3 pb-2 pt-2.5 shadow-sm",
+        missed ? "border-warning/40" : "border-border",
+        className,
+      )}
+    >
       {last && !initial && (
         // 한 줄로 자르되 줄바꿈이 되는 글로 둔다 (nowrap 이면 긴 메모가 카드 폭을 밀어낸다)
         <p className="mb-1 line-clamp-1 break-all text-micro text-subtle">
-          지난 메모 · {formatDateKo(last.date, "M/d")} “{last.note}”
+          지난 메모 · {formatDateKo(last.date, "M/d")}
+          {last.missed && " 못 함"} “{last.note}”
         </p>
       )}
       <textarea
@@ -186,8 +204,8 @@ export function NoteComposer({
             onClose();
           }
         }}
-        aria-label={`${name} 메모`}
-        placeholder="방금 어땠나요? 한 줄 남겨 두세요"
+        aria-label={`${name} ${missed ? "못 한 이유" : "메모"}`}
+        placeholder={missed ? "무엇이 막았나요? 한 줄 남겨 두세요" : "방금 어땠나요? 한 줄 남겨 두세요"}
         enterKeyHint="done"
         className="block max-h-32 w-full resize-none bg-transparent text-body leading-relaxed placeholder:text-subtle focus:outline-none"
       />
@@ -211,8 +229,18 @@ export function NoteComposer({
   );
 }
 
-/** 남긴 메모 한 줄 (누르면 고치기) */
-export function NoteLine({ note, onEdit, className }: { note: string; onEdit: () => void; className?: string }) {
+/** 남긴 메모 한 줄 (누르면 고치기). 못 한 날 메모는 노란 줄 */
+export function NoteLine({
+  note,
+  missed,
+  onEdit,
+  className,
+}: {
+  note: string;
+  missed?: boolean;
+  onEdit: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -223,7 +251,7 @@ export function NoteLine({ note, onEdit, className }: { note: string; onEdit: ()
         className,
       )}
     >
-      <span aria-hidden className="mt-[3px] h-3 w-0.5 shrink-0 rounded-full bg-accent/60" />
+      <span aria-hidden className={cn("mt-[3px] h-3 w-0.5 shrink-0 rounded-full", missed ? "bg-warning" : "bg-accent/60")} />
       <span className="line-clamp-2 min-w-0 break-words">{note}</span>
       <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 opacity-0 transition-opacity group-hover/note:opacity-100" />
     </button>
@@ -244,6 +272,24 @@ export function NoteAddButton({ name, onClick, className }: { name: string; onCl
       )}
     >
       <MessageSquarePlus className="size-4" />
+    </button>
+  );
+}
+
+/** 체크하지 않은 활동: 못 했어요로 체크하기 */
+export function MissButton({ name, onClick, className }: { name: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${name} 못 했어요`}
+      title="못 했어요 — 이유를 한 줄 남길 수 있어요"
+      className={cn(
+        "flex size-8 shrink-0 items-center justify-center rounded-md text-subtle transition-colors hover:bg-warning-soft hover:text-warning",
+        className,
+      )}
+    >
+      <X className="size-4" />
     </button>
   );
 }

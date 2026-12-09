@@ -416,7 +416,7 @@ function NoteCard({ note: n, habit, showHabit }: { note: Note; habit?: HabitRow;
   function submit(text: string) {
     setEditing(false);
     save.mutate(
-      { habit_id: n.habit_id, entry_date: n.entry_date, note: text },
+      { habit_id: n.habit_id, entry_date: n.entry_date, note: text, missed: n.missed },
       {
         onSuccess: () => !text && toast.push({ tone: "success", title: "메모를 지웠어요", description: "체크는 그대로 남아 있어요." }),
         onError: (e) => toast.push({ tone: "error", title: "메모를 저장하지 못했습니다", description: e.message }),
@@ -427,20 +427,34 @@ function NoteCard({ note: n, habit, showHabit }: { note: Note; habit?: HabitRow;
   if (editing) {
     return (
       <li>
-        <NoteComposer name={name} initial={n.note} onSubmit={submit} onClose={() => setEditing(false)} />
+        <NoteComposer name={name} initial={n.note} missed={n.missed} onSubmit={submit} onClose={() => setEditing(false)} />
       </li>
     );
   }
 
   return (
-    <li className="group relative rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-border-strong">
-      {showHabit && (
+    <li
+      className={cn(
+        "group relative rounded-lg border bg-surface px-4 py-3 transition-colors",
+        n.missed ? "border-warning/30 hover:border-warning/60" : "border-border hover:border-border-strong",
+      )}
+    >
+      {(showHabit || n.missed) && (
         <p className="mb-1 flex min-w-0 items-center gap-1.5 pr-8 text-caption text-muted">
-          {habit?.emoji && <span aria-hidden>{habit.emoji}</span>}
-          <span className="truncate">{name}</span>
+          {showHabit && (
+            <>
+              {habit?.emoji && <span aria-hidden>{habit.emoji}</span>}
+              <span className="truncate">{name}</span>
+            </>
+          )}
+          {n.missed && (
+            <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-px text-micro font-medium text-warning">
+              못 한 날
+            </span>
+          )}
         </p>
       )}
-      <p className={cn("whitespace-pre-wrap break-words text-body leading-relaxed", !showHabit && "pr-8")}>{n.note}</p>
+      <p className={cn("whitespace-pre-wrap break-words text-body leading-relaxed", !showHabit && !n.missed && "pr-8")}>{n.note}</p>
       <button
         type="button"
         onClick={() => setEditing(true)}

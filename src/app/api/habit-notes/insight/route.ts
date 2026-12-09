@@ -16,7 +16,7 @@ async function load(supabase: SupabaseClient, scope: string) {
   let q = supabase
     .from("habit_checks")
     .select("*")
-    .eq("done", true)
+    .or("done.eq.true,missed.eq.true")
     .not("note", "is", null)
     .order("entry_date", { ascending: false })
     .limit(NOTE_INSIGHT_LIMIT);

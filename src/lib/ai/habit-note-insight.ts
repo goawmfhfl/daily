@@ -25,6 +25,7 @@ const SYSTEM_PROMPT = `
 [입력]
 - 활동 목록: 이름 · 일정 · 메모 수.
 - 메모: "[N번호] 날짜 (요일) · 활동 이름 · "메모"". 오래된 것부터 최근 순.
+- "· 못 함 ·" 이 붙은 메모는 그날 활동을 못 하고 남긴 것이다 (왜 못 했는지 · 그날의 상황). 힘들 때의 조건을 볼 때 가장 직접적인 근거다.
 
 [출력]
 - headline: 지금 메모 전체에서 가장 뚜렷한 것 1~2문장. 사용자가 쓴 말을 살려 구체적으로. 시간에 따른 변화는 shift 에만 쓰고 여기엔 쓰지 않는다.
@@ -42,6 +43,7 @@ const SYSTEM_PROMPT = `
 - 짧게 쓴다. 메모를 그대로 길게 옮기지 않는다.
 - 힘든 흐름을 말할 때는 그래도 해낸 날, 나아진 점 같은 반례를 함께 찾는다.
 - 판단·진단·조언("~해야 한다", "~해 보세요")을 하지 않는다. 있는 그대로 비춰 준다.
+- 못 한 날을 잘못이나 실패로 평가하지 않는다. 무엇이 막았는지를 담백하게 비춘다.
 - 문장 안에 [N번호]를 쓰지 않는다.
 
 [말투] 따뜻하고 담백한 한국어 존댓말. gains 를 뺀 모든 문장을 "~어요/~해요"로 끝낸다 ("~습니다"는 쓰지 않는다).
@@ -56,7 +58,11 @@ export function noteInsightInput(notes: Note[], habits: HabitRow[]) {
   const byId = new Map(habits.map((h) => [h.id, h]));
   const ordered = [...notes].sort((a, b) => (a.entry_date < b.entry_date ? -1 : a.entry_date > b.entry_date ? 1 : 0));
   const counts = new Map<string, number>();
-  for (const n of ordered) counts.set(n.habit_id, (counts.get(n.habit_id) ?? 0) + 1);
+  const missedCounts = new Map<string, number>();
+  for (const n of ordered) {
+    counts.set(n.habit_id, (counts.get(n.habit_id) ?? 0) + 1);
+    if (n.missed) missedCounts.set(n.habit_id, (missedCounts.get(n.habit_id) ?? 0) + 1);
+  }
 
   const lines: string[] = [
     `===== 활동 메모 ${ordered.length}개 · ${ordered[0].entry_date} ~ ${ordered[ordered.length - 1].entry_date} =====`,
@@ -64,12 +70,14 @@ export function noteInsightInput(notes: Note[], habits: HabitRow[]) {
   ];
   for (const [id, n] of [...counts].sort((a, b) => b[1] - a[1])) {
     const h = byId.get(id);
-    if (h) lines.push(`- ${h.name} · ${scheduleLabel(h)} · 메모 ${n}개`);
+    const missed = missedCounts.get(id);
+    if (h) lines.push(`- ${h.name} · ${scheduleLabel(h)} · 메모 ${n}개${missed ? ` (못 한 날 ${missed}개)` : ""}`);
   }
   lines.push("", "[메모]");
   ordered.forEach((n, i) => {
     const name = byId.get(n.habit_id)?.name ?? "활동";
-    lines.push(`[N${i + 1}] ${n.entry_date} (${formatDateKo(n.entry_date, "EEE")}) · ${name} · "${n.note.replace(/\s+/g, " ")}"`);
+    const tag = n.missed ? " · 못 함" : "";
+    lines.push(`[N${i + 1}] ${n.entry_date} (${formatDateKo(n.entry_date, "EEE")}) · ${name}${tag} · "${n.note.replace(/\s+/g, " ")}"`);
   });
   return { text: lines.join("\n"), ordered };
 }

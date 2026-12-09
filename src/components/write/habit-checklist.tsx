@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, GripVertical, Plus } from "lucide-react";
+import { Check, GripVertical, Plus, X } from "lucide-react";
 import {
   DndContext,
   KeyboardSensor,
@@ -39,11 +39,13 @@ import { useToast } from "@/components/ui/toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HabitDreamTag, useHabitDreamLinks, type HabitDreamLink } from "@/components/dream/habit-link";
 import {
+  MissButton,
   NoteAddButton,
   NoteComposer,
   NoteLine,
   NotesLink,
   lastNotesBefore,
+  missedOn,
   notesOn,
   storedNoteIds,
   useCheckNotes,
@@ -79,11 +81,13 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
       ),
     [checksQuery.data, dateKey],
   );
+  // 못 했어요로 체크한 활동
+  const missed = React.useMemo(() => missedOn(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
   // 체크하고 남긴 메모 · 지난 메모 (같은 30일 체크 캐시에서)
   const notes = React.useMemo(() => notesOn(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
   const stored = React.useMemo(() => storedNoteIds(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
   const lastNotes = React.useMemo(() => lastNotesBefore(checksQuery.data, dateKey), [checksQuery.data, dateKey]);
-  const note = useCheckNotes(dateKey, notes);
+  const note = useCheckNotes(dateKey, notes, missed);
 
   const sensors = useSensors(
     // 살짝 움직여야 끌기 시작 (손잡이를 눌렀다 떼는 건 무시)
@@ -93,14 +97,25 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  /** 체크 칸: 비어 있으면 했어요, 했어요 · 못 했어요면 풀기 */
   function toggle(habitId: string) {
-    const on = !done.has(habitId);
+    const on = !done.has(habitId) && !missed.has(habitId);
     // 체크하면 그 아래 메모 칸을 연다 (이미 남긴 메모가 있으면 그대로 보여 준다)
     if (on && !stored.has(habitId)) note.open(habitId);
     if (!on) note.dismiss(habitId);
+    save(habitId, on, false);
+  }
+
+  /** 못 했어요: 왜 못 했는지 남길 칸을 연다 */
+  function miss(habitId: string) {
+    if (!stored.has(habitId)) note.open(habitId);
+    save(habitId, false, true);
+  }
+
+  function save(habitId: string, on: boolean, isMissed: boolean) {
     // 캐시를 먼저 바꾸고(낙관적 업데이트) 실패하면 되돌린다
     toggleCheck.mutate(
-      { habit_id: habitId, entry_date: dateKey, done: on },
+      { habit_id: habitId, entry_date: dateKey, done: on, missed: isMissed },
       {
         onError: (e) =>
           toast.push({ tone: "error", title: "체크를 저장하지 못했습니다", description: e.message }),
@@ -152,7 +167,9 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
         title="오늘 이어간 활동"
         description={
           habits.length
-            ? `${dayLabel}요일 · ${habits.filter((h) => done.has(h.id)).length}/${habits.length} 완료`
+            ? `${dayLabel}요일 · ${habits.filter((h) => done.has(h.id)).length}/${habits.length} 완료${
+                habits.some((h) => missed.has(h.id)) ? ` · ${habits.filter((h) => missed.has(h.id)).length}개 못 함` : ""
+              }`
             : active.length
               ? `${dayLabel}요일`
               : "지속하고 싶은 활동을 등록하세요"
@@ -186,11 +203,13 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
                     key={h.id}
                     habit={h}
                     on={done.has(h.id)}
+                    missed={missed.has(h.id)}
                     dream={dreamLinks.get(h.id)}
                     note={notes.get(h.id)}
                     last={lastNotes.get(h.id)}
                     notes={note}
                     onToggle={() => toggle(h.id)}
+                    onMiss={() => miss(h.id)}
                     onEmoji={(e) => setEmoji(h.id, e)}
                   />
                 ))}
@@ -206,15 +225,19 @@ export function HabitChecklist({ dateKey }: { dateKey: string }) {
 function HabitItem({
   habit: h,
   on,
+  missed,
   dream,
   note,
   last,
   notes,
   onToggle,
+  onMiss,
   onEmoji,
 }: {
   habit: HabitRow;
   on: boolean;
+  /** 못 했어요로 체크함 */
+  missed: boolean;
   /** 이어진 만다라트 카테고리 */
   dream?: HabitDreamLink;
   /** 그날 남긴 메모 */
@@ -223,13 +246,15 @@ function HabitItem({
   last?: LastNote;
   notes: CheckNotes;
   onToggle: () => void;
+  onMiss: () => void;
   onEmoji: (emoji: string | null) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: h.id,
   });
   const composing = notes.openId === h.id;
-  const showNote = on && !!note && !composing;
+  const marked = on || missed;
+  const showNote = marked && !!note && !composing;
   const sub = !!dream || showNote;
 
   return (
@@ -261,17 +286,23 @@ function HabitItem({
         <button
           type="button"
           onClick={onToggle}
-          aria-pressed={on}
-          aria-label={`${h.name} ${on ? "완료 취소" : "완료"}`}
+          aria-pressed={marked}
+          aria-label={`${h.name} ${on ? "완료 취소" : missed ? "못 했어요 취소" : "완료"}`}
+          title={missed ? "못 했어요 — 다시 누르면 취소" : undefined}
           className="flex h-9 shrink-0 items-center px-1"
         >
           <span
             className={cn(
               "flex size-5 items-center justify-center rounded-[6px] border transition-colors",
-              on ? "border-transparent bg-accent text-accent-foreground" : "border-border-strong bg-surface",
+              on
+                ? "border-transparent bg-accent text-accent-foreground"
+                : missed
+                  ? "border-warning/50 bg-warning-soft text-warning"
+                  : "border-border-strong bg-surface",
             )}
           >
             {on && <Check className="size-3.5" strokeWidth={3} />}
+            {missed && <X className="size-3.5" strokeWidth={3} />}
           </span>
         </button>
 
@@ -288,20 +319,29 @@ function HabitItem({
               "w-full truncate text-left text-body",
               sub ? "leading-snug" : "py-2",
               on && "text-muted line-through decoration-border-strong",
+              missed && "text-muted",
             )}
           >
             {h.name}
           </button>
           {dream && <HabitDreamTag link={dream} className="self-start" />}
-          {showNote && <NoteLine note={note} onEdit={() => notes.open(h.id)} />}
+          {showNote && <NoteLine note={note} missed={missed} onEdit={() => notes.open(h.id)} />}
         </div>
 
         {/* 체크했는데 메모가 없으면 다시 열 수 있게 */}
-        {on && !note && !composing && (
+        {marked && !note && !composing && (
           <NoteAddButton
             name={h.name}
             onClick={() => notes.open(h.id)}
             className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+          />
+        )}
+        {/* 아직 체크하지 않았으면: 못 했어요 */}
+        {!marked && !composing && (
+          <MissButton
+            name={h.name}
+            onClick={onMiss}
+            className="opacity-40 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
           />
         )}
       </div>
@@ -312,6 +352,7 @@ function HabitItem({
           name={h.name}
           initial={note}
           last={last}
+          missed={missed}
           onDraft={(t) => notes.onDraft(h.id, t)}
           onSubmit={(t) => notes.submit(h.id, t)}
           onClose={notes.close}

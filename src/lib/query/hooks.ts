@@ -527,9 +527,12 @@ export function useSaveTags() {
 export function useToggleHabitCheck() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { habit_id: string; entry_date: string; done: boolean }) =>
+    mutationFn: (body: { habit_id: string; entry_date: string; done: boolean; missed?: boolean }) =>
       api("/api/habit-checks", { method: "PUT", body }),
-    onMutate: async (body) => {
+    onMutate: async (input) => {
+      // 했어요와 못 했어요는 함께 켜지지 않는다
+      const body = { ...input, missed: !input.done && !!input.missed };
+      const visible = body.done || body.missed;
       await qc.cancelQueries({ queryKey: ["habit-checks"] });
       const touched = qc.getQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }).filter(([key]) => {
         const [, from, to] = key as readonly string[];
@@ -543,19 +546,27 @@ export function useToggleHabitCheck() {
           return [...rest, { ...blankCheck(body), ...existing, ...body }];
         });
       }
-      // 모아 보기: 메모가 있던 체크는 함께 숨기거나 되살린다
+      // 모아 보기: 메모가 있던 체크는 함께 숨기거나 되살린다 (했어요 ↔ 못 했어요는 표시만 바꾼다)
       const notes = qc.getQueryData<HabitCheckRow[]>(qk.habitNotes);
       if (notes) {
         const hidden = hiddenNotes.get(noteKey(body));
-        if (!body.done) {
-          const row = notes.find((c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date);
+        const row = notes.find((c) => c.habit_id === body.habit_id && c.entry_date === body.entry_date);
+        if (!visible) {
           if (row) {
             hiddenNotes.set(noteKey(body), row);
             qc.setQueryData<HabitCheckRow[]>(qk.habitNotes, sortNotes(notes.filter((c) => c !== row)));
           }
+        } else if (row) {
+          qc.setQueryData<HabitCheckRow[]>(
+            qk.habitNotes,
+            notes.map((c) => (c === row ? { ...c, done: body.done, missed: body.missed } : c)),
+          );
         } else if (hidden) {
           hiddenNotes.delete(noteKey(body));
-          qc.setQueryData<HabitCheckRow[]>(qk.habitNotes, sortNotes([...notes, { ...hidden, done: true }]));
+          qc.setQueryData<HabitCheckRow[]>(
+            qk.habitNotes,
+            sortNotes([...notes, { ...hidden, done: body.done, missed: body.missed }]),
+          );
         }
       }
       return { prev: touched, notes };
@@ -566,7 +577,7 @@ export function useToggleHabitCheck() {
     },
     onSuccess: (_res, body) => {
       // 모아 보기 캐시에 없던 메모가 다시 체크로 돌아올 수 있어 다음에 다시 받는다
-      if (body.done) void qc.invalidateQueries({ queryKey: qk.habitNotes, refetchType: "none" });
+      if (body.done || body.missed) void qc.invalidateQueries({ queryKey: qk.habitNotes, refetchType: "none" });
       void qc.invalidateQueries({ queryKey: ["habit-note-insight"], refetchType: "none" });
     },
   });
@@ -583,6 +594,7 @@ function blankCheck(c: { habit_id: string; entry_date: string }): HabitCheckRow 
     habit_id: c.habit_id,
     entry_date: c.entry_date,
     done: true,
+    missed: false,
     note: null,
     noted_at: null,
   };
@@ -596,19 +608,24 @@ function sortNotes(list: HabitCheckRow[]) {
 }
 
 /**
- * 체크하고 남기는 한 줄 메모. 메모를 남기면 그날은 체크한 것으로 둔다.
+ * 체크하고 남기는 한 줄 메모. 메모를 남기면 그날은 체크한 것으로 둔다 (missed 면 못 했어요로).
  * 빈 글이면 메모를 지운다. 체크 캐시(30일·1년)와 모아 보기 캐시를 함께 바꾸고, 실패하면 되돌린다.
  */
 export function useSaveHabitNote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { habit_id: string; entry_date: string; note: string }) =>
-      api("/api/habit-checks", { method: "PUT", body: { ...body, done: true } }),
+    mutationFn: ({ missed, ...body }: { habit_id: string; entry_date: string; note: string; missed?: boolean }) =>
+      api("/api/habit-checks", { method: "PUT", body: { ...body, done: !missed, missed: !!missed } }),
     onMutate: async (body) => {
       await qc.cancelQueries({ queryKey: ["habit-checks"] });
       await qc.cancelQueries({ queryKey: qk.habitNotes });
       const text = body.note.trim();
-      const patch = { done: true, note: text || null, noted_at: text ? new Date().toISOString() : null };
+      const patch = {
+        done: !body.missed,
+        missed: !!body.missed,
+        note: text || null,
+        noted_at: text ? new Date().toISOString() : null,
+      };
       const same = (c: HabitCheckRow) => c.habit_id === body.habit_id && c.entry_date === body.entry_date;
 
       const touched = qc.getQueriesData<HabitCheckRow[]>({ queryKey: ["habit-checks"] }).filter(([key]) => {
