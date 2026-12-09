@@ -37,6 +37,8 @@ export const qk = {
   talkSession: (id: string) => ["talk", "session", id] as const,
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
   hsk: (level: number) => ["hsk", level] as const,
+  /** HSK 지문 공부하기: 문장별 병음 · 해석 (세트마다) */
+  hskStudy: (setId: string) => ["hsk", "study", setId] as const,
   /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */
   /** 감정 요인 전체 + 요인 사전 (대시보드 주·월 인사이트가 모두 여기서 파생) */
   entryFactors: ["entry-factors"] as const,

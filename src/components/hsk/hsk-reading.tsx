@@ -5,13 +5,14 @@ import { ArrowRight, Check, Clock, Flag, Languages, LocateFixed, NotebookPen, Qu
 import type { HskBlank, HskGraded, HskSetRow } from "@/lib/types";
 import { HSK_KIND_LABEL, OPTION_LETTERS, UNDERLINE } from "@/lib/hsk";
 import { cn } from "@/lib/utils";
-import { useSubmitHsk } from "@/lib/query/hooks";
+import { useHskStudy, useSubmitHsk } from "@/lib/query/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { ReportDialog, ScoreCard, SelectHint, SetHeader, mmss } from "./hsk-solve";
+import { HskStudy } from "./hsk-study";
 
 /*
  * HSK 독해 3부분 · 독해 이해
@@ -284,6 +285,8 @@ export function ReadingResult({
   const [confirm, setConfirm] = React.useState(false);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const highlight = set.blanks.find((b) => b.no === active)?.evidence || undefined;
+  // 지문 공부하기(문장별 병음 · 해석)를 미리 받아 둔다
+  useHskStudy(set.id);
 
   const [jump, setJump] = React.useState(0);
   function locate(no: number) {
@@ -293,7 +296,7 @@ export function ReadingResult({
   // 형광펜이 그려진 뒤 그 위치로 (넓은 화면은 지문 카드 안에서, 좁은 화면은 페이지에서)
   React.useEffect(() => {
     if (!jump) return;
-    scrollRef.current?.querySelector("mark[data-evidence]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollRef.current?.querySelector("[data-evidence]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [jump]);
 
   return (
@@ -308,21 +311,20 @@ export function ReadingResult({
               <LocateFixed className="size-3.5" /> {active}번 근거를 표시했어요
             </p>
           )}
-          <ReadingText passage={set.passage} highlight={highlight} />
+          {showKo ? (
+            <HskStudy set={set} graded={graded} active={active} onLocate={locate} />
+          ) : (
+            <ReadingText passage={set.passage} highlight={highlight} />
+          )}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <Button variant="ghost" size="sm" onClick={() => setShowKo((v) => !v)} aria-expanded={showKo}>
-              <Languages className="size-3.5" /> {showKo ? "해석 접기" : "지문 해석 보기"}
+            <Button variant={showKo ? "secondary" : "ghost"} size="sm" onClick={() => setShowKo((v) => !v)} aria-pressed={showKo}>
+              <Languages className="size-3.5" /> {showKo ? "원문으로 보기" : "지문 해석 보기"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirm(true)} className="ml-auto text-subtle">
               <Flag className="size-3.5" /> 정답이 이상해요
             </Button>
           </div>
-          {showKo && (
-            <p className="whitespace-pre-line rounded-lg bg-surface-2 px-4 py-3 text-body leading-relaxed text-foreground/90 animate-fade-in">
-              {set.translation_ko}
-            </p>
-          )}
-          <SelectHint />
+          {!showKo && <SelectHint />}
         </PassageCard>
 
         <ol className="space-y-3">

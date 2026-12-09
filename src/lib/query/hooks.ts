@@ -28,6 +28,7 @@ import type {
   HskAttemptRow,
   HskGraded,
   HskSetRow,
+  HskStudyRow,
   HskSummary,
   ZhTranslationRow,
   ZhVocabRow,
@@ -1161,6 +1162,21 @@ export function useHskSummary(level: number) {
   return useQuery({
     queryKey: qk.hsk(level),
     queryFn: () => fetchers.hsk(level),
+  });
+}
+
+/**
+ * 지문 공부하기 (문장별 병음 · 단어 뜻 · 해석). 처음엔 서버가 만들어 저장하므로 15~40초,
+ * 그 뒤로는 바로. 채점 화면을 열 때 미리 받아 둔다.
+ */
+export function useHskStudy(setId: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.hskStudy(setId),
+    queryFn: () =>
+      api<{ study: HskStudyRow }>(`/api/hsk/sets/${setId}/study`, { method: "POST" }).then((r) => r.study),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
   });
 }
 

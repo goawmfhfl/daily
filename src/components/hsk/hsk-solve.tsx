@@ -15,7 +15,7 @@ import {
 import type { HskBlank, HskChoice, HskGraded, HskSetRow } from "@/lib/types";
 import { HSK_KIND_LABEL, OPTION_LETTERS, sentenceWithBlank, splitPassage } from "@/lib/hsk";
 import { cn } from "@/lib/utils";
-import { useAddZhVocab, useReportHsk, useSubmitHsk, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
+import { useAddZhVocab, useHskStudy, useReportHsk, useSubmitHsk, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { useToast } from "@/components/ui/toast";
+import { HskStudy } from "./hsk-study";
 
 export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
@@ -265,6 +266,8 @@ export function HskResult({
 }) {
   const [showKo, setShowKo] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
+  // 지문 공부하기(문장별 병음 · 해석)를 미리 받아 둔다
+  useHskStudy(set.id);
   const correct = graded.filter((g) => g.correct).length;
   const gradedNos = new Set(graded.map((g) => g.no));
   const isSentence = set.part === 2;
@@ -280,9 +283,12 @@ export function HskResult({
 
       <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} unit="빈칸" />
 
-      {/* 정답을 채운 지문 */}
+      {/* 정답을 채운 지문 · 문장별로 공부하기 */}
       <Card>
         <CardBody className="space-y-4">
+          {showKo ? (
+            <HskStudy set={set} graded={graded} />
+          ) : (
           <Passage
             set={set}
             render={(no) => {
@@ -302,20 +308,16 @@ export function HskResult({
               );
             }}
           />
+          )}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <Button variant="ghost" size="sm" onClick={() => setShowKo((v) => !v)} aria-expanded={showKo}>
-              <Languages className="size-3.5" /> {showKo ? "해석 접기" : "지문 해석 보기"}
+            <Button variant={showKo ? "secondary" : "ghost"} size="sm" onClick={() => setShowKo((v) => !v)} aria-pressed={showKo}>
+              <Languages className="size-3.5" /> {showKo ? "원문으로 보기" : "지문 해석 보기"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirm(true)} className="ml-auto text-subtle">
               <Flag className="size-3.5" /> 정답이 이상해요
             </Button>
           </div>
-          {showKo && (
-            <p className="rounded-lg bg-surface-2 px-4 py-3 text-body leading-relaxed text-foreground/90 animate-fade-in">
-              {set.translation_ko}
-            </p>
-          )}
-          <SelectHint />
+          {!showKo && <SelectHint />}
         </CardBody>
       </Card>
 

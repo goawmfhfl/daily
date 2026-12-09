@@ -457,6 +457,24 @@ export interface HskSetRow {
   created_at: string;
 }
 
+/** 지문 공부하기: 문장 하나 (from/to 는 정답을 채운 지문 안 위치, hskStudyText 기준) */
+export interface HskStudySentence {
+  from: number;
+  to: number;
+  /** 단어마다 병음 · 뜻 (문장부호도 한 조각) */
+  segments: ZhSegment[];
+  /** 문장 해석 (한국어) */
+  ko: string;
+}
+
+export interface HskStudyRow {
+  set_id: string;
+  user_id: string;
+  sentences: HskStudySentence[];
+  model: string;
+  created_at: string;
+}
+
 export interface HskAttemptRow {
   id: string;
   set_id: string;

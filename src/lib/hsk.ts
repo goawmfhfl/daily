@@ -1,4 +1,5 @@
 import { addDaysKey } from "@/lib/utils";
+import type { HskSetRow } from "@/lib/types";
 
 /** 급수별 출제 기준. 지금은 6급만 연다 */
 export const HSK_LEVEL_SPEC = {
@@ -61,6 +62,85 @@ export function sentenceWithBlank(passage: string, no: number, fill: (n: number)
   const marker = fill(no);
   const sentences = filled.split(/(?<=[。！？；])/);
   return sentences.find((s) => s.includes(marker))?.trim() ?? filled.slice(0, 120);
+}
+
+/* ───────── 지문 공부하기 (문장별 병음 · 해석) ───────── */
+
+/** 지문 위에 칠할 곳: 빈칸의 정답(1·2부분) · 문항 근거(3부분) · 밑줄 표현(3부분) */
+export interface HskMark {
+  from: number;
+  to: number;
+  kind: "answer" | "evidence" | "underline";
+  /** 빈칸 · 문항 번호 */
+  no?: number;
+}
+
+/**
+ * 공부용 지문: 1·2부분은 빈칸에 정답을 채우고, 3부분은 [[ ]] 표시를 뺀다.
+ * 칠할 곳은 그 글 안의 위치로 (문장별 데이터의 from/to 와 같은 기준).
+ */
+export function hskStudyText(set: Pick<HskSetRow, "part" | "passage" | "blanks" | "choices">): {
+  text: string;
+  marks: HskMark[];
+} {
+  let text = "";
+  const marks: HskMark[] = [];
+  if (set.part === 3) {
+    let last = 0;
+    for (const m of set.passage.matchAll(new RegExp(UNDERLINE.source, "g"))) {
+      text += set.passage.slice(last, m.index);
+      marks.push({ from: text.length, to: text.length + m[1].length, kind: "underline" });
+      text += m[1];
+      last = m.index! + m[0].length;
+    }
+    text += set.passage.slice(last);
+    for (const b of set.blanks) {
+      const ev = b.evidence?.trim();
+      const at = ev ? text.indexOf(ev) : -1;
+      if (ev && at >= 0) marks.push({ from: at, to: at + ev.length, kind: "evidence", no: b.no });
+    }
+  } else {
+    for (const part of splitPassage(set.passage)) {
+      if (typeof part === "string") {
+        text += part;
+        continue;
+      }
+      const b = set.blanks.find((x) => x.no === part);
+      const fill = b ? (set.part === 2 ? (set.choices?.[b.answer]?.text ?? "") : (b.options[b.answer] ?? "")) : "";
+      marks.push({ from: text.length, to: text.length + fill.length, kind: "answer", no: part });
+      text += fill;
+    }
+  }
+  return { text, marks };
+}
+
+const SENTENCE_END = /[。！？!?；;…]/;
+const SENTENCE_CLOSE = /[”’」』"'）)]/;
+
+/** 문장으로 자른다 (문장 끝 부호 · 닫는 따옴표까지 한 문장, 줄바꿈도 끊는다). 앞뒤 공백은 뺀 위치 */
+export function splitHskSentences(text: string): Array<{ from: number; to: number }> {
+  const out: Array<{ from: number; to: number }> = [];
+  const push = (a: number, b: number) => {
+    while (a < b && /\s/.test(text[a])) a++;
+    while (b > a && /\s/.test(text[b - 1])) b--;
+    if (a < b) out.push({ from: a, to: b });
+  };
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\n") {
+      push(start, i);
+      start = i + 1;
+    } else if (SENTENCE_END.test(c)) {
+      let j = i + 1;
+      while (j < text.length && (SENTENCE_END.test(text[j]) || SENTENCE_CLOSE.test(text[j]))) j++;
+      push(start, j);
+      start = j;
+      i = j - 1;
+    }
+  }
+  push(start, text.length);
+  return out;
 }
 
 /* 오답노트 복습: 맞히면 내일 → 3일 → 1주, 세 번 맞히면 해결. 틀리면 처음부터 */
