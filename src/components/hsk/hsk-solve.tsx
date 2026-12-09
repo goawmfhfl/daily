@@ -8,6 +8,7 @@ import {
   Check,
   Clock,
   Flag,
+  Highlighter,
   Languages,
   NotebookPen,
   X,
@@ -703,12 +704,12 @@ function BlankChip({
   );
 }
 
-/** 드래그로 단어장에 넣을 수 있다는 안내 */
+/** 드래그하면 뜻 · 병음을 바로 볼 수 있다는 안내 */
 export function SelectHint() {
   return (
     <p className="mt-3 flex items-center gap-1.5 text-micro text-subtle">
-      <BookmarkPlus className="size-3.5" />
-      모르는 단어는 드래그해서 단어장에 넣을 수 있어요 <span className="[@media(hover:hover)]:hidden">(길게 눌러 선택)</span>
+      <Highlighter className="size-3.5" />
+      모르는 단어는 드래그하면 뜻과 병음이 바로 보여요 <span className="[@media(hover:hover)]:hidden">(길게 눌러 선택)</span>
     </p>
   );
 }

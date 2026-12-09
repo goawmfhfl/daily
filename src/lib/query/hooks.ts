@@ -46,6 +46,7 @@ import type {
   TalkLevel,
   TalkSessionRow,
   TalkSessionSummary,
+  ZhLookup,
 } from "@/lib/types";
 import type { ZhLevel } from "@/lib/constants";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
@@ -988,6 +989,20 @@ type AddVocabRes = { item: ZhVocabRow; duplicate: boolean };
  * 요청마다 독립된 mutation 이라 여러 개를 동시에 보낼 수 있다.
  * 캐시 갱신과 알림은 여기(훅 옵션)에서 처리하므로, 보낸 화면을 떠나도 끝까지 반영된다.
  */
+/** 드래그한 중국어의 병음 · 품사 · 문맥 속 뜻. 같은 글 · 문맥은 다시 묻지 않는다 */
+export function useZhLookup(text: string | null, context: string | null, enabled = true) {
+  return useQuery({
+    queryKey: qk.zhLookup(text ?? "", context),
+    queryFn: () =>
+      api<{ result: ZhLookup }>("/api/zh-vocab/lookup", { method: "POST", body: { text, context } }).then(
+        (r) => r.result,
+      ),
+    enabled: enabled && !!text,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function useAddZhVocab() {
   const qc = useQueryClient();
   const toast = useToast();

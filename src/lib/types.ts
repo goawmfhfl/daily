@@ -250,6 +250,17 @@ export interface ZhExample {
   ko: string;
 }
 
+/** 드래그한 중국어 바로 풀기 (저장하지 않는다) */
+export interface ZhLookup {
+  text: string;
+  /** 문맥 속 읽기 */
+  pinyin: string;
+  /** 단어 · 성어면 품사, 구 · 문장이면 "" */
+  part_of_speech: string;
+  /** 문맥 속 뜻 (구 · 문장이면 해석) */
+  meaning: string;
+}
+
 export interface ZhVocabRow {
   id: string;
   user_id: string;

@@ -357,7 +357,7 @@ export function VocabPanel({
           </p>
         ) : (
           <div ref={listTopRef} className="scroll-mt-16 space-y-4 md:scroll-mt-6">
-          {/* 예문·해석 속 모르는 단어도 드래그해서 바로 추가 */}
+          {/* 예문·해석 속 모르는 단어도 드래그하면 뜻 · 병음, 원하면 단어장에 추가 */}
           <SelectToVocab>
           <ul className="space-y-3">
             {paged.map((v) => (
