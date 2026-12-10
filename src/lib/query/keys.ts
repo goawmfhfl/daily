@@ -14,6 +14,8 @@ export const qk = {
   entries: ["entries"] as const,
   entry: (id: string) => ["entries", "detail", id] as const,
   semantic: (q: string) => ["entries", "semantic", q] as const,
+  /** 기록 목록 폴더 */
+  entryFolders: ["entry-folders"] as const,
   habits: ["habits"] as const,
   habitChecks: (from: string, to: string) => ["habit-checks", from, to] as const,
   /** 활동 메모: 체크하고 남긴 메모 전체 (모아 보기) */

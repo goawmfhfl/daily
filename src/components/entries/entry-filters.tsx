@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Sparkles, X } from "lucide-react";
 import { EMOTIONS, EVENT_TYPES } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
@@ -25,11 +25,15 @@ export function EntryFilters({
   aiAvailable: boolean;
 }) {
   const router = useRouter();
+  const current = useSearchParams();
   const [f, setF] = React.useState<Filters>(initial);
 
   function apply(next: Filters) {
     setF(next);
     const sp = new URLSearchParams();
+    // 보고 있는 폴더는 필터를 바꿔도 그대로
+    const folder = current.get("folder");
+    if (folder) sp.set("folder", folder);
     if (next.q) sp.set("q", next.q);
     if (next.emotion) sp.set("emotion", next.emotion);
     if (next.event) sp.set("event", next.event);

@@ -29,6 +29,7 @@ import type {
   HskGraded,
   HskSetRow,
   HskStudyRow,
+  EntryFolderRow,
   HskSummary,
   ZhTranslationRow,
   ZhVocabRow,
@@ -88,6 +89,7 @@ export const fetchers = {
   settings: () => api<{ settings: UserSettings }>("/api/settings").then((r) => r.settings),
   entries: () => api<{ entries: EntryWithTags[] }>("/api/entries").then((r) => r.entries),
   entry: (id: string) => api<{ entry: EntryWithTags }>(`/api/entries/${id}`).then((r) => r.entry),
+  entryFolders: () => api<{ folders: EntryFolderRow[] }>("/api/entry-folders").then((r) => r.folders),
   habits: () => api<{ habits: HabitRow[] }>("/api/habits").then((r) => r.habits),
   habitChecks: (from: string, to: string) =>
     api<{ checks: HabitCheckRow[] }>(
@@ -496,6 +498,72 @@ export function useDeleteEntry() {
       // 보고 있던 상세 화면이 깜빡이지 않도록 지우지 않고 "오래됨"으로만 표시 (다시 열면 새로 확인)
       void qc.invalidateQueries({ queryKey: qk.entry(id), refetchType: "none" });
       staleBrief(qc);
+    },
+  });
+}
+
+/* ───────────────────────── 기록 폴더 ───────────────────────── */
+
+export function useEntryFolders() {
+  return useQuery({ queryKey: qk.entryFolders, queryFn: fetchers.entryFolders });
+}
+
+export function useCreateEntryFolder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      api<{ folder: EntryFolderRow }>("/api/entry-folders", { method: "POST", body: { name } }).then((r) => r.folder),
+    onSuccess: (folder) =>
+      qc.setQueryData<EntryFolderRow[]>(qk.entryFolders, (list) => [...(list ?? []), folder]),
+  });
+}
+
+export function useRenameEntryFolder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api<{ folder: EntryFolderRow }>(`/api/entry-folders/${id}`, { method: "PATCH", body: { name } }).then(
+        (r) => r.folder,
+      ),
+    onSuccess: (folder) =>
+      qc.setQueryData<EntryFolderRow[]>(qk.entryFolders, (list) => list?.map((f) => (f.id === folder.id ? folder : f))),
+  });
+}
+
+/** 폴더만 지운다. 담겨 있던 기록은 "폴더 없음"으로 */
+export function useDeleteEntryFolder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/entry-folders/${id}`, { method: "DELETE" }),
+    onSuccess: (_r, id) => {
+      qc.setQueryData<EntryFolderRow[]>(qk.entryFolders, (list) => list?.filter((f) => f.id !== id));
+      qc.setQueryData<EntryWithTags[]>(qk.entries, (list) =>
+        list?.map((e) => (e.folder_id === id ? { ...e, folder_id: null } : e)),
+      );
+    },
+  });
+}
+
+/** 기록을 폴더에 담거나(folder_id) 뺀다(null). 목록에는 바로 반영하고, 실패하면 되돌린다 */
+export function useMoveEntries() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { entry_ids: string[]; folder_id: string | null }) =>
+      api<{ moved: string[] }>("/api/entry-folders/move", { method: "POST", body }),
+    onMutate: async ({ entry_ids, folder_id }) => {
+      await qc.cancelQueries({ queryKey: qk.entries, exact: true });
+      const prev = qc.getQueryData<EntryWithTags[]>(qk.entries);
+      const ids = new Set(entry_ids);
+      qc.setQueryData<EntryWithTags[]>(qk.entries, (list) =>
+        list?.map((e) => (ids.has(e.id) ? { ...e, folder_id } : e)),
+      );
+      for (const id of entry_ids) {
+        qc.setQueryData<EntryWithTags>(qk.entry(id), (e) => (e ? { ...e, folder_id } : e));
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.entries, ctx.prev);
     },
   });
 }

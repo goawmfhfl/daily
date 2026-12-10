@@ -1,19 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { parseISO, subDays } from "date-fns";
-import { Search } from "lucide-react";
+import { FolderOpen, Search } from "lucide-react";
 import { todayKey } from "@/lib/utils";
 import type { EntryWithTags } from "@/lib/types";
-import { useEntries, useMe, useSemanticSearch, useToday } from "@/lib/query/hooks";
+import { useEntries, useEntryFolders, useMe, useSemanticSearch, useToday } from "@/lib/query/hooks";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QueryError } from "@/components/ui/query-state";
 import { EntryFilters } from "@/components/entries/entry-filters";
-import { EntryCard } from "@/components/entries/entry-card";
+import {
+  FolderBar,
+  FolderEntryItem,
+  FolderHeader,
+  useCanDrag,
+  useMoveTo,
+  type FolderFilter,
+} from "@/components/entries/entry-folders";
 
 /** 목록 화면 기준 최대 표시 개수 (기존 서버 렌더와 동일) */
 const LIST_LIMIT = 300;
@@ -25,10 +32,37 @@ function rangeFrom(range: string, today: string) {
 
 export function EntriesView() {
   const sp = useSearchParams();
+  const router = useRouter();
   const today = useToday();
   const entries = useEntries();
+  const folders = useEntryFolders();
   const me = useMe();
   const aiAvailable = me.data?.aiAvailable ?? true;
+  const canDrag = useCanDrag();
+  const moveTo = useMoveTo();
+  const [dragging, setDragging] = React.useState<EntryWithTags | null>(null);
+
+  const folderList = React.useMemo(() => folders.data ?? [], [folders.data]);
+  const folderParam: FolderFilter = sp.get("folder") ?? "";
+  // 지워진 폴더 주소로 들어오면 전체로 본다
+  const folder: FolderFilter =
+    folderParam && folderParam !== "none" && folders.data && !folders.data.some((f) => f.id === folderParam)
+      ? ""
+      : folderParam;
+  const currentFolder = folder && folder !== "none" ? folderList.find((f) => f.id === folder) : undefined;
+
+  function selectFolder(next: FolderFilter) {
+    const params = new URLSearchParams(sp.toString());
+    if (next) params.set("folder", next);
+    else params.delete("folder");
+    router.push(`/entries${params.toString() ? `?${params}` : ""}`, { scroll: false });
+  }
+
+  function dropEntry(entryId: string, target: (typeof folderList)[number] | null) {
+    const entry = entries.data?.find((e) => e.id === entryId);
+    if (entry) moveTo(entry, target);
+    setDragging(null);
+  }
 
   const q = sp.get("q")?.trim() ?? "";
   const emotion = sp.get("emotion") ?? "";
@@ -51,15 +85,18 @@ export function EntriesView() {
   const list = React.useMemo<EntryWithTags[] | null>(() => {
     if (!entries.data || !today) return null;
     const from = rangeFrom(range, today);
+    const inFolder = (e: EntryWithTags) =>
+      !folder || (folder === "none" ? !e.folder_id : e.folder_id === folder);
     let out: EntryWithTags[];
     if (useSemanticResult) {
       if (!search.data) return null;
       const byId = new Map(entries.data.map((e) => [e.id, e]));
       out = search.data
         .map((r) => byId.get(r.entry_id))
-        .filter((e): e is EntryWithTags => !!e && (!from || e.entry_date >= from));
+        .filter((e): e is EntryWithTags => !!e && (!from || e.entry_date >= from) && inFolder(e));
     } else {
-      out = entries.data.filter((e) => !from || e.entry_date >= from).slice(0, LIST_LIMIT);
+      // 폴더를 먼저 골라야 오래된 기록도 폴더 안에서 보인다
+      out = entries.data.filter((e) => inFolder(e) && (!from || e.entry_date >= from)).slice(0, LIST_LIMIT);
       if (q) {
         const needle = q.toLowerCase();
         out = out.filter(
@@ -72,13 +109,16 @@ export function EntriesView() {
     if (emotion) out = out.filter((e) => e.entry_tags.some((t) => t.kind === "emotion" && t.value === emotion));
     if (event) out = out.filter((e) => e.entry_tags.some((t) => t.kind === "event" && t.value === event));
     return out;
-  }, [entries.data, today, range, useSemanticResult, search.data, q, emotion, event]);
+  }, [entries.data, today, range, useSemanticResult, search.data, q, emotion, event, folder]);
+
+  const filtering = !!(q || emotion || event || range !== "all");
+  const folderCount = currentFolder ? (entries.data?.filter((e) => e.folder_id === currentFolder.id).length ?? 0) : 0;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="기록 목록"
-        description="태그·기간·키워드로 과거를 다시 봅니다. 의미 검색은 “불안했던 날”처럼 문장으로."
+        description="폴더에 나눠 담고, 태그·기간·키워드로 과거를 다시 봅니다. 의미 검색은 “불안했던 날”처럼 문장으로."
       />
       <EntryFilters
         key={sp.toString()}
@@ -86,6 +126,25 @@ export function EntriesView() {
         aiAvailable={aiAvailable}
       />
       {semanticNote && <p className="text-caption text-warning">{semanticNote}</p>}
+
+      {entries.data && (
+        <FolderBar
+          folders={folderList}
+          entries={entries.data}
+          selected={folder}
+          onSelect={selectFolder}
+          dragging={dragging}
+          onDropEntry={dropEntry}
+        />
+      )}
+      {currentFolder && (
+        <FolderHeader
+          key={currentFolder.id}
+          folder={currentFolder}
+          count={folderCount}
+          onDeleted={() => selectFolder("")}
+        />
+      )}
 
       {entries.isError ? (
         <QueryError error={entries.error} onRetry={() => void entries.refetch()} />
@@ -97,12 +156,24 @@ export function EntriesView() {
           <Skeleton className="h-28" />
         </div>
       ) : list.length === 0 ? (
-        <EmptyState
-          icon={<Search className="size-5" />}
-          title="조건에 맞는 기록이 없습니다"
-          description="필터를 줄이거나 다른 말로 검색해 보세요."
-          action={<ButtonLink href="/entries">필터 초기화</ButtonLink>}
-        />
+        currentFolder && !filtering ? (
+          <EmptyState
+            icon={<FolderOpen className="size-5" />}
+            title="아직 빈 폴더예요"
+            description={
+              canDrag
+                ? "‘전체’에서 기록 카드를 이 폴더 위로 끌어다 놓거나, 카드의 폴더 버튼으로 담아 보세요."
+                : "‘전체’에서 기록 카드의 폴더 버튼을 눌러 이 폴더에 담아 보세요."
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<Search className="size-5" />}
+            title="조건에 맞는 기록이 없습니다"
+            description="필터를 줄이거나 다른 말로 검색해 보세요."
+            action={<ButtonLink href={folder ? `/entries?folder=${folder}` : "/entries"}>필터 초기화</ButtonLink>}
+          />
+        )
       ) : (
         <div className="space-y-3">
           <p className="text-caption text-subtle">
@@ -110,9 +181,15 @@ export function EntriesView() {
           </p>
           <ul className="space-y-3">
             {list.map((e) => (
-              <li key={e.id}>
-                <EntryCard entry={e} today={today!} />
-              </li>
+              <FolderEntryItem
+                key={e.id}
+                entry={e}
+                today={today!}
+                folders={folderList}
+                showFolder={!folder}
+                canDrag={canDrag}
+                onDragChange={setDragging}
+              />
             ))}
           </ul>
         </div>

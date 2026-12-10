@@ -14,8 +14,18 @@ export interface EntryRow {
   risk_flag: boolean;
   /** 생각이 떠오른 시각. null 이면 작성 시각(created_at)으로 본다 */
   occurred_at: string | null;
+  /** 담긴 폴더 (기록 목록). null 이면 어디에도 없음 */
+  folder_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** 기록 목록 폴더 */
+export interface EntryFolderRow {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
 }
 
 export interface EntryTagRow {

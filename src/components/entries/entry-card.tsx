@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { MessageCircle, ShieldAlert } from "lucide-react";
+import { Folder, MessageCircle, ShieldAlert } from "lucide-react";
 import type { EntryWithTags } from "@/lib/types";
-import { clockOf, entryTime, formatDateKo, relativeDayLabel, truncate } from "@/lib/utils";
+import { clockOf, cn, entryTime, formatDateKo, relativeDayLabel, truncate } from "@/lib/utils";
 import { EMOTION_META, type Emotion } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 
@@ -9,14 +9,23 @@ export function EntryCard({
   entry,
   today,
   compact,
+  folderName,
+  reserveCorner,
+  draggable,
 }: {
   entry: EntryWithTags;
   today: string;
   compact?: boolean;
+  /** 담긴 폴더 이름 (기록 목록 "전체"에서) */
+  folderName?: string;
+  /** 오른쪽 위에 버튼을 겹쳐 둘 자리를 비운다 */
+  reserveCorner?: boolean;
+  draggable?: boolean;
 }) {
   const tags = entry.entry_tags;
-  const emotions = tags.filter((t) => t.kind === "emotion").map((t) => t.value);
-  const events = tags.filter((t) => t.kind === "event").map((t) => t.value);
+  // 같은 태그가 두 번 붙은 기록도 있어 한 번씩만
+  const emotions = [...new Set(tags.filter((t) => t.kind === "emotion").map((t) => t.value))];
+  const events = [...new Set(tags.filter((t) => t.kind === "event").map((t) => t.value))];
   const intensity = tags.find((t) => t.kind === "intensity")?.value;
   const stressor = tags.find((t) => t.kind === "stressor")?.value;
   const dominant = emotions[0] as Emotion | undefined;
@@ -25,6 +34,7 @@ export function EntryCard({
   return (
     <Link
       href={`/entries/${entry.id}`}
+      draggable={draggable}
       className="surface-card group relative block overflow-hidden px-5 py-4 transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md"
     >
       <span
@@ -32,7 +42,7 @@ export function EntryCard({
         style={{ background: bar }}
         aria-hidden
       />
-      <div className="flex items-center justify-between gap-3">
+      <div className={cn("flex items-center justify-between gap-3", reserveCorner && "pr-8")}>
         <div className="flex items-center gap-2 text-caption text-muted">
           <span className="font-medium text-foreground">
             {relativeDayLabel(entry.entry_date, today)}
@@ -55,8 +65,14 @@ export function EntryCard({
       <p className={compact ? "mt-1.5 line-clamp-2 text-caption" : "mt-2 line-clamp-3 text-body leading-relaxed text-foreground/90"}>
         {truncate(entry.content, compact ? 120 : 260)}
       </p>
-      {(emotions.length > 0 || events.length > 0 || stressor) && (
+      {(emotions.length > 0 || events.length > 0 || stressor || folderName) && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {folderName && (
+            <Badge className="max-w-[12rem] gap-1 border border-border bg-transparent text-muted">
+              <Folder className="size-3 shrink-0" />
+              <span className="truncate">{folderName}</span>
+            </Badge>
+          )}
           {emotions.map((m) => (
             <Badge key={m} className="gap-1.5 bg-surface-2 text-foreground/80">
               <span
