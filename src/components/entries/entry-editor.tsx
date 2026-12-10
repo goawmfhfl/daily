@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Clock, Pencil, Trash2, MessageCircle, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, Pencil, Trash2, MessageCircle, ShieldAlert } from "lucide-react";
 import type { EntryWithTags, EntryTagRow } from "@/lib/types";
 import {
   EMOTIONS,
@@ -12,7 +12,7 @@ import {
   TAG_KIND_LABEL,
   type Emotion,
 } from "@/lib/constants";
-import { useDeleteEntry, useSaveTags, useUpdateEntry } from "@/lib/query/hooks";
+import { useDeleteEntry, useEntryFolders, useSaveTags, useUpdateEntry } from "@/lib/query/hooks";
 import { clockOf, entryTime, formatDateKo, formatDateTimeKo } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { IntensityPicker } from "@/components/ui/intensity-picker";
 import { useToast } from "@/components/ui/toast";
 import type { ConfirmedTag } from "@/components/write/tag-confirm";
+import { EntryFolderButton, FolderGlyph, folderColor } from "./folder-kit";
 
 export function EntryEditor({ entry }: { entry: EntryWithTags }) {
   const router = useRouter();
@@ -34,6 +35,8 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const updateEntry = useUpdateEntry(entry.id);
   const deleteEntry = useDeleteEntry();
+  const folders = useEntryFolders();
+  const folder = entry.folder_id ? folders.data?.find((f) => f.id === entry.folder_id) : undefined;
   const busy = updateEntry.isPending || deleteEntry.isPending;
 
   const tags = entry.entry_tags;
@@ -62,7 +65,7 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
     deleteEntry.mutate(entry.id, {
       onSuccess: () => {
         toast.push({ tone: "success", title: "삭제되었습니다" });
-        router.push("/entries");
+        router.push(folder ? `/entries?folder=${folder.id}` : "/entries");
       },
       onError: (e) => toast.push({ tone: "error", title: "삭제 실패", description: e.message }),
     });
@@ -70,13 +73,25 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Link
-          href="/entries"
-          className="inline-flex items-center gap-1.5 text-caption text-muted hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> 기록 목록
-        </Link>
+      <div className="flex items-center justify-between gap-3">
+        {/* 폴더에 담긴 기록이면 "기록 목록 › 폴더"로, 폴더로 바로 돌아갈 수 있게 */}
+        <nav aria-label="위치" className="flex min-w-0 items-center gap-1 text-caption text-muted">
+          <Link href="/entries" className="inline-flex shrink-0 items-center gap-1.5 hover:text-foreground">
+            <ArrowLeft className="size-4" /> 기록 목록
+          </Link>
+          {folder && (
+            <>
+              <ChevronRight className="size-3.5 shrink-0 text-subtle" />
+              <Link
+                href={`/entries?folder=${folder.id}`}
+                className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground/85 hover:text-foreground"
+              >
+                <FolderGlyph color={folderColor(folder.id)} className="h-3.5 w-4.5" />
+                <span className="truncate">{folder.name}</span>
+              </Link>
+            </>
+          )}
+        </nav>
         <div className="flex gap-1">
           <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)}>
             <Pencil className="size-3.5" /> {editing ? "취소" : "수정"}
@@ -123,6 +138,9 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
           {entry.risk_flag && (
             <Badge tone="danger"><ShieldAlert className="size-3" /> 분석 제외</Badge>
           )}
+        </div>
+        <div className="mt-3">
+          <EntryFolderButton entry={entry} />
         </div>
       </header>
 
