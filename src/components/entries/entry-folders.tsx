@@ -560,8 +560,9 @@ function FileRow({
   onDragEnd: () => void;
 }) {
   const [lifted, setLifted] = React.useState(false);
-  const title = fileTitle(entry.content);
-  const excerpt = fileExcerpt(entry.content, title);
+  // 핵심 요약이 있으면 요약 제목이 파일 이름, 요점이 미리보기
+  const title = entry.summary?.title ?? fileTitle(entry.content);
+  const excerpt = entry.summary ? entry.summary.points.join(" · ") : fileExcerpt(entry.content, title);
   const emotions = [...new Set(entry.entry_tags.filter((t) => t.kind === "emotion").map((t) => t.value))];
   const meta = [
     `${relativeDayLabel(entry.entry_date, today)} ${clockOf(entryTime(entry))}`,

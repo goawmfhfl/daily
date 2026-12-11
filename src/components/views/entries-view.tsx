@@ -21,6 +21,7 @@ import {
   type FolderFilter,
 } from "@/components/entries/entry-folders";
 import { useCanDrag, useMoveTo } from "@/components/entries/folder-kit";
+import { SummaryBackfillBar } from "@/components/entries/entry-summary";
 
 /** 목록 화면 기준 최대 표시 개수 (기존 서버 렌더와 동일) */
 const LIST_LIMIT = 300;
@@ -106,6 +107,8 @@ export function EntriesView() {
         out = out.filter(
           (e) =>
             e.content.toLowerCase().includes(needle) ||
+            !!e.summary?.title.toLowerCase().includes(needle) ||
+            !!e.summary?.points.some((p) => p.toLowerCase().includes(needle)) ||
             e.entry_tags.some((t) => t.value.toLowerCase().includes(needle)),
         );
       }
@@ -127,6 +130,8 @@ export function EntriesView() {
         title="기록 목록"
         description="기록을 파일처럼 폴더에 나눠 담고, 태그·기간·키워드로 과거를 다시 봅니다. 의미 검색은 “불안했던 날”처럼 문장으로."
       />
+
+      {entries.data && <SummaryBackfillBar entries={entries.data} />}
 
       {entries.data && today && (
         <FolderShelf

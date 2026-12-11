@@ -21,6 +21,11 @@ export const TagSuggestionSchema = z.object({
 });
 export type TagSuggestionOut = z.infer<typeof TagSuggestionSchema>;
 
+export const EntrySummarySchema = z.object({
+  title: z.string(),
+  points: z.array(z.string()),
+});
+
 const EvidenceRef = z.object({
   ref: z.number().int(),
   quote: z.string(),

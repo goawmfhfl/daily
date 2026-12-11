@@ -115,7 +115,14 @@ function EntryRow({ entry, index, highlight }: { entry: EntryWithTags; index: Fa
             )}
           </span>
           <span className={cn("mt-0.5 line-clamp-2 text-caption", intensity >= 4 ? "text-foreground" : "text-muted")}>
-            {truncate(entry.content, 120)}
+            {entry.summary ? (
+              <>
+                <span className="font-medium text-foreground">{entry.summary.title}</span>
+                {entry.summary.points[0] && <> — {entry.summary.points[0]}</>}
+              </>
+            ) : (
+              truncate(entry.content, 120)
+            )}
           </span>
           {chips.size > 0 && (
             <span className="mt-1 flex flex-wrap gap-1">

@@ -39,6 +39,8 @@ import type {
   EntryFactorsResponse,
   FactorEntityRow,
   BackfillResponse,
+  EntrySummary,
+  SummaryBackfillResponse,
   PeriodInsightResponse,
   PeriodKind,
   DreamData,
@@ -500,6 +502,62 @@ export function useDeleteEntry() {
       staleBrief(qc);
     },
   });
+}
+
+/* ───────────────────────── 기록 핵심 요약 ───────────────────────── */
+
+/** 이 기록의 핵심 요약을 (다시) 만든다 */
+export function useSummarizeEntry(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ summary: EntrySummary }>(`/api/entries/${id}/summary`, { method: "POST" }),
+    onSuccess: ({ summary }) => patchEntry(qc, id, (e) => ({ ...e, summary })),
+  });
+}
+
+export const SUMMARY_BACKFILL_KEY = ["entries", "summary-backfill"] as const;
+
+/** 요약이 없는 지난 기록을 다 요약할 때까지 몇 개씩 반복한다. 화면을 떠나도 끝까지 돈다 */
+export function useBackfillSummaries() {
+  const qc = useQueryClient();
+  // variables 의 total 은 진행 막대의 분모로만 쓴다 (useSummaryBackfillState)
+  return useMutation<SummaryBackfillResponse, Error, { total: number }>({
+    mutationKey: SUMMARY_BACKFILL_KEY,
+    mutationFn: async () => {
+      let stuck = 0;
+      for (;;) {
+        const res = await api<SummaryBackfillResponse>("/api/entries/summaries", { method: "POST" });
+        // 전체 목록을 다시 받지 않고 요약만 끼워 넣는다
+        const byId = new Map(res.done.map((d) => [d.id, d.summary]));
+        if (byId.size) {
+          qc.setQueryData<EntryWithTags[]>(qk.entries, (list) =>
+            list?.map((e) => (byId.has(e.id) ? { ...e, summary: byId.get(e.id)! } : e)),
+          );
+          for (const [id, summary] of byId) {
+            qc.setQueryData<EntryWithTags>(qk.entry(id), (e) => (e ? { ...e, summary } : e));
+          }
+        }
+        if (res.pending === 0) return res;
+        // 하나도 못 만든 회차가 이어지면 멈춘다 (실패한 기록은 다음에 다시)
+        stuck = res.done.length === 0 ? stuck + 1 : 0;
+        if (stuck >= 2) return res;
+      }
+    },
+  });
+}
+
+/** 지금 돌고 있는 요약 소급 (다른 화면에서 시작했어도 보인다) */
+export function useSummaryBackfillState() {
+  const list = useMutationState({
+    filters: { mutationKey: SUMMARY_BACKFILL_KEY },
+    select: (m) => ({
+      status: m.state.status,
+      total: (m.state.variables as { total: number } | undefined)?.total ?? 0,
+      error: m.state.error ? (m.state.error as Error).message : null,
+      pending: (m.state.data as SummaryBackfillResponse | undefined)?.pending ?? null,
+    }),
+  });
+  return list[list.length - 1] ?? null;
 }
 
 /* ───────────────────────── 기록 폴더 ───────────────────────── */

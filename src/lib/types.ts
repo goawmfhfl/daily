@@ -16,8 +16,24 @@ export interface EntryRow {
   occurred_at: string | null;
   /** 담긴 폴더 (기록 목록). null 이면 어디에도 없음 */
   folder_id: string | null;
+  /** AI 핵심 요약. 아직 없거나(지난 기록) 위기 표시 기록이면 null */
+  summary: EntrySummary | null;
   created_at: string;
   updated_at: string;
+}
+
+/** 기록 핵심 요약: 다시 볼 때 무슨 내용이었는지 떠오르게 하는 제목 한 줄과 요점 1~3개 */
+export interface EntrySummary {
+  title: string;
+  points: string[];
+}
+
+/** POST /api/entries/summaries — 요약이 없는 지난 기록을 몇 개씩 요약한 결과 */
+export interface SummaryBackfillResponse {
+  /** 이번에 요약한 기록 (클라이언트 캐시에 바로 넣는다) */
+  done: { id: string; summary: EntrySummary }[];
+  /** 아직 요약이 없는 기록 수 */
+  pending: number;
 }
 
 /** 기록 목록 폴더 */

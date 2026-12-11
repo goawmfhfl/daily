@@ -6,7 +6,7 @@ import type { TagSuggestion } from "@/lib/types";
 import { TagSuggestionSchema } from "./schemas";
 import { taggingSystemPrompt } from "./prompts";
 
-function reasoningFor(model: string, effort: "minimal" | "low" | "medium") {
+export function reasoningFor(model: string, effort: "minimal" | "low" | "medium") {
   // gpt-5 계열만 reasoning 파라미터를 받는다.
   return model.startsWith("gpt-5") || model.startsWith("o")
     ? { reasoning: { effort } }

@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { Card, CardBody } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TagConfirm, type ConfirmedTag } from "./tag-confirm";
+import { SummaryView } from "@/components/entries/entry-summary";
 import { HabitChecklist } from "./habit-checklist";
 import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
@@ -284,7 +285,7 @@ function AfterSave({
         <CardBody className="space-y-3">
           <div className="flex items-center gap-2 text-caption text-muted">
             <Sparkles className="size-4 animate-pulse-soft text-accent" />
-            저장하고 태그를 제안하는 중…
+            저장하고 요약과 태그를 만드는 중…
           </div>
           <div className="space-y-2">
             <div className="h-3 w-4/5 animate-pulse-soft rounded bg-surface-3" />
@@ -305,6 +306,14 @@ function AfterSave({
           <p className="text-body leading-relaxed">{saved.suggestion.reply}</p>
         </CardBody>
       </Card>
+      {saved.entry.summary && (
+        <Card className="animate-fade-up">
+          <CardBody className="space-y-2.5">
+            <p className="text-micro font-semibold text-muted">이렇게 요약해 뒀어요</p>
+            <SummaryView summary={saved.entry.summary} size="sm" />
+          </CardBody>
+        </Card>
+      )}
       <TagConfirm
         key={saved.entry.id}
         suggestion={saved.suggestion}

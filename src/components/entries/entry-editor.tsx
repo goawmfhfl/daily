@@ -24,6 +24,7 @@ import { IntensityPicker } from "@/components/ui/intensity-picker";
 import { useToast } from "@/components/ui/toast";
 import type { ConfirmedTag } from "@/components/write/tag-confirm";
 import { EntryFolderButton, FolderGlyph, folderColor } from "./folder-kit";
+import { EntrySummaryPanel } from "./entry-summary";
 
 export function EntryEditor({ entry }: { entry: EntryWithTags }) {
   const router = useRouter();
@@ -143,6 +144,9 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
           <EntryFolderButton entry={entry} />
         </div>
       </header>
+
+      {/* 본문을 고쳐 저장하는 동안에는 요약도 다시 만드는 중 */}
+      <EntrySummaryPanel entry={entry} refreshing={updateEntry.isPending && content.trim() !== entry.content} />
 
       <Card>
         <CardBody>
