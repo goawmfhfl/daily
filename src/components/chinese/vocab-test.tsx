@@ -369,7 +369,13 @@ export function VocabTest({
                   nextRef.current?.focus();
                 }}
                 nextButton={
-                  <Button ref={nextRef} size="lg" className={cn("h-12 font-semibold", OUTCOME_UI[outcomeOf(current)].solid)} onClick={next}>
+                  // Enter 로 바로 넘기려고 자동으로 포커스를 주는 버튼이라, 포커스 테두리는 그리지 않는다
+                  <Button
+                    ref={nextRef}
+                    size="lg"
+                    className={cn("h-12 font-semibold focus-visible:outline-none", OUTCOME_UI[outcomeOf(current)].solid)}
+                    onClick={next}
+                  >
                     {pos + 1 >= total ? "결과 보기" : "다음"} <ArrowRight className="size-4" />
                     <kbd className="ml-1 hidden text-micro opacity-70 sm:inline">Enter</kbd>
                   </Button>
