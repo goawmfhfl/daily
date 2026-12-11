@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "매일의 기록을 AI가 분석해 나를 이해하는 개인 데이터 서비스",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f2ea",
-    theme_color: "#161a2e",
+    background_color: "#f4f1e8",
+    theme_color: "#1f2a44",
     lang: "ko",
     icons: [
       { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml" },

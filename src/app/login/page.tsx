@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/brand/logo";
-import { Wordmark } from "@/components/brand/marks";
+import { Logo, Wordmark } from "@/components/brand/logo";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = { title: "로그인" };

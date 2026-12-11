@@ -25,7 +25,8 @@ export function PageHeader({
         {eyebrow && (
           <p className="mb-1 text-caption font-medium text-accent">{eyebrow}</p>
         )}
-        <h1 className="text-title font-semibold text-foreground sm:text-display">
+        {/* 쪽 제목은 연구 노트의 제목처럼 명조 */}
+        <h1 className="font-serif text-title font-semibold text-foreground sm:text-display">
           {title}
         </h1>
         {description && (

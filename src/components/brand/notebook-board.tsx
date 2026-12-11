@@ -19,17 +19,10 @@ import {
   type NbTokens,
 } from "./notebook-marks";
 
-const vars = (t: NbTokens) =>
-  Object.entries(t)
-    .map(([k, v]) => `${k}:${v};`)
-    .join("");
-
-/** 보드 전체를 시안 A 색으로 (사이트 테마를 따라간다). 앱 전체 색은 그대로 B */
-const SCOPE_CSS = `.nb-scope{${vars(NB_LIGHT)}--dot-ring:#1F2A44;}[data-theme="dark"] .nb-scope{${vars(NB_DARK)}--dot-ring:transparent;}`;
-
-const MONO: React.CSSProperties = { fontFamily: "var(--font-nb-mono), var(--font-mono)" };
-/** 한글 제목: 도서관과 같은 Noto Serif KR (함렛 한글은 고딕에 가까워 글자 로고에만 쓴다) */
-const SERIF = "var(--font-nb-ko), var(--font-serif)";
+/** 글꼴은 모두 루트 레이아웃이 불러온다 (--font-hahmlet · --font-plex · --font-book) */
+const MONO: React.CSSProperties = { fontFamily: "var(--font-plex), ui-monospace, monospace" };
+/** 한글 제목: Noto Serif KR (함렛 한글은 고딕에 가까워 글자 로고에만 쓴다) */
+const SERIF = 'var(--font-book), "AppleMyungjo", serif';
 
 /** 모눈종이 배경 */
 const GRID: React.CSSProperties = {
@@ -66,24 +59,30 @@ export function NotebookBoard() {
   const heading = PAIRS.find((p) => p.id === pair)!.heading;
 
   return (
-    <div className="nb-scope min-h-dvh bg-background text-foreground">
-      <style dangerouslySetInnerHTML={{ __html: SCOPE_CSS }} />
+    <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <Link
-              href="/design/brand"
+              href="/design"
               className="inline-flex items-center gap-1 text-caption text-muted transition-colors hover:text-foreground"
             >
-              <ArrowLeft className="size-3.5" /> 브랜드 B · 매일의 점 (적용 중)
+              <ArrowLeft className="size-3.5" /> 디자인 시스템
             </Link>
-            <h1 className="mt-2 text-title font-semibold tracking-tight">브랜드 시안 A · 관찰 노트</h1>
+            <h1 className="mt-2 text-title font-semibold tracking-tight">브랜드 · 관찰 노트</h1>
             <p className="mt-1 text-caption text-muted">
-              비교용 시안이에요. 이 페이지만 A 색으로 보이고, 앱에는 B가 적용돼 있어요. 로고와 글꼴을 고르면 아래
-              미리보기가 바뀌어요.
+              앱에 적용한 브랜드는 모눈 위의 점 + 연구 노트예요. 다른 후보를 고르면 아래 미리보기에서 비교할 수 있어요.
             </p>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/design/brand/dot"
+              className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
+            >
+              이전 시안 B · 매일의 점 →
+            </Link>
+            <ThemeToggle />
+          </div>
         </header>
 
         <Hero mark={mark} heading={heading} />
@@ -116,7 +115,7 @@ export function NotebookBoard() {
                 </div>
                 <div className="mt-4 flex items-center gap-2">
                   <p className="text-heading font-semibold">{m.name}</p>
-                  {m.recommended && <Badge>추천</Badge>}
+                  {m.recommended && <Badge>적용</Badge>}
                   {mark === m.id && <Check className="ml-auto size-4 text-accent" />}
                 </div>
                 <p className="mt-1 text-caption leading-relaxed text-muted">{m.desc}</p>
@@ -132,7 +131,7 @@ export function NotebookBoard() {
           <div className="grid gap-3 md:grid-cols-2">
             <div style={{ ...scoped(NB_DARK, true), ...GRID }} className="rounded-xl bg-background p-6 text-foreground">
               <NbWordmark className="text-[64px]" />
-              <Lockup mark={mark} dark className="mt-7" />
+              <Lockup mark={mark} className="mt-7" />
             </div>
             <div
               style={{ ...scoped(NB_LIGHT, false), ...GRID }}
@@ -147,10 +146,7 @@ export function NotebookBoard() {
               · 명조로 쓴 <b className="font-semibold text-foreground">daily</b> 아래에 형광펜을 한 번 그었어요. 손으로 쓴
               연구 노트의 제목 같은 느낌이에요.
             </li>
-            <li>
-              · 이름을 바꾼다면 &lsquo;필드노트&rsquo; · &lsquo;관찰일지&rsquo;도 어울리지만, 같은 글자 로고에 Daily를 그대로
-              두는 쪽을 추천해요.
-            </li>
+            <li>· 메뉴 · 모바일 상단 · 로그인에 같은 글자 로고를 써요.</li>
           </ul>
         </Section>
 
@@ -198,7 +194,7 @@ export function NotebookBoard() {
               >
                 <div className="flex items-center gap-2">
                   <p className="text-heading font-semibold">{p.name}</p>
-                  {p.recommended && <Badge>추천</Badge>}
+                  {p.recommended && <Badge>적용</Badge>}
                   {pair === p.id && <Check className="ml-auto size-4 text-accent" />}
                 </div>
                 <p className="mt-0.5 text-caption text-muted">{p.desc}</p>
@@ -237,27 +233,29 @@ export function NotebookBoard() {
           </div>
         </Section>
 
-        <Section title="6. 지금 적용된 B와 비교">
+        <Section title="6. 적용하면서 정리한 것">
           <ul className="space-y-2 text-body leading-relaxed">
             <Note>
-              <b className="font-semibold">성격</b>: B는 꾸준히 쌓는 따뜻한 밤, A는 차분히 들여다보는 연구 노트예요. A가
-              &lsquo;나를 연구하는 도구&rsquo;라는 문장과 더 바로 이어지고, B가 매일 쓰는 앱으로서 더 다정해요.
+              <b className="font-semibold">형광펜 규칙</b>: 노랑은 종이 위에서 1.4:1이라 글자가 될 수 없어요. 로고 점 · 글자 로고
+              밑줄 · 형광 배경(위에는 잉크 글자) · 글자를 고를 때의 선택 색으로만 써요.
             </Note>
             <Note>
-              <b className="font-semibold">형광펜 규칙</b>: 노랑은 종이 위에서 글자가 될 수 없어서, 강조는 늘 &lsquo;형광 배경 + 잉크
-              글자&rsquo;로만 써요. AI 리포트에서 중요한 문장을 칠하는 식으로 쓰면 가장 잘 살아요.
+              <b className="font-semibold">강조 두 가지</b>: 링크 · 선택 · 배지 같은 강조는 만년필 파랑(#2C4FA8 · 다크 #8FB0FF)과
+              옅은 파랑 배경, 중요한 문장은 형광 배경으로 나눴어요.
             </Note>
             <Note>
-              <b className="font-semibold">감정 색</b>: 형광펜 노랑이 &lsquo;기쁨&rsquo;(금색)과 가까워요. A로 바꾸면 기쁨을 다시
-              호박색 쪽으로 돌리고 색각 검증을 다시 돌려야 해요.
+              <b className="font-semibold">감정 &lsquo;기쁨&rsquo; 색</b>: 라이트의 기쁨을 금색(#B58A0E)에서 원래 호박색(#CF8407)으로
+              되돌렸어요. 금색은 형광펜과 색상이 5°밖에 안 달라 같은 노랑으로 읽혔고, 호박색은 21° 떨어져요. 색각 이상
+              시뮬레이션 최소 거리는 그대로예요.
             </Note>
             <Note>
-              <b className="font-semibold">글꼴</b>: 한글 제목은 도서관에서 이미 쓰는 Noto Serif KR이라 새로 받을 한글 글꼴이
-              없어요. 글자 로고의 함렛과 숫자의 IBM Plex Mono만 더해져요.
+              <b className="font-semibold">글꼴</b>: 쪽 제목은 Noto Serif KR 명조, 숫자 타일은 IBM Plex Mono, 글자 로고는
+              함렛이에요. 명조는 도서관에서 쓰던 것을 앱 전체로 옮겨서 새로 받는 한글 글꼴은 없어요.
             </Note>
             <Note>
-              <b className="font-semibold">바꾸는 범위</b>: B 적용 때와 같아요. 색 토큰 · 로고 · 글자 로고 · 앱 아이콘 ·
-              파비콘을 갈아 끼우면 되고, 구조는 이미 브랜드 파일로 나눠 둬서 빠르게 바꿀 수 있어요.
+              <b className="font-semibold">로고 · 아이콘</b>: 메뉴 · 모바일 상단 · 로그인 · 설정 안내의 로고와 파비콘 · 홈 화면
+              아이콘(PNG 포함)을 모눈 위의 점으로 바꿨어요. 다크에선 로고가 종이 타일이 되어 형광펜 점에 잉크 테두리를
+              둘러요.
             </Note>
           </ul>
         </Section>
@@ -280,14 +278,14 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-micro font-medium text-foreground">{children}</span>
+    <span className="rounded-full bg-hi-soft px-2 py-0.5 text-micro font-medium text-foreground">{children}</span>
   );
 }
 
 /** 형광펜으로 칠한 글자 */
 function Hi({ children }: { children: React.ReactNode }) {
   return (
-    <mark className="rounded-[3px] px-0.5 text-foreground [box-decoration-break:clone]" style={{ background: "var(--accent-soft)" }}>
+    <mark className="rounded-[3px] px-0.5 text-foreground [box-decoration-break:clone]" style={{ background: "var(--hi-soft)" }}>
       {children}
     </mark>
   );
@@ -296,7 +294,7 @@ function Hi({ children }: { children: React.ReactNode }) {
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-2.5">
-      <span className="mt-[0.55em] h-2 w-3 shrink-0 -rotate-6 rounded-[2px] bg-[var(--hi)]" />
+      <span className="mt-[0.55em] h-2 w-3 shrink-0 -rotate-6 rounded-[2px] bg-brand" />
       <span className="text-muted">{children}</span>
     </li>
   );
@@ -308,7 +306,7 @@ function Hero({ mark, heading }: { mark: NbMarkId; heading: HeadingStyle }) {
       style={{ ...scoped(NB_DARK, true), ...GRID }}
       className="mt-8 grid items-center gap-8 overflow-hidden rounded-2xl bg-background px-6 py-10 text-foreground md:grid-cols-[auto_1fr] md:px-12"
     >
-      <NbMark id={mark} ink="var(--fg)" hi="var(--hi)" className="size-32 md:size-40" />
+      <NbMark id={mark} ink="var(--fg)" hi="var(--brand)" className="size-32 md:size-40" />
       <div>
         <p className="text-micro uppercase tracking-[0.2em] text-muted" style={MONO}>
           field note · obs. no.137 · 2026.12.11
@@ -327,10 +325,10 @@ function Hero({ mark, heading }: { mark: NbMarkId; heading: HeadingStyle }) {
   );
 }
 
-function Lockup({ mark, dark, className }: { mark: NbMarkId; dark?: boolean; className?: string }) {
+function Lockup({ mark, className }: { mark: NbMarkId; className?: string }) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
-      <AppMark mark={mark} size={40} dark={dark} />
+      <AppMark mark={mark} size={40} />
       <NbWordmark className="text-[30px]" />
       <span className="h-7 w-px bg-border-strong" />
       <span className="text-micro uppercase leading-tight tracking-wider text-muted" style={MONO}>
@@ -342,15 +340,22 @@ function Lockup({ mark, dark, className }: { mark: NbMarkId; dark?: boolean; cla
   );
 }
 
-/** 앱 안의 로고: 주요 버튼 색 바탕 (라이트는 잉크 타일, 다크는 종이 타일) */
-function AppMark({ mark, size, dark }: { mark: NbMarkId; size: number; dark?: boolean }) {
+/** 앱 안의 로고: 주요 버튼 색 바탕 (라이트는 잉크 타일, 다크는 종이 타일 + 점 테두리). 앱의 Logo 와 같다 */
+function AppMark({ mark, size }: { mark: NbMarkId; size: number }) {
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center bg-primary"
       style={{ width: size, height: size, borderRadius: size * 0.24 }}
       aria-hidden
     >
-      <NbMark id={mark} ink="var(--primary-fg)" hi="var(--hi)" onLight={dark} small={size <= 24} className="size-[80%]" />
+      <NbMark
+        id={mark}
+        ink="var(--primary-fg)"
+        hi="var(--brand)"
+        ring="var(--mark-ring)"
+        small={size <= 24}
+        className="size-[80%]"
+      />
     </span>
   );
 }
@@ -402,7 +407,7 @@ function Sparkline({ className }: { className?: string }) {
           <circle key={i} cx={x} cy={y} r={2} fill="var(--fg)" />
         ),
       )}
-      <circle cx={last[0]} cy={last[1]} r={5} fill="var(--hi)" stroke="var(--dot-ring)" strokeWidth={1.5} />
+      <circle cx={last[0]} cy={last[1]} r={5} fill="var(--brand)" stroke="var(--dot-ring)" strokeWidth={1.5} />
     </svg>
   );
 }
@@ -433,7 +438,7 @@ function AppPreview({
       <div className="flex">
         <aside className="hidden w-[148px] shrink-0 flex-col gap-6 border-r border-border bg-background p-3 sm:flex">
           <div className="flex items-center gap-2">
-            <AppMark mark={mark} size={28} dark={dark} />
+            <AppMark mark={mark} size={28} />
             <div className="min-w-0">
               <NbWordmark className="text-[19px]" />
               <p className="mt-1 truncate text-[9px] uppercase tracking-wider text-subtle" style={MONO}>

@@ -7,8 +7,7 @@ import { Settings, Pin, PanelLeftClose } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPACES, locate, type Space } from "./spaces";
 import { useModKeyLabel, usePrefetchData, useSpaceHref } from "./space-nav";
-import { Logo } from "@/components/brand/logo";
-import { Wordmark } from "@/components/brand/marks";
+import { Logo, Wordmark } from "@/components/brand/logo";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";

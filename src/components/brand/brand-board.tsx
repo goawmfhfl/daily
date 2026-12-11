@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Languages, Library, PenLine, Sparkles } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { cn } from "@/lib/utils";
-import { BrandMark, BrandTile, MARKS, Wordmark, type MarkId } from "./marks";
+import { BrandMark, BrandTile, MARKS, OUTFIT, Wordmark, type MarkId } from "./marks";
 import {
   BRAND_COLORS,
   BRAND_DARK,
@@ -36,36 +36,38 @@ function scoped(tokens: BrandTokens) {
   return tokens as React.CSSProperties;
 }
 
+const vars = (t: BrandTokens) =>
+  Object.entries(t)
+    .map(([k, v]) => `${k}:${v};`)
+    .join("");
+
+/** 보드 전체를 시안 B 색으로 (사이트 테마를 따라간다). 앱 전체 색은 A "관찰 노트" */
+const SCOPE_CSS = `.dot-scope{${vars(BRAND_LIGHT)}}[data-theme="dark"] .dot-scope{${vars(BRAND_DARK)}}`;
+
 export function BrandBoard() {
   const [mark, setMark] = React.useState<MarkId>("orbit");
   const [pair, setPair] = React.useState<PairId>("clear");
   const heading = PAIRS.find((p) => p.id === pair)!.heading;
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="dot-scope min-h-dvh bg-background text-foreground">
+      <style dangerouslySetInnerHTML={{ __html: SCOPE_CSS }} />
       <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <Link
-              href="/design"
+              href="/design/brand"
               className="inline-flex items-center gap-1 text-caption text-muted transition-colors hover:text-foreground"
             >
-              <ArrowLeft className="size-3.5" /> 디자인 시스템
+              <ArrowLeft className="size-3.5" /> 브랜드 · 관찰 노트 (적용 중)
             </Link>
-            <h1 className="mt-2 text-title font-semibold tracking-tight">브랜드 · 매일의 점</h1>
+            <h1 className="mt-2 text-title font-semibold tracking-tight">이전 시안 B · 매일의 점</h1>
             <p className="mt-1 text-caption text-muted">
-              앱에 적용한 브랜드는 궤도 로고 + 또렷한 밤이에요. 다른 후보를 고르면 아래 미리보기에서 비교할 수 있어요.
+              비교용으로 남겨 둔 이전 브랜드예요. 이 페이지만 B 색으로 보이고, 앱에는 A &lsquo;관찰 노트&rsquo;가 적용돼
+              있어요.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/design/brand/notebook"
-              className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
-            >
-              시안 A · 관찰 노트 →
-            </Link>
-            <ThemeToggle />
-          </div>
+          <ThemeToggle />
         </header>
 
         <Hero mark={mark} heading={heading} />
@@ -187,13 +189,13 @@ export function BrandBoard() {
                   아무렇게나 적어도 감정 · 사건 · 상황이 점으로 남고, 점이 모이면 나를 설명하는 선이 돼요.
                 </p>
                 <div className="mt-4 flex items-baseline gap-4 border-t border-border pt-4">
-                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight">
+                  <span style={{ fontFamily: OUTFIT }} className="text-[32px] font-medium leading-none tracking-tight">
                     27
                   </span>
-                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight">
+                  <span style={{ fontFamily: OUTFIT }} className="text-[32px] font-medium leading-none tracking-tight">
                     137
                   </span>
-                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight text-accent">
+                  <span style={{ fontFamily: OUTFIT }} className="text-[32px] font-medium leading-none tracking-tight text-accent">
                     6.2
                   </span>
                   <Wordmark className="ml-auto text-[26px]" />
@@ -220,7 +222,7 @@ export function BrandBoard() {
           </div>
         </Section>
 
-        <Section title="6. 적용하면서 정리한 것">
+        <Section title="6. B를 적용했을 때 정리한 것">
           <ul className="space-y-2 text-body leading-relaxed">
             <Note>
               <b className="font-semibold">감정 &lsquo;기쁨&rsquo; 색</b>: 라이트에서 호박색이 노을과 가까워 금색(#B58A0E)으로 옮겼어요.
@@ -401,7 +403,7 @@ function AppPreview({ tokens, mark, heading }: { tokens: BrandTokens; mark: Mark
           <div className="rounded-lg border border-border bg-surface p-3">
             <div className="flex items-baseline justify-between">
               <p className="text-[13px] font-semibold" style={{ fontFamily: heading }}>
-                <span className="font-brand text-[17px]">
+                <span style={{ fontFamily: OUTFIT }} className="text-[17px]">
                   27
                 </span>
                 일째 이어 가는 중
@@ -430,7 +432,7 @@ function AppPreview({ tokens, mark, heading }: { tokens: BrandTokens; mark: Mark
               <div key={label} className="rounded-lg border border-border bg-surface px-2.5 py-2">
                 <p className="text-[10px] text-subtle">{label}</p>
                 <p className="mt-0.5 text-[20px] font-medium leading-none tracking-tight">
-                  <span className="font-brand">{n}</span>
+                  <span style={{ fontFamily: OUTFIT }}>{n}</span>
                   <span className="ml-0.5 text-[11px] font-normal text-muted">{unit}</span>
                 </p>
               </div>

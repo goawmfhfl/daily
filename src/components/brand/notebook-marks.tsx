@@ -2,7 +2,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * 브랜드 시안 A "관찰 노트" (비교용 시안. 앱에는 B "매일의 점"이 적용돼 있다)
+ * 브랜드 "관찰 노트" (앱에 적용. 이전 시안 B "매일의 점"은 /design/brand/dot 에서 비교)
  * 나는 연구자이자 연구 대상. 모눈 위에 찍힌 점, 형광펜으로 그은 한 줄.
  * 형광펜(#F2C94C)은 종이 위에서 1.4:1 이라 그 자체로는 안 보인다 →
  * 종이 바탕에서는 늘 잉크 글자 · 잉크 테두리와 함께 쓴다 (실제 형광펜처럼).
@@ -38,6 +38,7 @@ export const NB_COLORS = [
 
 export type NbTokens = Record<`--${string}`, string>;
 
+/** 앱 전체 값은 globals.css 에 있다. 여기 값은 /design/brand 의 라이트 · 다크 고정 미리보기와 토큰 표에 쓰므로 같게 유지한다 */
 export const NB_LIGHT: NbTokens = {
   "--bg": "#F4F1E8",
   "--surface": "#FFFEFA",
@@ -51,10 +52,12 @@ export const NB_LIGHT: NbTokens = {
   "--primary": "#1F2A44",
   "--primary-fg": "#F4F1E8",
   "--accent": "#2C4FA8",
-  "--accent-soft": "#FBEFB8",
+  "--accent-soft": "#E6ECF8",
   "--accent-fg": "#FFFFFF",
-  "--hi": "#F2C94C",
+  "--brand": "#F2C94C",
+  "--hi-soft": "#FBEFB8",
   "--grid": "rgb(31 42 68 / 0.07)",
+  "--mark-ring": "transparent",
 };
 
 export const NB_DARK: NbTokens = {
@@ -70,29 +73,32 @@ export const NB_DARK: NbTokens = {
   "--primary": "#ECE7DA",
   "--primary-fg": "#1F2A44",
   "--accent": "#8FB0FF",
-  "--accent-soft": "#3A3418",
+  "--accent-soft": "#25325A",
   "--accent-fg": "#14181F",
-  "--hi": "#F2C94C",
+  "--brand": "#F2C94C",
+  "--hi-soft": "#3A3418",
   "--grid": "rgb(236 231 218 / 0.05)",
+  "--mark-ring": "#1F2A44",
 };
 
 export const NB_TOKEN_LABELS: [keyof NbTokens, string][] = [
   ["--bg", "배경"],
   ["--surface", "표면"],
-  ["--surface-2", "표면 2"],
   ["--border", "경계"],
   ["--fg", "글자"],
   ["--fg-muted", "보조 글자"],
   ["--fg-subtle", "흐린 글자"],
   ["--accent", "만년필 파랑"],
-  ["--accent-soft", "형광 배경"],
-  ["--hi", "형광펜"],
+  ["--accent-soft", "강조 배경"],
+  ["--hi-soft", "형광 배경"],
+  ["--brand", "형광펜"],
 ];
 
 /** 검산한 대비 (WCAG) */
 export const NB_CONTRAST = [
   { label: "잉크 / 종이", ratio: "12.6 : 1" },
   { label: "만년필 파랑 / 종이", ratio: "6.7 : 1" },
+  { label: "만년필 파랑 / 강조 배경", ratio: "6.4 : 1" },
   { label: "잉크 / 형광 배경", ratio: "12.3 : 1" },
   { label: "형광펜 / 잉크 바탕", ratio: "9.0 : 1" },
   { label: "다크 글자 / 밤 연구실", ratio: "14.4 : 1" },
@@ -105,23 +111,26 @@ interface MarkProps {
   hi: string;
   /** 종이처럼 밝은 바탕: 형광펜 점에 잉크 테두리를 두른다 */
   onLight?: boolean;
+  /** 형광펜 점 테두리 색을 직접 (테마에 따라 바뀌는 CSS 변수 등). onLight 보다 우선 */
+  ring?: string;
   small?: boolean;
   className?: string;
 }
 
-export function NbMark({ id, ink, hi, onLight, small, className }: MarkProps) {
+export function NbMark({ id, ink, hi, onLight, ring, small, className }: MarkProps) {
+  const r = ring ?? (onLight ? ink : undefined);
   return (
     <svg viewBox="0 0 48 48" fill="none" className={className} aria-hidden>
-      {id === "plot" && <Plot ink={ink} hi={hi} onLight={onLight} small={small} />}
+      {id === "plot" && <Plot ink={ink} hi={hi} ring={r} small={small} />}
       {id === "highlight" && <Highlight ink={ink} hi={hi} small={small} />}
-      {id === "frame" && <Frame ink={ink} hi={hi} onLight={onLight} small={small} />}
+      {id === "frame" && <Frame ink={ink} hi={hi} ring={r} small={small} />}
     </svg>
   );
 }
 
-type Part = Omit<MarkProps, "id" | "className">;
+type Part = Omit<MarkProps, "id" | "className" | "onLight">;
 
-function Plot({ ink, hi, onLight, small }: Part) {
+function Plot({ ink, hi, ring, small }: Part) {
   const grid = [14, 24, 34];
   return (
     <>
@@ -144,8 +153,8 @@ function Plot({ ink, hi, onLight, small }: Part) {
         cy={15}
         r={small ? 6.5 : 5.5}
         fill={hi}
-        stroke={onLight ? ink : undefined}
-        strokeWidth={onLight ? (small ? 2.5 : 2) : undefined}
+        stroke={ring}
+        strokeWidth={ring ? (small ? 2.5 : 2) : undefined}
       />
     </>
   );
@@ -172,7 +181,7 @@ function Highlight({ ink, hi, small }: Part) {
   );
 }
 
-function Frame({ ink, hi, onLight, small }: Part) {
+function Frame({ ink, hi, ring, small }: Part) {
   const w = small ? 4.6 : 3.5;
   return (
     <>
@@ -187,8 +196,8 @@ function Frame({ ink, hi, onLight, small }: Part) {
         cy={24}
         r={small ? 7 : 6}
         fill={hi}
-        stroke={onLight ? ink : undefined}
-        strokeWidth={onLight ? (small ? 2.5 : 2) : undefined}
+        stroke={ring}
+        strokeWidth={ring ? (small ? 2.5 : 2) : undefined}
       />
     </>
   );
@@ -232,13 +241,13 @@ export function NbTile({
 }
 
 /**
- * 글자 로고: 명조(함렛)로 쓴 daily 의 기준선에 형광펜을 한 번 긋는다
+ * 글자 로고: 명조(함렛, 루트 레이아웃의 --font-hahmlet)로 쓴 daily 의 기준선에 형광펜을 한 번 긋는다
  * 줄 높이 1 기준 함렛은 줄 아래끝에서 기준선까지 0.065em. 형광펜은 기준선 ±0.12em 만 덮어
  * 다크 바탕에서도 밝은 글자가 노랑에 묻히지 않게 했다. 살짝 기울여 손으로 그은 느낌
  */
 export function NbWordmark({
   className,
-  hi = "var(--hi, #F2C94C)",
+  hi = "var(--brand, #F2C94C)",
   style,
 }: {
   className?: string;
@@ -250,7 +259,8 @@ export function NbWordmark({
       role="img"
       aria-label="daily"
       className={cn("relative inline-block font-semibold tracking-[-0.02em]", className)}
-      style={{ fontFamily: "var(--font-nb-serif), var(--font-serif)", lineHeight: 1, ...style }}
+      // 줄 높이는 style 로: text-[..] 와 leading-* 가 cn 에서 서로 지워진다
+      style={{ fontFamily: 'var(--font-hahmlet), "Hahmlet", serif', lineHeight: 1, ...style }}
     >
       <span
         aria-hidden

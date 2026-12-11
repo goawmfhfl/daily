@@ -1,8 +1,11 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** 시안 B 글자 로고 · 숫자 글꼴 (/design/brand/dot 이 불러온다) */
+export const OUTFIT = "var(--font-outfit), var(--font-sans)";
+
 /**
- * 브랜드 "매일의 점" 로고. 앱에는 궤도(orbit)를 쓰고, 나머지는 /design/brand 비교용
+ * 이전 시안 B "매일의 점" 로고 (/design/brand/dot 비교용. 앱 로고는 logo.tsx 의 "관찰 노트")
  * 모두 48×48 격자 위에 그린다. 바탕(타일)은 BrandTile 이 깐다.
  * small: 16~24px 에서 쓰는 굵은 판 (선·점을 키운다)
  */
@@ -150,7 +153,7 @@ export function BrandTile({
 
 /**
  * 글자 로고: daily 의 i 위 점이 오늘의 노을 점
- * 점 없는 ı(U+0131) 위에 점을 따로 얹는다. 글꼴은 font-brand (Outfit), 줄 높이 1 기준으로 맞춘 위치
+ * 점 없는 ı(U+0131) 위에 점을 따로 얹는다. 글꼴은 Outfit, 줄 높이 1 기준으로 맞춘 위치
  */
 export function Wordmark({
   className,
@@ -165,9 +168,9 @@ export function Wordmark({
     <span
       role="img"
       aria-label="daily"
-      className={cn("inline-flex items-baseline font-brand font-semibold tracking-[-0.035em]", className)}
+      className={cn("inline-flex items-baseline font-semibold tracking-[-0.035em]", className)}
       // 줄 높이는 style 로: text-[..] 와 leading-* 가 cn 에서 서로 지워진다
-      style={{ lineHeight: 1, ...style }}
+      style={{ fontFamily: OUTFIT, lineHeight: 1, ...style }}
     >
       <span aria-hidden>da</span>
       <span aria-hidden className="relative inline-block">

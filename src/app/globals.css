@@ -1,38 +1,42 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────
-   Daily 디자인 토큰 — 브랜드 "매일의 점" (/design/brand)
-   - 라이트: 새벽 종이 / 다크: 밤하늘. 글자는 밤(#161a2e), 별빛(#f2ece0)
-   - --brand(노을 #ff8a3d)는 로고 점 · 오늘의 점 같은 그림 전용. 밝은 바탕에서
-     글자로는 읽기 어려워(2.1:1) 글자 강조는 --accent 를 쓴다
-   - 감정 · 카테고리 색은 데이터 색. 노을과 헷갈리지 않게 '기쁨'(라이트)을 금색 쪽으로 옮겼다
+   Daily 디자인 토큰 — 브랜드 "관찰 노트" (/design/brand)
+   - 라이트: 종이 / 다크: 밤의 연구실. 글자는 잉크(#1f2a44), 다크는 종이색(#ece7da)
+   - 강조(링크 · 선택)는 만년필 파랑 --accent
+   - --brand(형광펜 #f2c94c)는 종이 위에서 1.4:1 이라 글자가 될 수 없다.
+     로고 점 · 글자 로고 밑줄 · 형광 배경(--hi-soft, 위에는 잉크 글자)으로만 쓴다
+   - 감정 · 카테고리 색은 데이터 색. 형광펜과는 밝기가 크게 달라 겹치지 않는다
    ────────────────────────────────────────────────────────────── */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg: #f6f2ea;
-  --surface: #fffdf9;
-  --surface-2: #f0ebe1;
-  --surface-3: #e7e1d5;
-  --border: #e5dfd3;
-  --border-strong: #cfc7b8;
+  --bg: #f4f1e8;
+  --surface: #fffefa;
+  --surface-2: #ece8dc;
+  --surface-3: #e2ddce;
+  --border: #ded8c8;
+  --border-strong: #c6bfac;
 
-  --fg: #161a2e;
-  --fg-muted: #5b5f73;
-  --fg-subtle: #8e92a3;
+  --fg: #1f2a44;
+  --fg-muted: #5c6273;
+  --fg-subtle: #8b8e97;
 
-  --primary: #161a2e;
-  --primary-fg: #f6f2ea;
+  --primary: #1f2a44;
+  --primary-fg: #f4f1e8;
 
-  /* 강조 글자 #ad4510: 표면 5.7 · 배경 5.2 · 강조 배경 4.9 : 1 */
-  --accent: #ad4510;
-  --accent-soft: #fde8da;
+  /* 만년필 파랑: 종이 6.7 · 표면 7.5 · 강조 배경 6.4 : 1 */
+  --accent: #2c4fa8;
+  --accent-soft: #e6ecf8;
   --accent-fg: #ffffff;
 
-  /* 브랜드: 노을 점과 점을 잇는 달빛 선 (그림 전용) */
-  --brand: #ff8a3d;
-  --brand-line: #8b90b0;
+  /* 브랜드: 형광펜 (그림 · 배경 전용), 형광 배경(잉크 글자 12.3 : 1), 모눈 */
+  --brand: #f2c94c;
+  --hi-soft: #fbefb8;
+  --grid: rgb(31 42 68 / 0.07);
+  /* 로고가 종이색 타일 위에 놓일 때만 형광펜 점에 잉크 테두리 (라이트는 잉크 타일이라 없음) */
+  --mark-ring: transparent;
 
   --danger: #d64545;
   --danger-soft: #fbe6e6;
@@ -41,9 +45,8 @@
   --success: #2f9e6a;
   --success-soft: #dff3e9;
 
-  /* 감정 — 색각 이상(적·녹·청) 시뮬레이션 거리 · 대비 검산 값.
-     기쁨은 노을과 떨어지게 금색으로 (노을과의 거리 9.3 → 13.4, 대비 2.97 → 3.13) */
-  --joy: #b58a0e;
+  /* 감정 — 색각 이상(적·녹·청) 시뮬레이션 거리 · 대비 검산 값 */
+  --joy: #cf8407;
   --calm: #2e9668;
   --anxiety: #8a52e6;
   --lethargy: #a35d8c;
@@ -61,34 +64,37 @@
   --cat-pink: #c44f8b;
 
   --ring: color-mix(in oklab, var(--accent) 45%, transparent);
-  --shadow-sm: 0 1px 2px rgb(22 26 46 / 0.05), 0 1px 1px rgb(22 26 46 / 0.03);
-  --shadow-md: 0 6px 20px -6px rgb(22 26 46 / 0.1), 0 1px 2px rgb(22 26 46 / 0.04);
-  --shadow-lg: 0 18px 50px -16px rgb(22 26 46 / 0.2), 0 2px 6px rgb(22 26 46 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(31 42 68 / 0.05), 0 1px 1px rgb(31 42 68 / 0.03);
+  --shadow-md: 0 6px 20px -6px rgb(31 42 68 / 0.1), 0 1px 2px rgb(31 42 68 / 0.04);
+  --shadow-lg: 0 18px 50px -16px rgb(31 42 68 / 0.2), 0 2px 6px rgb(31 42 68 / 0.05);
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1222;
-  --surface: #161a2e;
-  --surface-2: #1d2238;
-  --surface-3: #262b44;
-  --border: #252a41;
-  --border-strong: #363c58;
+  --bg: #14181f;
+  --surface: #1b202a;
+  --surface-2: #232936;
+  --surface-3: #2c3342;
+  --border: #2a303c;
+  --border-strong: #3a4252;
 
-  --fg: #f2ece0;
-  --fg-muted: #a6a8b8;
-  --fg-subtle: #6e7288;
+  --fg: #ece7da;
+  --fg-muted: #a3a39c;
+  --fg-subtle: #70737c;
 
-  --primary: #f2ece0;
-  --primary-fg: #161a2e;
+  --primary: #ece7da;
+  --primary-fg: #1f2a44;
 
-  --accent: #ff9a55;
-  --accent-soft: #3a2416;
-  --accent-fg: #161a2e;
+  /* 다크 표면 7.6 · 강조 배경 5.8 : 1 */
+  --accent: #8fb0ff;
+  --accent-soft: #25325a;
+  --accent-fg: #14181f;
 
-  --brand: #ff8a3d;
-  --brand-line: #5a6088;
+  --brand: #f2c94c;
+  --hi-soft: #3a3418;
+  --grid: rgb(236 231 218 / 0.05);
+  --mark-ring: var(--primary-fg);
 
   --danger: #ef6b6b;
   --danger-soft: #3a1c1c;
@@ -97,7 +103,6 @@
   --success: #4fbf87;
   --success-soft: #16301f;
 
-  /* 다크의 기쁨은 이미 노을과 충분히 떨어져 있어(12.0) 그대로 */
   --joy: #c27d06;
   --calm: #35a070;
   --anxiety: #8f62ee;
@@ -139,7 +144,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-fg);
   --color-brand: var(--brand);
-  --color-brand-line: var(--brand-line);
+  --color-hi-soft: var(--hi-soft);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -158,12 +163,13 @@
   --font-sans:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
-  /* 도서관 글씨: 책 본문 같은 명조 (--font-book 은 도서관 레이아웃이 next/font 로 채운다) */
+  /* 쪽 제목 · 도서관 글씨: 명조 (--font-book 은 루트 레이아웃이 next/font 로 채운다) */
   --font-serif:
     var(--font-book, "Noto Serif KR"), "AppleMyungjo", "Nanum Myeongjo",
     "Batang", serif;
-  /* 글자 로고 · 숫자: Outfit (루트 레이아웃이 next/font 로 --font-outfit 을 채운다) */
-  --font-brand: var(--font-outfit, "Outfit"), var(--font-sans);
+  /* 글자 로고: 함렛, 숫자 · 라벨: IBM Plex Mono (루트 레이아웃이 next/font 로 채운다) */
+  --font-brand: var(--font-hahmlet, "Hahmlet"), var(--font-serif);
+  --font-num: var(--font-plex, "IBM Plex Mono"), ui-monospace, "SF Mono", Menlo, monospace;
   --font-mono:
     ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -334,8 +340,12 @@
     word-break: normal;
     line-break: strict;
   }
+  /* 글자를 고르면 형광펜으로 칠한 것처럼 */
   ::selection {
-    background: color-mix(in oklab, var(--accent) 25%, transparent);
+    background: color-mix(in oklab, var(--brand) 45%, transparent);
+  }
+  [data-theme="dark"] ::selection {
+    background: color-mix(in oklab, var(--brand) 32%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
