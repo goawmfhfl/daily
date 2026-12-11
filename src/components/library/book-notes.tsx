@@ -82,7 +82,7 @@ function NoteComposer({ bookId, onAdded }: { bookId: string; onAdded: (id: strin
         onSuccess: ({ note }) => {
           setQuote("");
           setThought("");
-          // 쪽수는 이어서 적기 쉽게 남겨 둔다
+          setPage("");
           onAdded(note.id);
           quoteRef.current?.focus();
         },
