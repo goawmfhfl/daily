@@ -12,12 +12,8 @@ import {
   BRAND_LIGHT,
   CONTRAST_NOTES,
   TOKEN_LABELS,
-  cssVars,
   type BrandTokens,
 } from "./palette";
-
-/** 보드 전체를 시안 색으로: 사이트 테마(라이트·다크)를 따라간다 */
-const SCOPE_CSS = `.brand-scope{${cssVars(BRAND_LIGHT)}}[data-theme="dark"] .brand-scope{${cssVars(BRAND_DARK)}}`;
 
 type PairId = "clear" | "warm";
 const PAIRS: { id: PairId; name: string; desc: string; heading: string; recommended?: boolean }[] = [
@@ -36,8 +32,6 @@ const PAIRS: { id: PairId; name: string; desc: string; heading: string; recommen
   },
 ];
 
-const NUM: React.CSSProperties = { fontFamily: "var(--font-brand), var(--font-sans)" };
-
 function scoped(tokens: BrandTokens) {
   return tokens as React.CSSProperties;
 }
@@ -48,8 +42,7 @@ export function BrandBoard() {
   const heading = PAIRS.find((p) => p.id === pair)!.heading;
 
   return (
-    <div className="brand-scope min-h-dvh bg-background text-foreground">
-      <style dangerouslySetInnerHTML={{ __html: SCOPE_CSS }} />
+    <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -59,9 +52,9 @@ export function BrandBoard() {
             >
               <ArrowLeft className="size-3.5" /> 디자인 시스템
             </Link>
-            <h1 className="mt-2 text-title font-semibold tracking-tight">브랜드 시안 B · 매일의 점</h1>
+            <h1 className="mt-2 text-title font-semibold tracking-tight">브랜드 · 매일의 점</h1>
             <p className="mt-1 text-caption text-muted">
-              아직 앱에는 적용하지 않은 시안이에요. 로고와 글꼴을 고르면 아래 미리보기가 함께 바뀌어요.
+              앱에 적용한 브랜드는 궤도 로고 + 또렷한 밤이에요. 다른 후보를 고르면 아래 미리보기에서 비교할 수 있어요.
             </p>
           </div>
           <ThemeToggle />
@@ -186,13 +179,13 @@ export function BrandBoard() {
                   아무렇게나 적어도 감정 · 사건 · 상황이 점으로 남고, 점이 모이면 나를 설명하는 선이 돼요.
                 </p>
                 <div className="mt-4 flex items-baseline gap-4 border-t border-border pt-4">
-                  <span className="text-[32px] font-medium leading-none tracking-tight" style={NUM}>
+                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight">
                     27
                   </span>
-                  <span className="text-[32px] font-medium leading-none tracking-tight" style={NUM}>
+                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight">
                     137
                   </span>
-                  <span className="text-[32px] font-medium leading-none tracking-tight text-accent" style={NUM}>
+                  <span className="font-brand text-[32px] font-medium leading-none tracking-tight text-accent">
                     6.2
                   </span>
                   <Wordmark className="ml-auto text-[26px]" />
@@ -219,23 +212,23 @@ export function BrandBoard() {
           </div>
         </Section>
 
-        <Section title="6. 실제로 바꿀 때 함께 정리할 것">
+        <Section title="6. 적용하면서 정리한 것">
           <ul className="space-y-2 text-body leading-relaxed">
             <Note>
-              <b className="font-semibold">감정 &lsquo;기쁨&rsquo; 색</b>(호박색)이 노을과 비슷해요. 노을은 차트에 쓰지 않고, 기쁨은
-              노랑 쪽으로 옮겨 색각 검증을 다시 돌려요.
+              <b className="font-semibold">감정 &lsquo;기쁨&rsquo; 색</b>: 라이트에서 호박색이 노을과 가까워 금색(#B58A0E)으로 옮겼어요.
+              색각 이상 시뮬레이션 거리는 그대로 두고 노을과는 더 멀어졌어요. 다크의 기쁨은 이미 충분히 떨어져 있어 그대로예요.
             </Note>
             <Note>
-              지금의 <b className="font-semibold">청록 강조</b>가 노을 계열로 바뀌어요. 성공 · 평온(초록)과 비슷해 보이던 문제도
-              함께 줄어요.
+              <b className="font-semibold">청록 강조</b>를 노을 계열로 바꿨어요. 글자 강조는 대비를 맞춘 #AD4510(라이트) ·
+              #FF9A55(다크)이고, 노을 #FF8A3D는 점 · 그림에만 써요.
             </Note>
             <Note>
-              색이 코드에 직접 적힌 곳(앱 설치 정보 · 앱 아이콘 · 브라우저 테마색)을 토큰으로 모으고, 토큰을{" "}
-              <b className="font-semibold">브랜드 · 의미 · 데이터</b> 세 층으로 나눠요.
+              색 토큰을 <b className="font-semibold">브랜드(노을 · 달빛) · 의미(글자 · 강조 · 위험) · 데이터(감정 · 카테고리)</b>로
+              나눴고, 앱 설치 정보 · 브라우저 테마색도 새 색으로 바꿨어요.
             </Note>
             <Note>
-              로고를 메뉴 파일에서 꺼내 브랜드 전용 파일로 옮기고, 로그인 · 설정 안내 · 404 · 리포트 공유 이미지까지 같은 로고로
-              바꿔요.
+              로고를 브랜드 전용 파일로 옮겨 메뉴 · 모바일 상단 · 로그인 · 설정 안내에 같은 로고를 쓰고, 파비콘 · 홈 화면 아이콘
+              (PNG 포함)을 새로 만들었어요.
             </Note>
           </ul>
         </Section>
@@ -400,7 +393,7 @@ function AppPreview({ tokens, mark, heading }: { tokens: BrandTokens; mark: Mark
           <div className="rounded-lg border border-border bg-surface p-3">
             <div className="flex items-baseline justify-between">
               <p className="text-[13px] font-semibold" style={{ fontFamily: heading }}>
-                <span style={NUM} className="text-[17px]">
+                <span className="font-brand text-[17px]">
                   27
                 </span>
                 일째 이어 가는 중
@@ -429,7 +422,7 @@ function AppPreview({ tokens, mark, heading }: { tokens: BrandTokens; mark: Mark
               <div key={label} className="rounded-lg border border-border bg-surface px-2.5 py-2">
                 <p className="text-[10px] text-subtle">{label}</p>
                 <p className="mt-0.5 text-[20px] font-medium leading-none tracking-tight">
-                  <span style={NUM}>{n}</span>
+                  <span className="font-brand">{n}</span>
                   <span className="ml-0.5 text-[11px] font-normal text-muted">{unit}</span>
                 </p>
               </div>

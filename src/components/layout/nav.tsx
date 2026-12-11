@@ -7,6 +7,8 @@ import { Settings, Pin, PanelLeftClose } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPACES, locate, type Space } from "./spaces";
 import { useModKeyLabel, usePrefetchData, useSpaceHref } from "./space-nav";
+import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/marks";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -171,8 +173,8 @@ function SidebarBody({ pinned, onLogo }: { pinned: boolean; onLogo: () => void }
         >
           <Logo className="transition-transform group-hover:scale-105" />
           <div className="leading-tight">
-            <p className="text-heading font-semibold tracking-tight">Daily</p>
-            <p className="text-micro text-subtle">나를 연구하는 기록</p>
+            <Wordmark className="text-[22px]" />
+            <p className="mt-1 text-micro text-subtle">나를 연구하는 기록</p>
           </div>
         </button>
         <button
@@ -330,8 +332,8 @@ export function MobileTopBar({ title }: { title?: string }) {
   return (
     <div className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur md:hidden">
       <Link href="/" className="flex items-center gap-2">
-        <Logo className="size-6" />
-        <span className="text-body font-semibold">{title ?? "Daily"}</span>
+        <Logo className="size-6" small />
+        {title ? <span className="text-body font-semibold">{title}</span> : <Wordmark className="text-[20px]" />}
       </Link>
       <Link
         href="/settings"
@@ -341,22 +343,5 @@ export function MobileTopBar({ title }: { title?: string }) {
         <Settings className="size-5" strokeWidth={1.8} />
       </Link>
     </div>
-  );
-}
-
-export function Logo({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex size-8 items-center justify-center rounded-[10px] bg-primary text-primary-foreground",
-        className,
-      )}
-      aria-hidden
-    >
-      <svg viewBox="0 0 24 24" className="size-[60%]" fill="none">
-        <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="12" r="2.6" fill="var(--accent)" />
-      </svg>
-    </span>
   );
 }

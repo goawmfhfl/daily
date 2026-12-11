@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Logo } from "@/components/layout/nav";
+import { Logo } from "@/components/brand/logo";
 import { EmotionFlowChart, type DayPoint } from "@/components/charts/emotion-flow";
 import { MeterList } from "@/components/charts/meter-list";
 import { TimelineCharts } from "@/components/charts/timeline-chart";
@@ -80,7 +80,7 @@ export function DesignShowcase() {
             href="/design/brand"
             className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
           >
-            브랜드 시안 보기 →
+            브랜드 가이드 →
           </Link>
           <ThemeToggle />
         </div>

@@ -1,31 +1,38 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────
-   Daily 디자인 토큰
-   - 라이트: 따뜻한 종이 톤 / 다크: 깊은 잉크 톤
-   - 감정 색은 accent(teal)와 겹치지 않게 선택
+   Daily 디자인 토큰 — 브랜드 "매일의 점" (/design/brand)
+   - 라이트: 새벽 종이 / 다크: 밤하늘. 글자는 밤(#161a2e), 별빛(#f2ece0)
+   - --brand(노을 #ff8a3d)는 로고 점 · 오늘의 점 같은 그림 전용. 밝은 바탕에서
+     글자로는 읽기 어려워(2.1:1) 글자 강조는 --accent 를 쓴다
+   - 감정 · 카테고리 색은 데이터 색. 노을과 헷갈리지 않게 '기쁨'(라이트)을 금색 쪽으로 옮겼다
    ────────────────────────────────────────────────────────────── */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg: #f7f6f2;
-  --surface: #ffffff;
-  --surface-2: #f1efe9;
-  --surface-3: #e8e5dd;
-  --border: #e4e1d9;
-  --border-strong: #cdc9bf;
+  --bg: #f6f2ea;
+  --surface: #fffdf9;
+  --surface-2: #f0ebe1;
+  --surface-3: #e7e1d5;
+  --border: #e5dfd3;
+  --border-strong: #cfc7b8;
 
-  --fg: #1b1a17;
-  --fg-muted: #67645c;
-  --fg-subtle: #9b978d;
+  --fg: #161a2e;
+  --fg-muted: #5b5f73;
+  --fg-subtle: #8e92a3;
 
-  --primary: #1b1a17;
-  --primary-fg: #ffffff;
+  --primary: #161a2e;
+  --primary-fg: #f6f2ea;
 
-  --accent: #0f8b80;
-  --accent-soft: #dcf1ee;
+  /* 강조 글자 #ad4510: 표면 5.7 · 배경 5.2 · 강조 배경 4.9 : 1 */
+  --accent: #ad4510;
+  --accent-soft: #fde8da;
   --accent-fg: #ffffff;
+
+  /* 브랜드: 노을 점과 점을 잇는 달빛 선 (그림 전용) */
+  --brand: #ff8a3d;
+  --brand-line: #8b90b0;
 
   --danger: #d64545;
   --danger-soft: #fbe6e6;
@@ -34,8 +41,9 @@
   --success: #2f9e6a;
   --success-soft: #dff3e9;
 
-  /* 감정 — dataviz 검증기(색각 이상·명도·대비) 통과 값 */
-  --joy: #cf8407;
+  /* 감정 — 색각 이상(적·녹·청) 시뮬레이션 거리 · 대비 검산 값.
+     기쁨은 노을과 떨어지게 금색으로 (노을과의 거리 9.3 → 13.4, 대비 2.97 → 3.13) */
+  --joy: #b58a0e;
   --calm: #2e9668;
   --anxiety: #8a52e6;
   --lethargy: #a35d8c;
@@ -53,31 +61,34 @@
   --cat-pink: #c44f8b;
 
   --ring: color-mix(in oklab, var(--accent) 45%, transparent);
-  --shadow-sm: 0 1px 2px rgb(27 26 23 / 0.05), 0 1px 1px rgb(27 26 23 / 0.03);
-  --shadow-md: 0 6px 20px -6px rgb(27 26 23 / 0.1), 0 1px 2px rgb(27 26 23 / 0.04);
-  --shadow-lg: 0 18px 50px -16px rgb(27 26 23 / 0.2), 0 2px 6px rgb(27 26 23 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(22 26 46 / 0.05), 0 1px 1px rgb(22 26 46 / 0.03);
+  --shadow-md: 0 6px 20px -6px rgb(22 26 46 / 0.1), 0 1px 2px rgb(22 26 46 / 0.04);
+  --shadow-lg: 0 18px 50px -16px rgb(22 26 46 / 0.2), 0 2px 6px rgb(22 26 46 / 0.05);
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #121210;
-  --surface: #1a1917;
-  --surface-2: #22211e;
-  --surface-3: #2b2a26;
-  --border: #2d2c28;
-  --border-strong: #3d3b35;
+  --bg: #0f1222;
+  --surface: #161a2e;
+  --surface-2: #1d2238;
+  --surface-3: #262b44;
+  --border: #252a41;
+  --border-strong: #363c58;
 
-  --fg: #ecE9e2;
-  --fg-muted: #a4a097;
-  --fg-subtle: #6f6c64;
+  --fg: #f2ece0;
+  --fg-muted: #a6a8b8;
+  --fg-subtle: #6e7288;
 
-  --primary: #ecE9e2;
-  --primary-fg: #141311;
+  --primary: #f2ece0;
+  --primary-fg: #161a2e;
 
-  --accent: #3cc6b8;
-  --accent-soft: #163733;
-  --accent-fg: #0b1513;
+  --accent: #ff9a55;
+  --accent-soft: #3a2416;
+  --accent-fg: #161a2e;
+
+  --brand: #ff8a3d;
+  --brand-line: #5a6088;
 
   --danger: #ef6b6b;
   --danger-soft: #3a1c1c;
@@ -86,6 +97,7 @@
   --success: #4fbf87;
   --success-soft: #16301f;
 
+  /* 다크의 기쁨은 이미 노을과 충분히 떨어져 있어(12.0) 그대로 */
   --joy: #c27d06;
   --calm: #35a070;
   --anxiety: #8f62ee;
@@ -126,6 +138,8 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-fg);
+  --color-brand: var(--brand);
+  --color-brand-line: var(--brand-line);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -148,6 +162,8 @@
   --font-serif:
     var(--font-book, "Noto Serif KR"), "AppleMyungjo", "Nanum Myeongjo",
     "Batang", serif;
+  /* 글자 로고 · 숫자: Outfit (루트 레이아웃이 next/font 로 --font-outfit 을 채운다) */
+  --font-brand: var(--font-outfit, "Outfit"), var(--font-sans);
   --font-mono:
     ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 

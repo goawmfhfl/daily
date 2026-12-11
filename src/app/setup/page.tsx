@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/layout/nav";
+import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "설정 필요" };

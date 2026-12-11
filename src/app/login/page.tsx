@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/layout/nav";
+import { Logo } from "@/components/brand/logo";
+import { Wordmark } from "@/components/brand/marks";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = { title: "로그인" };
@@ -13,8 +14,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="mb-8 flex flex-col items-start gap-4">
           <Logo className="size-10 rounded-xl" />
           <div>
-            <h1 className="text-title font-semibold tracking-tight">Daily</h1>
-            <p className="mt-1 text-body text-muted">
+            <h1>
+              <Wordmark className="text-[34px]" />
+            </h1>
+            <p className="mt-2 text-body text-muted">
               일기장이 아니라, 나를 연구하는 도구.
             </p>
           </div>

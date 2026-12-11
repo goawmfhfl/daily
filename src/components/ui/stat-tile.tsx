@@ -23,7 +23,7 @@ export function StatTile({
         {icon && <span className="text-subtle">{icon}</span>}
       </div>
       <p className="mt-2 flex items-baseline gap-1">
-        <span className="text-display font-semibold tabular leading-none tracking-tight">
+        <span className="font-brand text-display font-medium tabular leading-none tracking-tight">
           {value}
         </span>
         {unit && <span className="text-caption text-muted">{unit}</span>}

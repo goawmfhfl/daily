@@ -1,9 +1,10 @@
 /**
- * 브랜드 시안 B "매일의 점" 팔레트
+ * 브랜드 "매일의 점" 팔레트 (궤도 로고 + 또렷한 밤을 앱에 적용)
  * - 하루는 점 하나. 지나간 날은 별빛(밝은 글자색), 오늘은 노을 점.
  * - 라이트: 새벽 종이 / 다크: 밤하늘
  * - --brand(노을)는 점·그림 전용. 글자에는 대비를 맞춘 --accent 를 쓴다.
- * 이 값들은 아직 앱 전체(globals.css)에 들어가지 않았다. /design/brand 에서만 미리 본다.
+ * 앱 전체 값은 globals.css 에 있다. 여기 값은 /design/brand 의 라이트 · 다크 고정 미리보기와
+ * 토큰 표에 쓰므로 globals.css 와 같게 유지한다.
  */
 
 export type BrandTokens = Record<`--${string}`, string>;
@@ -28,7 +29,7 @@ export const BRAND_LIGHT: BrandTokens = {
   "--fg-subtle": "#8E92A3",
   "--primary": "#161A2E",
   "--primary-fg": "#F6F2EA",
-  "--accent": "#B84A12",
+  "--accent": "#AD4510",
   "--accent-soft": "#FDE8DA",
   "--accent-fg": "#FFFFFF",
   "--brand": "#FF8A3D",
@@ -71,16 +72,10 @@ export const TOKEN_LABELS: [keyof BrandTokens, string][] = [
 /** 검산한 대비 (WCAG). 노을(#FF8A3D)은 밝은 바탕에서 2.1:1 이라 글자에 쓰지 않는다 */
 export const CONTRAST_NOTES = [
   { label: "밤 글자 / 새벽 종이", ratio: "15.4 : 1" },
-  { label: "강조 글자 #B84A12 / 라이트 표면", ratio: "5.1 : 1" },
+  { label: "강조 글자 #AD4510 / 라이트 표면", ratio: "5.7 : 1" },
+  { label: "강조 글자 #AD4510 / 강조 배경", ratio: "4.9 : 1" },
   { label: "밤 글자 / 노을 버튼", ratio: "7.3 : 1" },
   { label: "별빛 글자 / 밤하늘", ratio: "15.8 : 1" },
   { label: "강조 글자 #FF9A55 / 다크 표면", ratio: "8.2 : 1" },
   { label: "노을 / 새벽 종이 (그림 전용)", ratio: "2.1 : 1" },
 ];
-
-/** CSS 변수 묶음 → style 문자열 */
-export function cssVars(tokens: BrandTokens) {
-  return Object.entries(tokens)
-    .map(([k, v]) => `${k}:${v};`)
-    .join("");
-}
