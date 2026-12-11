@@ -57,7 +57,15 @@ export function BrandBoard() {
               앱에 적용한 브랜드는 궤도 로고 + 또렷한 밤이에요. 다른 후보를 고르면 아래 미리보기에서 비교할 수 있어요.
             </p>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/design/brand/notebook"
+              className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
+            >
+              시안 A · 관찰 노트 →
+            </Link>
+            <ThemeToggle />
+          </div>
         </header>
 
         <Hero mark={mark} heading={heading} />
