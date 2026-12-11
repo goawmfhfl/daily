@@ -9,6 +9,7 @@ import { useReviewZhVocab } from "@/lib/query/hooks";
 import { nextKnowLabel, STATUS_META, vocabStatus, wrongCount, wrongOrdinal } from "@/lib/zh-review";
 import { findCloze, gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
 import { Button } from "@/components/ui/button";
+import { useModKeyLabel } from "@/components/layout/space-nav";
 import { useToast } from "@/components/ui/toast";
 import { StageDots } from "./stage-dots";
 
@@ -218,6 +219,7 @@ export function VocabTest({
   const nextRef = React.useRef<HTMLButtonElement>(null);
   const toast = useToast();
   const review = useReviewZhVocab();
+  const mod = useModKeyLabel();
   const [pos, setPos] = React.useState(0);
   const [text, setText] = React.useState("");
   /** 지금 문제의 채점 결과 (아직 저장 전) */
@@ -380,6 +382,13 @@ export function VocabTest({
                     e.preventDefault();
                     if (text.trim()) check(text);
                   }}
+                  onKeyDown={(e) => {
+                    // ⌘ + Enter (Windows · Linux 는 Ctrl + Enter): 모르겠어요. 적던 글자는 버리고 넘어간다
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+                      e.preventDefault();
+                      check("");
+                    }
+                  }}
                   className="space-y-3"
                 >
                   <input
@@ -402,6 +411,7 @@ export function VocabTest({
                   <div className="grid grid-cols-[auto_1fr] gap-2">
                     <Button type="button" variant="secondary" size="lg" className="h-12" onClick={() => check("")}>
                       <CircleHelp className="size-4" /> 모르겠어요
+                      {mod && <kbd className="ml-1 hidden text-micro opacity-70 sm:inline">{mod}Enter</kbd>}
                     </Button>
                     <Button type="submit" variant="accent" size="lg" className="h-12" disabled={!text.trim()}>
                       확인 <kbd className="ml-1 hidden text-micro opacity-70 sm:inline">Enter</kbd>
