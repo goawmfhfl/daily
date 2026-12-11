@@ -420,7 +420,7 @@ export type HabitNoteInsightResponse =
 /**
  * 문항 유형
  * - 1부분 빈칸: 실사 호응 / 성어 / 접속어·부사(논리)
- * - 2부분: 문장
+ * - 2부분: 문장 (6급 문장 고르기) / 순서 (5급 단락 배열: 빈칸 = n번째 자리)
  * - 3부분 독해 이해: 세부 정보 / 태도·심경 추론 / 종합 추론 / 밑줄 친 말의 뜻
  */
 export type HskBlankKind =
@@ -428,12 +428,13 @@ export type HskBlankKind =
   | "idiom"
   | "connective"
   | "sentence"
+  | "order"
   | "detail"
   | "attitude"
   | "inference"
   | "meaning";
 
-/** 2부분 공용 보기 (A~F) */
+/** 2부분 공용 보기 (6급 문장 A~F · 5급 단락 A~E) */
 export interface HskChoice {
   text: string;
   /** 어느 빈칸의 어떤 단서와 이어지는지, 남는 보기면 왜 어디에도 안 맞는지 (한국어) */

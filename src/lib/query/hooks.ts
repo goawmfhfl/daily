@@ -1296,13 +1296,13 @@ export function useGenerateHsk() {
   });
 }
 
-/** 지금 풀을 채우는 중인 요청 수 (바로 풀 세트 제외), 부분별 */
-export function useHskRefilling(part: number) {
+/** 지금 풀을 채우는 중인 요청 수 (바로 풀 세트 제외), 급수 · 부분별 */
+export function useHskRefilling(level: number, part: number) {
   return useMutationState({
     filters: { mutationKey: HSK_GEN_KEY, status: "pending" },
     select: (m) => {
       const v = m.state.variables as HskGenVars | undefined;
-      return v?.serve === false && v.part === part;
+      return v?.serve === false && v.level === level && v.part === part;
     },
   }).filter(Boolean).length;
 }

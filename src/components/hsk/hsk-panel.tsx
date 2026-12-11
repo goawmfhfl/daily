@@ -3,7 +3,20 @@
 import * as React from "react";
 import { BookOpenCheck, ChevronRight, NotebookPen, RefreshCw, Shuffle, Sparkles, Target } from "lucide-react";
 import type { HskAttemptWithSet, HskGraded, HskSetRow, HskWrongWithSet } from "@/lib/types";
-import { HSK_LEVELS, HSK_OPEN_LEVELS, HSK_PART_LIST, HSK_PARTS, HSK_POOL_TARGET, HSK_TOPICS, OPTION_LETTERS, type HskPart } from "@/lib/hsk";
+import {
+  HSK_LEVELS,
+  HSK_OPEN_LEVELS,
+  HSK_PART_LIST,
+  HSK_PARTS,
+  HSK_POOL_TARGET,
+  HSK_TOPICS,
+  OPTION_LETTERS,
+  hskPartMeta,
+  isHskLevel,
+  isOrderSet,
+  type HskLevel,
+  type HskPart,
+} from "@/lib/hsk";
 import { cn, relativeDayLabel, todayKey } from "@/lib/utils";
 import { dueLabel } from "@/lib/zh-review";
 import {
@@ -30,7 +43,7 @@ import { HskGenerating } from "./hsk-generating";
 
 type View =
   | { kind: "home" }
-  | { kind: "generating"; similar: boolean }
+  | { kind: "generating"; similar: boolean; order: boolean }
   | { kind: "solve"; set: HskSetRow; mode: "first" | "retry"; retryNos?: number[] }
   | {
       kind: "result";
@@ -43,30 +56,39 @@ type View =
       review?: boolean;
     };
 
-const LEVEL = 6;
 const PART_KEY = "daily:hsk-part";
+const LEVEL_KEY = "daily:hsk-level";
 
 /** 중국어 페이지 · 독해 탭 */
 export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
   const toast = useToast();
-  const summary = useHskSummary(LEVEL);
+  const [level, setLevel] = React.useState<HskLevel>(6);
+  const summary = useHskSummary(level);
   const take = useTakeHskSet();
   const generate = useGenerateHsk();
   // 풀 채우기는 따로: 바로 풀 세트를 만드는 요청과 섞이지 않게
   const refill = useGenerateHsk();
   const [part, setPart] = React.useState<HskPart>(1);
-  const refilling = useHskRefilling(part);
+  const refilling = useHskRefilling(level, part);
   const [view, setView] = React.useState<View>({ kind: "home" });
   const [topic, setTopic] = React.useState<string | null>(null);
 
-  // 마지막으로 고른 부분 (기기별)
+  // 마지막으로 고른 급수 · 부분 (기기별)
   React.useEffect(() => {
     try {
       const v = Number(localStorage.getItem(PART_KEY));
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (v in HSK_PARTS) setPart(v as HskPart);
+      const l = Number(localStorage.getItem(LEVEL_KEY));
+      if (isHskLevel(l)) setLevel(l);
     } catch {}
   }, []);
+  function changeLevel(l: HskLevel) {
+    setLevel(l);
+    try {
+      localStorage.setItem(LEVEL_KEY, String(l));
+    } catch {}
+  }
   function changePart(p: HskPart) {
     setPart(p);
     try {
@@ -88,19 +110,19 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
     // 한 번 실패하면 이 화면에서는 다시 시도하지 않는다 (같은 오류로 계속 부르지 않게)
     if (!aiAvailable || pool === undefined || refill.isError) return;
     if (pool + refilling < HSK_POOL_TARGET && refilling === 0) {
-      refill.mutate({ level: LEVEL, part, serve: false });
+      refill.mutate({ level, part, serve: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiAvailable, pool, part, refilling, refill.isError]);
+  }, [aiAvailable, pool, level, part, refilling, refill.isError]);
 
   async function start() {
     let ticket = -1;
     try {
-      const set = await take.mutateAsync({ level: LEVEL, part, topic });
+      const set = await take.mutateAsync({ level, part, topic });
       if (set) return go({ kind: "solve", set, mode: "first" });
-      go({ kind: "generating", similar: false });
+      go({ kind: "generating", similar: false, order: isOrderSet({ level, part }) });
       ticket = ++waiting.current;
-      const fresh = await generate.mutateAsync({ level: LEVEL, part, topic, serve: true });
+      const fresh = await generate.mutateAsync({ level, part, topic, serve: true });
       if (ticket !== waiting.current) return void returnHskToPool(fresh.id).then(() => summary.refetch());
       go({ kind: "solve", set: fresh, mode: "first" });
     } catch (e) {
@@ -112,7 +134,7 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
 
   /** 비슷한 문제: 1부분은 틀린 단어를 정답으로, 2부분은 같은 주제·형식으로 새로 */
   async function similar(set: HskSetRow, words: string[]) {
-    go({ kind: "generating", similar: true });
+    go({ kind: "generating", similar: true, order: isOrderSet(set) });
     const ticket = ++waiting.current;
     try {
       const fresh = await generate.mutateAsync({
@@ -139,6 +161,7 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
       {view.kind === "generating" ? (
         <HskGenerating
           similar={view.similar}
+          order={view.order}
           onCancel={() => {
             waiting.current++;
             go({ kind: "home" });
@@ -176,6 +199,8 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
           onRetry={(w) =>
             go({ kind: "solve", set: w.set, mode: "retry", retryNos: w.items.map((i) => i.blank_no) })
           }
+          level={level}
+          onLevel={changeLevel}
           part={part}
           onPart={changePart}
           onSimilar={(w) =>
@@ -227,6 +252,8 @@ function groupWrong(rows: HskWrongWithSet[]): WrongGroup[] {
 }
 
 function Home({
+  level,
+  onLevel,
   part,
   onPart,
   loading,
@@ -241,6 +268,8 @@ function Home({
   onSimilar,
   onOpenRecent,
 }: {
+  level: HskLevel;
+  onLevel: (l: HskLevel) => void;
   part: HskPart;
   onPart: (p: HskPart) => void;
   loading: boolean;
@@ -260,6 +289,7 @@ function Home({
   const dueGroups = groups.filter((g) => g.due && g.due <= today);
   const later = groups.filter((g) => !g.due || g.due > today);
   const accuracy = data?.stats.total ? Math.round((data.stats.correct / data.stats.total) * 100) : null;
+  const meta = hskPartMeta(level, part);
 
   return (
     <div className="space-y-8">
@@ -271,9 +301,12 @@ function Home({
               <BookOpenCheck className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-heading font-semibold">HSK 독해 · {HSK_PARTS[part].label}</p>
+              <p className="text-heading font-semibold">
+                HSK {level}급 독해 · {meta.label}
+                {level === 5 && <Badge tone="accent" className="ml-2 align-middle">HSK 3.0</Badge>}
+              </p>
               <p className="text-caption text-muted">
-                {HSK_PARTS[part].desc}. 제출하면 바로 채점하고 보기마다 왜 맞고 틀린지 알려 줘요.
+                {meta.desc}. 제출하면 바로 채점하고 {part === 2 && level === 5 ? "자리마다" : "보기마다"} 왜 맞고 틀린지 알려 줘요.
               </p>
             </div>
           </div>
@@ -286,9 +319,9 @@ function Home({
               value: String(p),
               label: (
                 <span className="flex flex-col items-center leading-tight sm:flex-row sm:gap-1">
-                  <span className="text-micro opacity-70 sm:text-caption sm:opacity-100">{HSK_PARTS[p].short}</span>
+                  <span className="text-micro opacity-70 sm:text-caption sm:opacity-100">{hskPartMeta(level, p).short}</span>
                   <span className="hidden sm:inline">·</span>
-                  <span>{HSK_PARTS[p].label}</span>
+                  <span>{hskPartMeta(level, p).label}</span>
                 </span>
               ),
             }))}
@@ -298,10 +331,18 @@ function Home({
             <p className="text-caption font-medium text-muted">급수</p>
             <div className="flex flex-wrap gap-1.5">
               {HSK_LEVELS.map((l) => {
-                const open = HSK_OPEN_LEVELS.includes(l);
+                const open = HSK_OPEN_LEVELS.includes(l) && isHskLevel(l);
                 return (
-                  <Chip key={l} size="sm" selected={l === LEVEL} disabled={!open} title={open ? undefined : "준비 중"} className={cn(!open && "opacity-40")}>
-                    {l}급
+                  <Chip
+                    key={l}
+                    size="sm"
+                    selected={l === level}
+                    disabled={!open}
+                    onClick={open ? () => onLevel(l as HskLevel) : undefined}
+                    title={open ? (l === 5 ? "새 HSK(HSK 3.0) 5급 형식" : undefined) : "준비 중"}
+                    className={cn(!open && "opacity-40")}
+                  >
+                    {l}급{l === 5 && <span className="text-micro opacity-70">3.0</span>}
                   </Chip>
                 );
               })}
@@ -396,7 +437,7 @@ function Home({
                   <div className="min-w-0 flex-1">
                     <p lang="zh-CN" className="truncate text-body font-medium">{a.hsk_sets.title}</p>
                     <p className="text-micro text-subtle">
-                      {HSK_PARTS[a.hsk_sets.part as HskPart]?.short} · {a.hsk_sets.topic} ·{" "}
+                      {hskPartMeta(a.hsk_sets.level, a.hsk_sets.part).short} · {hskPartMeta(a.hsk_sets.level, a.hsk_sets.part).label} · {a.hsk_sets.topic} ·{" "}
                       {relativeDayLabel(todayKey(new Date(a.created_at)), today)}
                     </p>
                   </div>
@@ -428,7 +469,7 @@ function WrongCard({
   return (
     <li className={cn("surface-card px-4 py-3.5", due && "border-accent/40")}>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{HSK_PARTS[g.set.part as HskPart]?.short ?? `${g.set.part}부분`}</Badge>
+        <Badge>{hskPartMeta(g.set.level, g.set.part).short}</Badge>
         <p lang="zh-CN" className="min-w-0 flex-1 truncate text-body font-semibold">{g.set.title}</p>
         <Badge tone={due ? "accent" : "neutral"}>
           {due ? "오늘 복습" : g.due ? dueLabel(g.due, today) : "복습 예정"}
@@ -443,7 +484,7 @@ function WrongCard({
           const snippet = g.set.part === 2 ? g.set.choices?.[w.answer]?.text : g.set.part === 3 ? b.stem : null;
           return (
             <span key={w.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-caption">
-              <span className="font-bold tabular text-subtle">{w.blank_no}</span>
+              <span className="font-bold tabular text-subtle">{w.blank_no}{isOrderSet(g.set) && "번째"}</span>
               <span lang="zh-CN" className="text-danger line-through decoration-danger/60">{choice(w.selected)}</span>
               <span className="text-subtle">→</span>
               <span lang="zh-CN" className="font-semibold text-success">{choice(w.answer)}</span>

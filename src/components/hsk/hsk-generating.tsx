@@ -14,7 +14,7 @@ const STEPS = [
   { at: 40, icon: ScanSearch, label: "다른 눈으로 직접 풀어 보며 정답이 하나뿐인지 검수하는 중" },
 ] as const;
 
-export function HskGenerating({ similar, onCancel }: { similar: boolean; onCancel: () => void }) {
+export function HskGenerating({ similar, order, onCancel }: { similar: boolean; /** 5급 단락 배열 */ order?: boolean; onCancel: () => void }) {
   const [sec, setSec] = React.useState(0);
   React.useEffect(() => {
     const t = setInterval(() => setSec((s) => s + 1), 1000);
@@ -33,7 +33,8 @@ export function HskGenerating({ similar, onCancel }: { similar: boolean; onCance
           </p>
         </div>
         <ol className="mx-auto max-w-sm space-y-3">
-          {STEPS.map((s, i) => {
+          {STEPS.map((step, i) => {
+            const s = order && i === 1 ? { ...step, label: "단락을 나누고 순서를 섞는 중" } : step;
             const done = i < current;
             const on = i === current;
             const Icon = s.icon;

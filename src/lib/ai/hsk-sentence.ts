@@ -45,20 +45,28 @@ const effort = (model: string, e: "minimal" | "low" | "medium") =>
 
 const TIME_BUDGET_MS = 230_000;
 
+/** 문장 고르기 기준 (6급) */
+function sentenceSpec(level: HskLevel) {
+  const p2 = HSK_LEVEL_SPEC[level].part2;
+  if (p2.format !== "sentence") throw new Error(`HSK ${level}급 2부분은 문장 고르기가 아닙니다.`);
+  return p2;
+}
+
 function genSystem(level: HskLevel) {
   const spec = HSK_LEVEL_SPEC[level];
-  const n = spec.blanks;
+  const p2 = sentenceSpec(level);
+  const n = p2.blanks;
   return `
 당신은 HSK ${level}급 독해 문제 출제위원입니다. 한국어 화자를 위한 연습 문제를 새로 만듭니다.
 형식: 독해 2부분 문장 고르기(选句填空). 지문에서 완전한 문장 ${n}개를 빼서 빈칸으로 두고, 보기 ${n + 1}개 중에서 고르게 합니다. 보기 1개는 어디에도 들어가지 않고 남습니다.
 
 [지문]
-- 간체자, 중국 대륙 표준어. 빈칸 문장을 뺀 나머지 길이 ${spec.passage2[0]}~${spec.passage2[1]}자.
+- 간체자, 중국 대륙 표준어. 빈칸 문장을 뺀 나머지 길이 ${p2.passage[0]}~${p2.passage[1]}자.
 - 설명문·기사·이야기 등 하나의 흐름이 분명한 글. 실제 기출 지문을 베끼지 말고 새로 쓴다. 사실 관계가 틀린 내용은 쓰지 않는다.
 - 빈칸 자리는 {{1}} … {{${n}}} 로, 번호 순서대로 각각 정확히 한 번. 빈칸은 문장 하나가 통째로 들어갈 자리다(앞 문장이 。！？로 끝난 뒤).
 - 빈칸 두 개가 연달아 와도 된다.
 - 어휘는 HSK ${level}급 범위.
-
+${spec.guide ? `\n${spec.guide}\n` : ""}
 [보기 문장 sentences: 정확히 ${n + 1}개]
 - 각 문장은 완전한 문장으로, 。！？로 끝난다. 길이는 서로 비슷하게(12~30자).
 - blank: 들어갈 빈칸 번호. 남는 보기 하나만 0.
@@ -234,7 +242,7 @@ export async function buildSentenceSet(opts: {
   topic?: string | null;
   avoidTitles?: string[];
 }): Promise<BuiltSet> {
-  const n = HSK_LEVEL_SPEC[opts.level].blanks;
+  const n = sentenceSpec(opts.level).blanks;
   const topic = opts.topic || HSK_TOPICS[Math.floor(Math.random() * HSK_TOPICS.length)];
   const problems: string[] = [];
   const began = Date.now();

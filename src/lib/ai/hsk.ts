@@ -5,6 +5,7 @@ import { HSK_LEVEL_SPEC, HSK_TOPICS, type HskLevel, type HskPart } from "@/lib/h
 import type { HskBlank, HskChoice } from "@/lib/types";
 import { buildSentenceSet } from "./hsk-sentence";
 import { buildReadingSet } from "./hsk-reading";
+import { buildOrderSet } from "./hsk-order";
 
 /* ───────── 출제 ───────── */
 
@@ -37,6 +38,7 @@ function genSystem(level: HskLevel) {
 - 빈칸 자리는 {{1}}, {{2}} … {{${spec.blanks}}} 로 표시한다. 번호 순서대로 각각 정확히 한 번씩. 빈칸 표시 바로 앞뒤에 정답 단어의 일부를 남기지 않는다.
 - 어휘는 HSK ${level}급 공식 어휘 범위 안에서 쓴다.
 - title: 지문 제목(중국어, 짧게).
+${spec.guide ? `\n${spec.guide}\n` : ""}
 
 [빈칸과 보기]
 - 정답은 정확히 하나. 나머지 세 보기는 문법·호응(搭配)·의미·논리 가운데 하나 이상에서 분명히 틀려야 한다. 원어민 교사가 봐도 다른 보기가 들어갈 여지가 없어야 한다.
@@ -45,7 +47,7 @@ function genSystem(level: HskLevel) {
   - collocation: 동사·명사·형용사의 호응 (예: 提高 水平 / 改善 条件)
   - idiom: 4자 성어
   - connective: 접속어·부사로 앞뒤 논리 관계 (예: 尽管 / 何况 / 反而 / 毕竟)
-  최소 collocation 2개, idiom 1개, connective 1개.
+  ${spec.kindMix}
 - answer: 정답 보기 번호 (0~3).
 - explanation: 왜 정답인지 한국어 2~3문장. 빈칸 앞뒤의 어떤 말과 호응하는지, 문맥 논리가 무엇인지 근거를 든다.
 - option_notes: 보기 4개 각각에 대해 한국어 한두 문장. "뜻 — 맞거나 틀린 이유" 형식. options 와 같은 순서.
@@ -281,7 +283,9 @@ export async function buildHskSet(opts: {
   avoidTitles?: string[];
 }): Promise<BuiltSet> {
   if (opts.part === 3) return buildReadingSet(opts);
-  if (opts.part === 2) return buildSentenceSet(opts);
+  if (opts.part === 2) {
+    return HSK_LEVEL_SPEC[opts.level].part2.format === "order" ? buildOrderSet(opts) : buildSentenceSet(opts);
+  }
   return buildWordSet(opts);
 }
 

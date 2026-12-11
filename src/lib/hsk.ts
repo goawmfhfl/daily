@@ -1,22 +1,66 @@
 import { addDaysKey } from "@/lib/utils";
 import type { HskSetRow } from "@/lib/types";
 
-/** 급수별 출제 기준. 지금은 6급만 연다 */
-export const HSK_LEVEL_SPEC = {
+/** 2부분 형식: 6급은 문장 고르기(选句填空), 5급(HSK 3.0)은 단락 배열(排列顺序) */
+export type HskPart2 =
+  | { format: "sentence"; blanks: number; /** 빈칸 문장을 뺀 지문 길이 */ passage: readonly [number, number] }
+  | { format: "order"; paragraphs: number; /** 단락 하나의 길이 */ length: readonly [number, number] };
+
+export interface HskLevelSpec {
+  label: string;
+  /** 1부분: 단어 빈칸 */
+  passage: readonly [number, number];
+  blanks: number;
+  /** 1부분 빈칸 유형 구성 (출제 지시) */
+  kindMix: string;
+  part2: HskPart2;
+  /** 3부분: 독해 이해 지문 길이와 문항 수 */
+  passage3: readonly [number, number];
+  questions3: number;
+  /** 급수 기준 (모든 부분의 출제 지시에 붙인다) */
+  guide: string;
+}
+
+export type HskLevel = 5 | 6;
+
+/** 급수별 출제 기준. 5급 · 6급을 연다 */
+export const HSK_LEVEL_SPEC: Record<HskLevel, HskLevelSpec> = {
+  5: {
+    label: "5급",
+    passage: [260, 380],
+    blanks: 4,
+    kindMix: "최소 collocation 2개, connective 1개. idiom 은 0~1개, 쓰더라도 5급에서 흔히 쓰는 쉬운 4자 표현만 (예: 一模一样 / 不知不觉 / 自言自语).",
+    part2: { format: "order", paragraphs: 5, length: [45, 90] },
+    passage3: [420, 560],
+    questions3: 4,
+    guide: `
+[급수 기준: HSK 3.0 5급]
+- 새 HSK(HSK 3.0, 국제중문교육 중문수평등급표준과 2025년 새 시험 대강)의 5급, 중등 단계다. 누적 어휘 약 3,600개로 4급(약 2,000개)보다 한 단계 위, 6급보다는 아래.
+- 지문은 신문 기사 · 설명문 · 수필 · 짧은 논설처럼 공식적인 서면어. 사회 · 과학 · 문화 · 직장 · 생활 주제를 구체적인 사례와 함께 쓴다. 병음 없이 읽는 수준.
+- 趋势 / 分析 / 理论 / 报道 / 传播 / 效率 / 设施 / 制度 / 承认 / 协调 / 贡献 / 策略 같은 추상 · 전문 어휘가 자연스럽게 섞인다.
+- 6급 이상의 어려운 성어나 고급 서면어(举足轻重 / 与日俱增 / 鉴于 / 迄今 같은 말)는 쓰지 않는다.
+- 문형 예: 不仅…而且… / 即使…也… / 尽管…还是… / 与其…不如… / 一旦…就… / 既然…就… / 以…为… / 在…下 / 对…来说 / 由于…因此… / 甚至 / 何况 / 难怪 / 毕竟 / 居然 / 果然.
+- 6급보다 문장이 짧고 논리가 단순하다: 한 문단에 한 가지 생각, 원인→결과 · 사례→결론이 분명하게.
+- 위 단어 · 문형은 수준을 보여 주는 예시일 뿐이다. 일부러 끼워 넣지 말고, 주제에 맞는 5급 수준의 말을 고루 쓴다.
+`.trim(),
+  },
   6: {
     label: "6급",
-    /** 1부분: 단어 빈칸 */
-    passage: [350, 500] as const,
+    passage: [350, 500],
     blanks: 5,
-    /** 2부분: 문장 빈칸 (빈칸 문장을 뺀 지문 길이), 보기는 빈칸 + 1 */
-    passage2: [220, 360] as const,
-    /** 3부분: 독해 이해 지문 길이와 문항 수 */
-    passage3: [600, 800] as const,
+    kindMix: "최소 collocation 2개, idiom 1개, connective 1개.",
+    part2: { format: "sentence", blanks: 5, passage: [220, 360] },
+    passage3: [600, 800],
     questions3: 4,
+    guide: "",
   },
-} as const;
+};
 
-/** 독해 부분 (HSK 3.0 기준 번호) */
+export const HSK_OPEN_LEVELS: readonly number[] = [5, 6];
+export const HSK_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+export const isHskLevel = (n: number): n is HskLevel => n in HSK_LEVEL_SPEC;
+
+/** 독해 부분 (HSK 3.0 기준 번호). 6급 기준이고, 급수마다 다른 곳은 hskPartMeta 로 */
 export const HSK_PARTS = {
   1: { label: "빈칸 채우기", short: "1부분", desc: "지문 속 빈칸에 알맞은 단어를 보기 4개 중에서", unit: "단어" },
   2: { label: "문장 고르기", short: "2부분", desc: "빈칸 5개에 알맞은 문장을 보기 6개(A~F) 중에서, 1개는 남아요", unit: "문장" },
@@ -24,9 +68,27 @@ export const HSK_PARTS = {
 } as const;
 export type HskPart = keyof typeof HSK_PARTS;
 export const HSK_PART_LIST = [1, 2, 3] as const;
-export type HskLevel = keyof typeof HSK_LEVEL_SPEC;
-export const HSK_LEVELS = [1, 2, 3, 4, 5, 6] as const;
-export const HSK_OPEN_LEVELS: readonly number[] = [6];
+
+export interface HskPartMeta {
+  label: string;
+  short: string;
+  desc: string;
+  unit: string;
+}
+
+/** 급수별 부분 이름 · 설명 (5급 2부분은 단락 배열) */
+export function hskPartMeta(level: number, part: number): HskPartMeta {
+  const base: HskPartMeta = HSK_PARTS[part as HskPart] ?? { label: `${part}부분`, short: `${part}부분`, desc: "", unit: "문항" };
+  if (level !== 5) return base;
+  if (part === 1) return { ...base, desc: "지문 속 빈칸 4개에 알맞은 단어를 보기 4개 중에서" };
+  if (part === 2) return { label: "단락 배열", short: "2부분", desc: "순서가 섞인 단락 5개(A~E)를 글의 흐름에 맞게 차례대로", unit: "자리" };
+  if (part === 3) return { ...base, desc: "500자 안팎의 지문을 읽고 4문항을 보기 A~D 중에서" };
+  return base;
+}
+
+/** 2부분이 단락 배열(5급)인지 */
+export const isOrderSet = (set: { level: number; part: number }) =>
+  set.part === 2 && isHskLevel(set.level) && HSK_LEVEL_SPEC[set.level].part2.format === "order";
 
 export const HSK_TOPICS = ["일상", "직장", "과학", "문화", "역사", "사회", "건강", "환경", "경제", "인물"] as const;
 export type HskTopic = (typeof HSK_TOPICS)[number];
@@ -36,6 +98,7 @@ export const HSK_KIND_LABEL = {
   idiom: "성어",
   connective: "접속·부사",
   sentence: "문장",
+  order: "순서",
   detail: "세부 정보",
   attitude: "태도 추론",
   inference: "종합 추론",
@@ -78,8 +141,9 @@ export interface HskMark {
 /**
  * 공부용 지문: 1·2부분은 빈칸에 정답을 채우고, 3부분은 [[ ]] 표시를 뺀다.
  * 칠할 곳은 그 글 안의 위치로 (문장별 데이터의 from/to 와 같은 기준).
+ * 5급 단락 배열은 바른 순서로 이은 글 전체가 정답이라 칠하지 않는다.
  */
-export function hskStudyText(set: Pick<HskSetRow, "part" | "passage" | "blanks" | "choices">): {
+export function hskStudyText(set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices">): {
   text: string;
   marks: HskMark[];
 } {
@@ -107,7 +171,7 @@ export function hskStudyText(set: Pick<HskSetRow, "part" | "passage" | "blanks" 
       }
       const b = set.blanks.find((x) => x.no === part);
       const fill = b ? (set.part === 2 ? (set.choices?.[b.answer]?.text ?? "") : (b.options[b.answer] ?? "")) : "";
-      marks.push({ from: text.length, to: text.length + fill.length, kind: "answer", no: part });
+      if (!isOrderSet(set)) marks.push({ from: text.length, to: text.length + fill.length, kind: "answer", no: part });
       text += fill;
     }
   }

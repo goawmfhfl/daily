@@ -66,6 +66,7 @@ function genSystem(level: HskLevel) {
 - 실제 기출 지문을 베끼지 말고 새로 쓴다. 사실처럼 단정하기 어려운 수치·고유명사는 지어내지 말고 "某市" "一家公司"처럼 쓴다.
 - 어휘는 HSK ${level}급 범위.
 - title: 지문 제목(중국어, 짧게).
+${spec.guide ? `\n${spec.guide}\n` : ""}
 
 [문항 questions: 정확히 ${n}개, 지문 순서를 따르고 종합 추론은 마지막]
 - kind 구성: detail(세부 정보) 2개, attitude(인물의 태도·심경 추론) 1개, inference(본문 전체로 알 수 있는 것) 1개.
@@ -102,10 +103,10 @@ const VERIFY_SYSTEM = `
 
 const norm = (s: string) => stripUnderline(s).replace(/\s+/g, "");
 
-function checkShape(g: Generated, n: number): string | null {
+function checkShape(g: Generated, n: number, minLen: number): string | null {
   if (g.questions.length !== n) return `문항 ${g.questions.length}개`;
   const len = [...norm(g.passage)].length;
-  if (len < 400) return `지문 ${len}자`;
+  if (len < minLen) return `지문 ${len}자`;
   for (const [i, q] of g.questions.entries()) {
     if (q.options.length !== 4 || q.option_notes.length !== 4) return `${i + 1}번 보기 수`;
     const opts = q.options.map((o) => o.trim());
@@ -254,6 +255,8 @@ export async function buildReadingSet(opts: {
   avoidTitles?: string[];
 }): Promise<BuiltSet> {
   const n = HSK_LEVEL_SPEC[opts.level].questions3;
+  // 너무 짧은 지문만 거른다 (목표 길이 하한의 2/3 미만)
+  const minLen = Math.round((HSK_LEVEL_SPEC[opts.level].passage3[0] * 2) / 3);
   const topic = opts.topic || HSK_TOPICS[Math.floor(Math.random() * HSK_TOPICS.length)];
   const problems: string[] = [];
   const began = Date.now();
@@ -264,7 +267,7 @@ export async function buildReadingSet(opts: {
     const t0 = Date.now();
     const { g, model } = await generateOnce(opts.level, topic, opts.avoidTitles ?? []);
     calls++;
-    const shape = checkShape(g, n);
+    const shape = checkShape(g, n, minLen);
     if (shape) {
       problems.push(`형식: ${shape}`);
       console.info(`[hsk3] 출제#${attempt} ${Date.now() - t0}ms, 형식 탈락: ${shape}`);

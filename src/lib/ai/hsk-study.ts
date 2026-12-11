@@ -172,7 +172,7 @@ function pickRaw(hanzi: string, out: ChunkOut, i: number): ChunkOut[number] | un
 }
 
 export async function buildHskStudy(
-  set: Pick<HskSetRow, "part" | "passage" | "blanks" | "choices" | "translation_ko">,
+  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices" | "translation_ko">,
 ): Promise<{ sentences: HskStudySentence[]; model: string }> {
   const { text } = hskStudyText(set);
   const units = splitHskSentences(text);

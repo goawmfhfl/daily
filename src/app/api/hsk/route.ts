@@ -2,7 +2,7 @@ import { handler, requireUser, json, fail } from "@/lib/api-server";
 import type { HskAttemptWithSet, HskSummary, HskWrongWithSet } from "@/lib/types";
 
 /**
- * GET /api/hsk — 독해 탭 첫 화면에 필요한 것 한 번에:
+ * GET /api/hsk?level= — 독해 탭 첫 화면에 필요한 것 한 번에 (그 급수만):
  * 풀에 남은 세트 수, 누적 정답률, 오답노트(해결 안 된 것), 최근 푼 세트.
  */
 export const GET = handler(async (req) => {
@@ -11,18 +11,20 @@ export const GET = handler(async (req) => {
 
   const [pool, firsts, wrong, recent] = await Promise.all([
     supabase.from("hsk_sets").select("part").eq("level", level).eq("status", "active").is("served_at", null),
-    supabase.from("hsk_attempts").select("correct, total").eq("mode", "first"),
+    supabase.from("hsk_attempts").select("correct, total, hsk_sets!inner(level)").eq("mode", "first").eq("hsk_sets.level", level),
     supabase
       .from("hsk_wrong")
       .select("*, hsk_sets!inner(*)")
       .is("resolved_at", null)
       .eq("hsk_sets.status", "active")
+      .eq("hsk_sets.level", level)
       .order("due_on", { ascending: true }),
     supabase
       .from("hsk_attempts")
       .select("*, hsk_sets!inner(*)")
       .eq("mode", "first")
       .eq("hsk_sets.status", "active")
+      .eq("hsk_sets.level", level)
       .order("created_at", { ascending: false })
       .limit(10),
   ]);
