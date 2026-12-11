@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Flame, Sparkles } from "lucide-react";
 import { EMOTIONS, EMOTION_META, EVENT_TYPES } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,15 @@ export function DesignShowcase() {
             <p className="text-caption text-muted">토큰 · 타이포 · 컴포넌트 · 차트</p>
           </div>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <Link
+            href="/design/brand"
+            className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground"
+          >
+            브랜드 시안 보기 →
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
 
       <Section title="색 토큰">
