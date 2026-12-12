@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookOpenCheck, ChevronRight, Headphones, NotebookPen, RefreshCw, Shuffle, Sparkles, Target } from "lucide-react";
+import { BookA, BookOpenCheck, ChevronRight, Headphones, NotebookPen, RefreshCw, Shuffle, Sparkles, Target } from "lucide-react";
 import type { HskAttemptWithSet, HskGraded, HskSection, HskSetRow, HskWrongWithSet } from "@/lib/types";
 import {
   HSK_LEVELS,
@@ -43,6 +43,7 @@ import { HskResult, HskSolve } from "./hsk-solve";
 import { ReadingResult, ReadingSolve } from "./hsk-reading";
 import { ListeningResult, ListeningSolve } from "./hsk-listening";
 import { HskGenerating } from "./hsk-generating";
+import { WrongWords } from "./hsk-wrong-words";
 
 type View =
   | { kind: "home" }
@@ -518,6 +519,7 @@ function WrongCard({
   aiAvailable: boolean;
 }) {
   const due = g.due && g.due <= today;
+  const [words, setWords] = React.useState(false);
   return (
     <li className={cn("surface-card px-4 py-3.5", due && "border-accent/40")}>
       <div className="flex flex-wrap items-center gap-2">
@@ -558,6 +560,16 @@ function WrongCard({
       </div>
       <div className="mt-3 flex flex-wrap justify-end gap-1.5">
         <Button
+          variant={words ? "secondary" : "ghost"}
+          size="sm"
+          onClick={() => setWords((v) => !v)}
+          aria-expanded={words}
+          title="이 세트의 단어를 병음 · 뜻과 함께 보고 단어장에 넣어요"
+          className="mr-auto"
+        >
+          <BookA className="size-3.5" /> {words ? "단어 접기" : "단어 공부"}
+        </Button>
+        <Button
           variant="ghost"
           size="sm"
           onClick={onSimilar}
@@ -570,6 +582,11 @@ function WrongCard({
           다시 풀기
         </Button>
       </div>
+      {words && (
+        <div className="mt-3 border-t border-border pt-3">
+          <WrongWords set={g.set} wrong={g.items} />
+        </div>
+      )}
     </li>
   );
 }
