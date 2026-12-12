@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { ZH_LEVEL_META, type ZhLevel } from "@/lib/constants";
 import type { ZhSegment } from "@/lib/types";
 import { joinSegmentsPinyin, verifySegments } from "./zh-pinyin";
@@ -58,9 +58,7 @@ export async function translateToChinese(
   const model = MODELS.fast;
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "minimal" as const } }
-      : {}),
+    ...reasoning(model, "minimal"),
     input: [
       { role: "system", content: systemPrompt(level) },
       { role: "user", content: sourceKo },

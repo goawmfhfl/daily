@@ -1,17 +1,16 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import type { EntryMode, EntrySummary } from "@/lib/types";
 import { EntrySummarySchema } from "./schemas";
 import { SUMMARY_SYSTEM_PROMPT } from "./prompts";
-import { reasoningFor } from "./tagging";
 
 /** 기록 한 건의 핵심 요약 (제목 한 줄 + 요점 1~3개) */
 export async function summarizeEntry(input: { content: string; mode: EntryMode }): Promise<EntrySummary> {
   const model = MODELS.fast;
   const res = await openai().responses.parse({
     model,
-    ...reasoningFor(model, "minimal"),
+    ...reasoning(model, "minimal"),
     input: [
       { role: "system", content: SUMMARY_SYSTEM_PROMPT },
       {

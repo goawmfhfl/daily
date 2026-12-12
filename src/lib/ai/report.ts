@@ -3,7 +3,7 @@ import { countBetween, habitTally, isCountHabit, scheduleLabel } from "@/lib/hab
 import { parseISO } from "date-fns";
 import { metricsSummary, seoulHour, WEEKDAY_KO, type ReportMetrics } from "@/lib/report-metrics";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import type { UserSettings } from "@/lib/constants";
 import type {
   EntryWithTags,
@@ -196,9 +196,7 @@ export async function startReport(input: {
   const res = await openai().responses.create({
     model,
     background: true,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "medium" as const } }
-      : {}),
+    ...reasoning(model, "medium"),
     input: [
       { role: "system", content: reportSystemPrompt(input.settings) },
       { role: "user", content: userContent },

@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { TALK_LEVEL_META, hanCount, talkStats, userMessages } from "@/lib/talk";
 import type {
   TalkAiMessage,
@@ -22,12 +22,6 @@ import { joinSegmentsPinyin, verifyPinyin, verifySegments } from "./zh-pinyin";
  * 스키마·프롬프트는 이 기능 안에서만 쓰므로 함께 둔다 (Structured Outputs strict).
  * 프롬프트는 고정 부분(역할·장면)을 앞에 두어 같은 연습 안에서는 접두사 캐시가 걸리게 한다.
  */
-
-type Effort = "minimal" | "low" | "medium";
-
-function reasoning(model: string, effort: Effort) {
-  return model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort } } : {};
-}
 
 const KO = "반드시 한국어로.";
 

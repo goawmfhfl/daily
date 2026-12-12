@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning, type ReasoningEffort } from "@/lib/openai";
 import { HSK_LEVEL_SPEC, HSK_TOPICS, type HskLevel, type HskPart } from "@/lib/hsk";
 import type { HskBlank, HskChoice } from "@/lib/types";
 import { buildSentenceSet } from "./hsk-sentence";
@@ -133,8 +133,7 @@ function shuffleBlank(b: Generated["blanks"][number]): HskBlank {
   };
 }
 
-export const effort = (model: string, e: "minimal" | "low" | "medium") =>
-  model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort: e } } : {};
+export const effort = (model: string, e: ReasoningEffort) => reasoning(model, e);
 
 async function generateOnce(level: HskLevel, topic: string, focusWords: string[], avoidTitles: string[]) {
   const model = MODELS.report;

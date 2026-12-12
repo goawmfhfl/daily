@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import type { ZhPair, ZhSegment } from "@/lib/types";
 
 /** 문장을 끝내는 부호. 닫는 따옴표가 바로 뒤따르면 그것까지 한 문장 */
@@ -70,9 +70,7 @@ export async function buildPairs(sourceKo: string, segments: ZhSegment[]): Promi
   const model = MODELS.fast;
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "minimal" as const } }
-      : {}),
+    ...reasoning(model, "minimal"),
     input: [
       { role: "system", content: SYSTEM },
       { role: "user", content: `[한국어 원문]\n${sourceKo}\n\n[중국어 문장 ${units.length}개]\n${zhLines.join("\n")}` },

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { EMOTIONS, FACTOR_KINDS, FACTOR_KIND_LABEL, type Emotion, type FactorKind } from "@/lib/constants";
 import type { EntryWithTags } from "@/lib/types";
 import { SAFETY_RULES } from "./prompts";
@@ -131,9 +131,7 @@ export async function extractEntryFactors(input: {
 
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "low" as const } }
-      : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       {

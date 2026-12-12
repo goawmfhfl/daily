@@ -1,7 +1,7 @@
 import { isHabitDay } from "@/lib/utils";
 import { isCountHabit } from "@/lib/habit-goal";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { z } from "zod";
 import type {
   BriefContent,
@@ -100,9 +100,7 @@ export async function generateBrief(input: {
 
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "low" as const } }
-      : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: BRIEF_SYSTEM_PROMPT },
       {

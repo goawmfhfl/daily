@@ -27,8 +27,8 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase 대시보드 → Project Settings → API → Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 같은 화면 → `anon` `public` 키 |
 | `OPENAI_API_KEY` | https://platform.openai.com/api-keys |
-| `OPENAI_MODEL_FAST` (선택) | 태깅·응답·대화용. 기본 `gpt-5-mini` |
-| `OPENAI_MODEL_REPORT` (선택) | 리포트용. 기본 `gpt-5` |
+| `OPENAI_MODEL_FAST` (선택) | 태깅·요약·응답·대화용. 기본 `gpt-6.1-terra` |
+| `OPENAI_MODEL_REPORT` (선택) | 리포트용. 기본 `gpt-6.2-sol` |
 | `OPENAI_MODEL_EMBEDDING` (선택) | 기본 `text-embedding-3-small` |
 
 ### 2. 데이터베이스

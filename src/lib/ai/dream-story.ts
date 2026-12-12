@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { fmtNum, pct } from "@/lib/dream";
 import { formatDateKo } from "@/lib/utils";
 import type { DreamPeriodSummary } from "@/lib/dream-progress";
@@ -112,7 +112,7 @@ export async function generateDreamStory(input: string, quotes: StoryQuote[]): P
   const model = MODELS.fast;
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort: "low" as const } } : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: `${input}\n\n위 표만을 근거로 이달을 돌아보는 글을 쓰세요.` },

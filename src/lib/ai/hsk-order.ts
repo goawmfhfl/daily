@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning, type ReasoningEffort } from "@/lib/openai";
 import { HSK_LEVEL_SPEC, HSK_TOPICS, type HskLevel } from "@/lib/hsk";
 import type { HskBlank, HskChoice } from "@/lib/types";
 import type { BuiltSet } from "./hsk";
@@ -32,8 +32,7 @@ const VerifySchema = z.object({
 });
 type VerifyRow = z.infer<typeof VerifySchema>["positions"][number];
 
-const effort = (model: string, e: "minimal" | "low" | "medium") =>
-  model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort: e } } : {};
+const effort = (model: string, e: ReasoningEffort) => reasoning(model, e);
 
 const TIME_BUDGET_MS = 230_000;
 

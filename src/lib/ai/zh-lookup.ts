@@ -1,7 +1,7 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { pinyin as toPinyin } from "pinyin-pro";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { isKoreanText } from "@/lib/zh-lang";
 import type { ZhLookup } from "@/lib/types";
 import { tidyPinyin } from "./zh-pinyin";
@@ -42,7 +42,7 @@ export async function lookupZh(text: string, context: string | null): Promise<Zh
   const pinyin = pinyinInContext(text, context);
   const res = await openai().responses.parse({
     model: MODELS.fast,
-    ...(MODELS.fast.startsWith("gpt-5") ? { reasoning: { effort: "minimal" as const } } : {}),
+    ...reasoning(MODELS.fast, "minimal"),
     input: [
       { role: "system", content: SYSTEM },
       { role: "user", content: context ? `[드래그한 글] ${text}\n[문맥 문장] ${context}` : `[드래그한 글] ${text}` },

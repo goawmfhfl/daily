@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { ZH_VOCAB_KINDS, type ZhVocabKind } from "@/lib/constants";
 import type { ZhExample } from "@/lib/types";
 import { verifyPinyin } from "./zh-pinyin";
@@ -87,7 +87,7 @@ const ATTEMPTS = [
 async function requestCard(input: string, context: string | null | undefined, model: string, effort: "minimal" | "low", feedback?: string) {
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort } } : {}),
+    ...reasoning(model, effort),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       {

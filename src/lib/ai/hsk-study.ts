@@ -1,6 +1,6 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { hskStudyText, splitHskSentences } from "@/lib/hsk";
 import { isKoreanText } from "@/lib/zh-lang";
 import type { HskSetRow, HskStudySentence } from "@/lib/types";
@@ -133,7 +133,7 @@ async function studyChunk(
   const lines = units.map((u, i) => `${i + 1}. ${text.slice(u.from, u.to)}`);
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort } } : {}),
+    ...reasoning(model, effort),
     input: [
       { role: "system", content: SYSTEM },
       {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { formatDateKo } from "@/lib/utils";
 import { scheduleLabel } from "@/lib/habit-goal";
 import type { HabitCheckRow, HabitNoteInsightContent, HabitRow, NoteEvidence } from "@/lib/types";
@@ -91,9 +91,7 @@ export async function generateNoteInsight(
 
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "low" as const } }
-      : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: `${text}\n\n위 메모만을 근거로, 이 활동에서 무엇을 얻고 있는지 돌아보는 글을 쓰세요.` },

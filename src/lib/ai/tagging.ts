@@ -1,17 +1,10 @@
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { clamp } from "@/lib/utils";
 import type { UserSettings } from "@/lib/constants";
 import type { TagSuggestion } from "@/lib/types";
 import { TagSuggestionSchema } from "./schemas";
 import { taggingSystemPrompt } from "./prompts";
-
-export function reasoningFor(model: string, effort: "minimal" | "low" | "medium") {
-  // gpt-5 계열만 reasoning 파라미터를 받는다.
-  return model.startsWith("gpt-5") || model.startsWith("o")
-    ? { reasoning: { effort } }
-    : {};
-}
 
 export async function suggestTagsAndReply(input: {
   content: string;
@@ -23,7 +16,7 @@ export async function suggestTagsAndReply(input: {
   const model = MODELS.fast;
   const res = await openai().responses.parse({
     model,
-    ...reasoningFor(model, "minimal"),
+    ...reasoning(model, "minimal"),
     input: [
       { role: "system", content: taggingSystemPrompt(input.settings) },
       {

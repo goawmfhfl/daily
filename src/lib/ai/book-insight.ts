@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { BOOK_STATUS_META } from "@/lib/library";
 import type { BookInsight, BookNoteRow, BookRow } from "@/lib/types";
 
@@ -74,7 +74,7 @@ export async function generateBookInsight(
 
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o") ? { reasoning: { effort: "low" as const } } : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       {

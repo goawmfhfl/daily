@@ -350,7 +350,7 @@ create policy "period_insights: own" on public.period_insights
 ### 5-1. 언제 부르나
 | 언제 | 무엇을 | 모델 |
 | --- | --- | --- |
-| 기록 저장 직후 (`after`) | 그 기록의 요인 뽑기 | `MODELS.fast` (gpt-5-mini), reasoning low |
+| 기록 저장 직후 (`after`) | 그 기록의 요인 뽑기 | `MODELS.fast` (gpt-6.1-terra), reasoning low |
 | 타임라인을 열 때 밀린 기록이 있으면 | 밀린 기록 요인 뽑기 (5~8개씩) | 같음 |
 | 끝난 주·달을 처음 열 때 (기록 수 기준 이상) | 주·월 이야기 | `MODELS.fast` (월간은 `MODELS.report`도 검토) |
 | 이야기를 쓴 뒤로 그 기간 요인이 바뀜 | "새 기록 반영해서 다시 쓰기" 버튼 (자동으로 다시 쓰지 않음) | 같음 |

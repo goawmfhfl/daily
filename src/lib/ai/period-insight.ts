@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
-import { openai, MODELS } from "@/lib/openai";
+import { openai, MODELS, reasoning } from "@/lib/openai";
 import { EMOTIONS, FACTOR_KIND_LABEL } from "@/lib/constants";
 import { formatDateKo } from "@/lib/utils";
 import type { PeriodStats, Trend } from "@/lib/emotion-timeline";
@@ -90,9 +90,7 @@ export async function generatePeriodInsight(
 
   const res = await openai().responses.parse({
     model,
-    ...(model.startsWith("gpt-5") || model.startsWith("o")
-      ? { reasoning: { effort: "low" as const } }
-      : {}),
+    ...reasoning(model, "low"),
     input: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: `${text}\n\n위 표만을 근거로 이 기간을 돌아보는 글을 쓰세요.` },
