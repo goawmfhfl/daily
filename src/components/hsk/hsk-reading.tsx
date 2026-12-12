@@ -363,6 +363,7 @@ export function QuestionReview({
   active,
   onLocate,
   locateLabel = "본문에서 보기",
+  stemLabel = "질문",
 }: {
   blank: HskBlank;
   graded: HskGraded;
@@ -371,71 +372,167 @@ export function QuestionReview({
   onLocate: () => void;
   /** 근거 칸의 버튼 이름 (듣기는 "근거 듣기") */
   locateLabel?: string;
+  /** 질문 위의 작은 이름 (듣기는 풀 때 소리로만 들었던 질문) */
+  stemLabel?: string;
 }) {
+  const right = g.correct;
   return (
     <li
       className={cn(
-        "surface-card overflow-hidden transition-[border-color,box-shadow]",
-        !g.correct && "border-danger/30",
+        "surface-card overflow-hidden border-l-4 transition-[border-color,box-shadow]",
+        right ? "border-l-success" : "border-l-danger",
         active && "shadow-md ring-1 ring-warning/40",
       )}
     >
-      <div className="flex items-center gap-2 px-4 pt-3.5">
+      {/* 결과 띠: 맞혔는지 한눈에 */}
+      <div className={cn("flex items-center gap-2.5 px-4 py-2.5", right ? "bg-success-soft" : "bg-danger-soft")}>
         <span
           className={cn(
-            "flex size-6 items-center justify-center rounded-full text-micro font-bold tabular",
-            g.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
+            "flex size-7 shrink-0 items-center justify-center rounded-full text-background",
+            right ? "bg-success" : "bg-danger",
           )}
         >
-          {b.no}
+          {right ? <Check className="size-4" strokeWidth={3} /> : <X className="size-4" strokeWidth={3} />}
         </span>
-        <Badge>{HSK_KIND_LABEL[b.kind]}</Badge>
-        <span className={cn("ml-auto inline-flex items-center gap-1 text-caption font-semibold", g.correct ? "text-success" : "text-danger")}>
-          {g.correct ? <Check className="size-4" /> : <X className="size-4" />}
-          {g.correct ? "정답" : "오답"}
+        <span className="text-body font-bold tabular">{b.no}번</span>
+        <Badge className="bg-surface/70">{HSK_KIND_LABEL[b.kind]}</Badge>
+        <span className={cn("ml-auto text-body font-bold", right ? "text-success" : "text-danger")}>
+          {right ? "맞혔어요" : "틀렸어요"}
         </span>
       </div>
-      <p lang="zh-CN" data-zh-context className="mx-4 mt-2.5 text-[1.0625rem] font-medium leading-relaxed">{b.stem}</p>
 
-      {b.evidence && (
-        <div className="mx-4 mt-3 rounded-lg bg-warning-soft/50 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-micro font-semibold text-warning">
-            <Quote className="size-3.5" /> 근거
-            <button
-              type="button"
-              onClick={onLocate}
-              className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
-            >
-              <LocateFixed className="size-3" /> {locateLabel}
-            </button>
-          </div>
-          <p lang="zh-CN" data-zh-context className="mt-1 text-body leading-relaxed text-foreground/90">{b.evidence}</p>
-        </div>
-      )}
-      <p className="mx-4 mt-3 border-l-2 border-accent/50 pl-3 text-body leading-relaxed text-foreground/90">{b.explanation}</p>
+      <div className="px-4 pt-3">
+        <p className="text-micro font-medium text-subtle">{stemLabel}</p>
+        <p lang="zh-CN" data-zh-context className="mt-0.5 text-[1.0625rem] font-medium leading-relaxed">{b.stem}</p>
+      </div>
 
-      <ul className="mt-3 divide-y divide-border border-t border-border">
+      {/* 내 답 · 정답 요약 */}
+      <div className={cn("mx-4 mt-3 grid gap-2", !right && "sm:grid-cols-2")}>
+        {!right && (
+          <AnswerPill tone="mine" letter={OPTION_LETTERS[selected]} text={b.options[selected]} />
+        )}
+        <AnswerPill tone="answer" letter={OPTION_LETTERS[b.answer]} text={b.options[b.answer]} mineToo={right} />
+      </div>
+
+      {/* 보기마다 왜 맞고 틀린지 */}
+      <p className="mx-4 mt-4 text-micro font-medium text-subtle">보기 풀이</p>
+      <ul className="mt-1.5 space-y-1.5 px-4">
         {b.options.map((o, i) => {
           const isAnswer = i === b.answer;
           const isMine = i === selected;
+          const wrongPick = isMine && !isAnswer;
           return (
             <li
               key={i}
-              className={cn("flex items-start gap-3 px-4 py-2.5", isAnswer && "bg-success-soft/40", isMine && !isAnswer && "bg-danger-soft/40")}
+              className={cn(
+                "flex items-start gap-3 rounded-lg border px-3 py-2.5",
+                isAnswer
+                  ? "border-success/50 bg-success-soft"
+                  : wrongPick
+                    ? "border-danger/50 bg-danger-soft"
+                    : "border-transparent bg-surface-2/40",
+              )}
             >
-              <span className="mt-0.5 w-4 text-micro font-bold text-subtle">{OPTION_LETTERS[i]}</span>
+              <span
+                className={cn(
+                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-micro font-bold",
+                  isAnswer ? "bg-success text-background" : wrongPick ? "bg-danger text-background" : "bg-surface-2 text-subtle",
+                )}
+                aria-label={isAnswer ? "정답" : wrongPick ? "내가 고른 오답" : undefined}
+              >
+                {isAnswer ? <Check className="size-3.5" strokeWidth={3} /> : wrongPick ? <X className="size-3.5" strokeWidth={3} /> : OPTION_LETTERS[i]}
+              </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span lang="zh-CN" data-zh-context className="text-body font-medium">{o}</span>
-                  {isAnswer && <Badge tone="success">정답</Badge>}
-                  {isMine && !isAnswer && <Badge tone="danger">내 선택</Badge>}
+                  {(isAnswer || wrongPick) && (
+                    <span className={cn("text-caption font-bold", isAnswer ? "text-success" : "text-danger")}>{OPTION_LETTERS[i]}</span>
+                  )}
+                  <span
+                    lang="zh-CN"
+                    data-zh-context
+                    className={cn("text-body", isAnswer || wrongPick ? "font-semibold" : "text-foreground/75")}
+                  >
+                    {o}
+                  </span>
+                  {isAnswer && <span className="rounded-full bg-success px-2 py-0.5 text-micro font-bold text-background">정답</span>}
+                  {isMine && (
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-micro font-bold",
+                        isAnswer ? "border border-success/60 text-success" : "bg-danger text-background",
+                      )}
+                    >
+                      내 답
+                    </span>
+                  )}
                 </div>
-                <p className="mt-0.5 text-caption leading-relaxed text-muted">{b.option_notes[i]}</p>
+                <p className={cn("mt-0.5 text-caption leading-relaxed", isAnswer || wrongPick ? "text-foreground/85" : "text-muted")}>
+                  {b.option_notes[i]}
+                </p>
               </div>
             </li>
           );
         })}
       </ul>
+
+      {/* 근거 · 해설 */}
+      <div className="space-y-3 px-4 pb-4 pt-4">
+        {b.evidence && (
+          <div className="rounded-lg bg-warning-soft/50 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-micro font-semibold text-warning">
+              <Quote className="size-3.5" /> 근거
+              <button
+                type="button"
+                onClick={onLocate}
+                className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
+              >
+                <LocateFixed className="size-3" /> {locateLabel}
+              </button>
+            </div>
+            <p lang="zh-CN" data-zh-context className="mt-1 text-body leading-relaxed text-foreground/90">{b.evidence}</p>
+          </div>
+        )}
+        <div>
+          <p className="text-micro font-medium text-subtle">해설</p>
+          <p className="mt-1 border-l-2 border-accent/50 pl-3 text-body leading-relaxed text-foreground/90">{b.explanation}</p>
+        </div>
+      </div>
     </li>
+  );
+}
+
+/** 결과 요약 한 칸: 내가 고른 오답(빨강) · 정답(초록) */
+function AnswerPill({
+  tone,
+  letter,
+  text,
+  mineToo,
+}: {
+  tone: "mine" | "answer";
+  letter: string;
+  text: string;
+  /** 맞혔을 때: 정답이 곧 내 답 */
+  mineToo?: boolean;
+}) {
+  const answer = tone === "answer";
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2.5 rounded-xl border-2 px-3 py-2",
+        answer ? "border-success/60 bg-success-soft" : "border-danger/60 bg-danger-soft",
+      )}
+    >
+      <span className={cn("shrink-0 text-micro font-bold", answer ? "text-success" : "text-danger")}>
+        {answer ? (mineToo ? "내 답 = 정답" : "정답") : "내 답"}
+      </span>
+      <span className={cn("shrink-0 text-body font-bold", answer ? "text-success" : "text-danger")}>{letter}</span>
+      <span
+        lang="zh-CN"
+        data-zh-context
+        className={cn("min-w-0 text-body font-semibold", !answer && "line-through decoration-danger/70 decoration-2")}
+      >
+        {text}
+      </span>
+    </div>
   );
 }

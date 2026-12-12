@@ -14,7 +14,6 @@ import type { BuiltSet } from "./hsk";
  */
 
 const GenSchema = z.object({
-  title: z.string(),
   /** 원래 순서대로 */
   paragraphs: z.array(z.object({ text: z.string(), note: z.string(), keywords: z.array(z.string()) })),
   translation_ko: z.string(),
@@ -68,13 +67,12 @@ ${spec.guide ? `\n${spec.guide}\n` : ""}
 - paragraphs: 원래 순서대로 정확히 ${n}개. text 는 단락 본문(번호나 기호 없이).
 - note: 한국어 1~2문장, 교재 해설처럼. 첫 단락이면 무엇을 처음 꺼내서 시작인지, 아니면 바로 앞 단락의 어떤 말을 이 단락의 어떤 말이 받는지 둘 다 「」로 인용한다 (예: "앞 단락의 「准备好相关材料」를 「准备好所有材料后」로 이어받는다."). 단락 기호(A~E)는 쓰지 않는다 (나중에 섞인다). '~다' 평서체.
 - keywords: 이 단락에서 앞뒤 단락과 이어 주는 말 1~3개를 단락 본문에서 글자 그대로 (예: 入职手续 / 准备好所有材料后 / 小时候 / 这种精神). 채점 화면에서 형광펜으로 칠한다.
-- title: 글 제목(중국어, 짧게).
 
 [번역]
 - translation_ko: 올바른 순서로 이은 글 전체의 한국어 번역 (단락 사이는 줄바꿈).
 
 [출력 언어]
-- title, paragraphs.text, keywords 는 중국어. note, translation_ko 는 한국어.
+- paragraphs.text, keywords 는 중국어. note, translation_ko 는 한국어.
 `.trim();
 }
 
@@ -96,7 +94,6 @@ function checkShape(g: Generated, n: number, length: readonly [number, number]):
     // 지시보다 조금 짧거나 길어도 받는다
     if (len < length[0] * 0.6 || len > length[1] * 1.6) return `${i + 1}번째 단락 ${len}자`;
   }
-  if (!g.title.trim()) return "제목 없음";
   return null;
 }
 
@@ -136,7 +133,7 @@ function arrange(paragraphs: Generated["paragraphs"]): { choices: HskChoice[]; b
   return { choices, blanks };
 }
 
-async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[]) {
+async function generateOnce(level: HskLevel, topic: string, avoidRecent: string[]) {
   const model = MODELS.report;
   const variants = HSK_LEVEL_SPEC[level].orderVariants;
   const variant = variants?.length ? variants[Math.floor(Math.random() * variants.length)] : "";
@@ -150,7 +147,7 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
         content: [
           `주제: ${topic}`,
           variant ? `이번 글의 종류와 배열 단서: ${variant}` : "",
-          avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : "",
+          avoidRecent.length ? `최근에 낸 지문의 첫 문장 (같은 소재 · 같은 이야기는 피한다): ${avoidRecent.join(" / ")}` : "",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -162,14 +159,14 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
   return { g: res.output_parsed, model };
 }
 
-async function verifyBlind(title: string, choices: HskChoice[]) {
+async function verifyBlind(choices: HskChoice[]) {
   const model = MODELS.report;
   const res = await openai().responses.parse({
     model,
     ...effort(model, "low"),
     input: [
       { role: "system", content: VERIFY_SYSTEM },
-      { role: "user", content: [`제목: ${title}`, "", ...choices.map((c, i) => `${i}) ${c.text}`)].join("\n") },
+      { role: "user", content: choices.map((c, i) => `${i}) ${c.text}`).join("\n") },
     ],
     text: { format: zodTextFormat(VerifySchema, "hsk_order_verify") },
   });
@@ -190,7 +187,7 @@ function failed(blanks: HskBlank[], result: VerifyRow[]) {
 export async function buildOrderSet(opts: {
   level: HskLevel;
   topic?: string | null;
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   const p2 = orderSpec(opts.level);
   const n = p2.paragraphs;
@@ -203,7 +200,7 @@ export async function buildOrderSet(opts: {
   // 순서가 하나로 모이지 않으면 고치기보다 새로 쓰는 편이 빠르다
   for (let attempt = 1; attempt <= 3 && left() > 70_000; attempt++) {
     const t0 = Date.now();
-    const { g, model } = await generateOnce(opts.level, topic, opts.avoidTitles ?? []);
+    const { g, model } = await generateOnce(opts.level, topic, opts.avoidRecent ?? []);
     calls++;
     const shape = checkShape(g, n, p2.length);
     if (shape) {
@@ -213,7 +210,7 @@ export async function buildOrderSet(opts: {
     }
     const { choices, blanks } = arrange(g.paragraphs);
     const t1 = Date.now();
-    const result = await verifyBlind(g.title.trim(), choices);
+    const result = await verifyBlind(choices);
     calls++;
     const bad = failed(blanks, result);
     console.info(`[hsk2o] 출제#${attempt} ${t1 - t0}ms, 검수 ${Date.now() - t1}ms, 걸림 [${bad.join(",")}]`);
@@ -226,7 +223,6 @@ export async function buildOrderSet(opts: {
       level: opts.level,
       part: 2,
       topic,
-      title: g.title.trim(),
       // 자리마다 한 줄: 풀이 화면에서 단락이 차례로 채워진다
       passage: blanks.map((b) => `{{${b.no}}}`).join("\n"),
       translation_ko: g.translation_ko.trim(),

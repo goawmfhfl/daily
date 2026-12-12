@@ -132,6 +132,30 @@ export function hskPartMeta(level: number, part: number): HskPartMeta {
 }
 
 /** 2부분이 단락 배열(5급 독해)인지 */
+/**
+ * 세트를 목록에서 알아볼 말: 지문(대본) 첫 문장 앞부분. 단락 배열은 섞인 A 단락.
+ * 제목은 문제를 짐작하게 해서 만들지도 보여 주지도 않는다 (실제 시험지에도 없다).
+ */
+export function hskSetOpening(
+  set: Pick<HskSetRow, "level" | "part" | "passage" | "choices" | "script"> & { section?: string },
+  max = 26,
+) {
+  const raw =
+    set.section === "listening"
+      ? (set.script?.groups[0]?.lines[0]?.text ?? "")
+      : isOrderSet(set)
+        ? (set.choices?.[0]?.text ?? "")
+        : set.passage;
+  const clean = raw
+    .replace(/\{\{\d+\}\}/g, "＿＿")
+    .replace(/\[\[|\]\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const first = clean.match(/^.*?[。！？!?]/)?.[0] ?? clean;
+  const chars = [...first];
+  return chars.length > max ? `${chars.slice(0, max).join("")}…` : first;
+}
+
 export const isOrderSet = (set: { level: number; part: number; section?: string }) =>
   (set.section ?? "reading") === "reading" &&
   set.part === 2 &&

@@ -14,7 +14,8 @@ import {
   X,
 } from "lucide-react";
 import type { HskBlank, HskChoice, HskGraded, HskSetRow } from "@/lib/types";
-import { HSK_KIND_LABEL, OPTION_LETTERS, isOrderSet, sentenceWithBlank, splitPassage } from "@/lib/hsk";
+import { HSK_KIND_LABEL, OPTION_LETTERS, hskPartMeta, isOrderSet, sentenceWithBlank, splitPassage } from "@/lib/hsk";
+import { hskListenPartMeta } from "@/lib/hsk-listening";
 import { cn } from "@/lib/utils";
 import { useAddZhVocab, useHskStudy, useReportHsk, useSubmitHsk, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
 import { Badge } from "@/components/ui/badge";
@@ -690,7 +691,10 @@ export function ReportDialog({
   );
 }
 
+/** 세트 머리: 급수 · 주제 · 영역과 부분. 제목은 문제를 짐작하게 해서 두지 않는다 (실제 시험지처럼) */
 export function SetHeader({ set, right, badge }: { set: HskSetRow; right?: React.ReactNode; badge?: React.ReactNode }) {
+  const listening = set.section === "listening";
+  const meta = listening ? hskListenPartMeta(set.part) : hskPartMeta(set.level, set.part);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="min-w-0 flex-1">
@@ -700,7 +704,9 @@ export function SetHeader({ set, right, badge }: { set: HskSetRow; right?: React
           {set.origin === "similar" && <Badge tone="warning">비슷한 문제</Badge>}
           {badge}
         </div>
-        <h2 lang="zh-CN" className="mt-1.5 text-title font-semibold tracking-tight">{set.title}</h2>
+        <h2 className="mt-1.5 text-title font-semibold tracking-tight">
+          {listening ? "듣기" : "독해"} {meta.short} · {meta.label}
+        </h2>
       </div>
       {right}
     </div>

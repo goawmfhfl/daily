@@ -658,6 +658,7 @@ export function ListeningResult({
                     selected={selected[String(b.no)]}
                     active={active === b.no}
                     locateLabel="근거 듣기"
+                    stemLabel="질문 (풀 때 들려준 말)"
                     onLocate={() => {
                       setActive(b.no);
                       const li = evidenceLine(g, b);

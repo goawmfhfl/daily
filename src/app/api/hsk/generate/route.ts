@@ -2,7 +2,7 @@ import { z } from "zod";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { buildHskSet } from "@/lib/ai/hsk";
 import { prepareAudio } from "@/lib/ai/hsk-audio";
-import { HSK_LEVEL_SPEC, HSK_PARTS, type HskLevel, type HskPart } from "@/lib/hsk";
+import { HSK_LEVEL_SPEC, HSK_PARTS, hskSetOpening, type HskLevel, type HskPart } from "@/lib/hsk";
 import { HSK_LISTEN_LEVELS, HSK_LISTEN_PARTS } from "@/lib/hsk-listening";
 import { hasOpenAI } from "@/lib/openai";
 import type { HskSetRow } from "@/lib/types";
@@ -35,14 +35,14 @@ export const POST = handler(async (req) => {
   }
   const began = Date.now();
 
-  // 최근 제목과 겹치지 않게 (같은 영역 · 부분에서)
+  // 최근에 낸 지문과 소재가 겹치지 않게 (같은 영역 · 부분에서, 첫 문장으로 알려 준다)
   const { data: recent } = await supabase
     .from("hsk_sets")
-    .select("title")
+    .select("section, level, part, passage, choices, script")
     .eq("section", section)
     .eq("part", part)
     .order("created_at", { ascending: false })
-    .limit(12);
+    .limit(10);
 
   const built = await buildHskSet({
     section,
@@ -50,7 +50,7 @@ export const POST = handler(async (req) => {
     part: part as HskPart,
     topic,
     focusWords: focus_words,
-    avoidTitles: (recent ?? []).map((r) => r.title).filter(Boolean),
+    avoidRecent: ((recent ?? []) as HskSetRow[]).map((r) => hskSetOpening(r, 40)).filter(Boolean),
   });
 
   // 듣기: 풀에 넣기 전에 음성을 미리 만든다 (못 만든 문장은 처음 들을 때 만든다)

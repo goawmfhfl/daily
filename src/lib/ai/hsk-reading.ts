@@ -28,7 +28,6 @@ const Question = z.object({
 type Q = z.infer<typeof Question>;
 
 const GenSchema = z.object({
-  title: z.string(),
   passage: z.string(),
   translation_ko: z.string(),
   questions: z.array(Question),
@@ -67,7 +66,6 @@ function genSystem(level: HskLevel) {
 - 신문 기사·사회 현상·과학 상식·인물 이야기·생활 정보 등 HSK ${level}급 독해에 나올 법한 글. 시범 운영, 처음의 우려, 의외의 결과, 새로 생긴 문제와 대응, 관계자의 평가처럼 정보가 여러 겹인 구성이 좋다.
 - 실제 기출 지문을 베끼지 말고 새로 쓴다. 사실처럼 단정하기 어려운 수치·고유명사는 지어내지 말고 "某市" "一家公司"처럼 쓴다.
 - 어휘는 HSK ${level}급 범위.
-- title: 지문 제목(중국어, 짧게).
 ${spec.guide ? `\n${spec.guide}\n` : ""}
 
 ${level === 5 ? QUESTIONS_5 : QUESTIONS_6}
@@ -89,7 +87,7 @@ ${level === 5 ? QUESTIONS_5 : QUESTIONS_6}
 - translation_ko: 지문 전체의 자연스러운 한국어 번역 (문단 유지).
 
 [출력 언어]
-- title, passage, stem, options, evidence 는 중국어. explanation, option_notes, translation_ko 는 한국어.
+- passage, stem, options, evidence 는 중국어. explanation, option_notes, translation_ko 는 한국어.
 `.trim();
 }
 
@@ -174,7 +172,7 @@ function toBlank(q: Q, no: number, passage: string): HskBlank {
   };
 }
 
-async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[]) {
+async function generateOnce(level: HskLevel, topic: string, avoidRecent: string[]) {
   const model = MODELS.report;
   const variants = HSK_LEVEL_SPEC[level].questionVariants3;
   const variant = variants?.length ? variants[Math.floor(Math.random() * variants.length)] : "";
@@ -188,7 +186,7 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
         content: [
           `주제: ${topic}`,
           variant ? `이번 문항 구성: ${variant}` : "",
-          avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : "",
+          avoidRecent.length ? `최근에 낸 지문의 첫 문장 (같은 소재 · 같은 이야기는 피한다): ${avoidRecent.join(" / ")}` : "",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -289,7 +287,7 @@ async function repair(level: HskLevel, passage: string, blanks: HskBlank[], resu
 export async function buildReadingSet(opts: {
   level: HskLevel;
   topic?: string | null;
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   const n = HSK_LEVEL_SPEC[opts.level].questions3;
   // 너무 짧은 지문만 거른다 (목표 길이 하한의 2/3 미만)
@@ -302,7 +300,7 @@ export async function buildReadingSet(opts: {
 
   for (let attempt = 1; attempt <= 2 && left() > 100_000; attempt++) {
     const t0 = Date.now();
-    const { g, model } = await generateOnce(opts.level, topic, opts.avoidTitles ?? []);
+    const { g, model } = await generateOnce(opts.level, topic, opts.avoidRecent ?? []);
     calls++;
     const shape = checkShape(g, n, minLen);
     if (shape) {
@@ -345,7 +343,6 @@ export async function buildReadingSet(opts: {
       level: opts.level,
       part: 3,
       topic,
-      title: g.title.trim(),
       passage,
       translation_ko: g.translation_ko.trim(),
       blanks,

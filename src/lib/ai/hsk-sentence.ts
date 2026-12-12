@@ -19,7 +19,6 @@ const SentenceItem = z.object({
 });
 
 const GenSchema = z.object({
-  title: z.string(),
   passage: z.string(),
   translation_ko: z.string(),
   sentences: z.array(SentenceItem),
@@ -82,7 +81,7 @@ ${spec.guide ? `\n${spec.guide}\n` : ""}
 - translation_ko: 빈칸에 정답 문장을 채운 지문 전체의 한국어 번역.
 
 [출력 언어]
-- title, passage, sentences.text 만 중국어. note, translation_ko 는 한국어.
+- passage, sentences.text 만 중국어. note, translation_ko 는 한국어.
 `.trim();
 }
 
@@ -134,7 +133,7 @@ function toItems(choices: HskChoice[], blanks: HskBlank[]) {
   return choices.map((c, i) => ({ text: c.text, note: c.note, blank: blanks.find((b) => b.answer === i)?.no ?? 0 }));
 }
 
-async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[]) {
+async function generateOnce(level: HskLevel, topic: string, avoidRecent: string[]) {
   const model = MODELS.report;
   const res = await openai().responses.parse({
     model,
@@ -143,7 +142,7 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
       { role: "system", content: genSystem(level) },
       {
         role: "user",
-        content: [`주제: ${topic}`, avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : ""]
+        content: [`주제: ${topic}`, avoidRecent.length ? `최근에 낸 지문의 첫 문장 (같은 소재 · 같은 이야기는 피한다): ${avoidRecent.join(" / ")}` : ""]
           .filter(Boolean)
           .join("\n"),
       },
@@ -239,7 +238,7 @@ async function repair(level: HskLevel, passage: string, choices: HskChoice[], bl
 export async function buildSentenceSet(opts: {
   level: HskLevel;
   topic?: string | null;
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   const n = sentenceSpec(opts.level).blanks;
   const topic = opts.topic || HSK_TOPICS[Math.floor(Math.random() * HSK_TOPICS.length)];
@@ -252,7 +251,7 @@ export async function buildSentenceSet(opts: {
   // 고치기는 빈칸 하나만 걸렸고 시간이 넉넉할 때만.
   for (let attempt = 1; attempt <= 3 && left() > 75_000; attempt++) {
     const t0 = Date.now();
-    const { g, model } = await generateOnce(opts.level, topic, opts.avoidTitles ?? []);
+    const { g, model } = await generateOnce(opts.level, topic, opts.avoidRecent ?? []);
     calls++;
     const shape = checkShape(g, n);
     if (shape) {
@@ -288,7 +287,6 @@ export async function buildSentenceSet(opts: {
       level: opts.level,
       part: 2,
       topic,
-      title: g.title.trim(),
       passage: g.passage.trim(),
       translation_ko: g.translation_ko.trim(),
       blanks,

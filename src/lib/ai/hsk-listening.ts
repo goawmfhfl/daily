@@ -36,7 +36,6 @@ const P2Question = Question(P2_KINDS);
 type Q = z.infer<typeof P1Question> | z.infer<typeof P2Question>;
 
 const P1Schema = z.object({
-  title: z.string(),
   dialogues: z.array(
     z.object({
       lines: z.array(z.object({ speaker: SPEAKER, text: z.string(), ko: z.string() })),
@@ -46,7 +45,6 @@ const P1Schema = z.object({
 });
 
 const P2Schema = z.object({
-  title: z.string(),
   passages: z.array(
     z.object({
       genre: z.enum(["이야기", "실용문", "설명문", "논설문"]),
@@ -173,7 +171,6 @@ ${LISTEN_GUIDE}
 ${COMMON}
 
 [출력]
-- title: 긴 대화의 화제를 담은 짧은 중국어 제목.
 - dialogues: 짧은 대화 ${LISTEN_P1.short}개를 먼저, 긴 대화를 마지막에. 대화마다 lines(speaker, text, ko)와 questions.
 - text · stem · options · evidence 는 중국어, 나머지는 한국어.
 `.trim();
@@ -233,7 +230,6 @@ ${Object.values(P2_GENRES)
 ${COMMON}
 
 [출력]
-- title: 첫 단문의 화제를 담은 짧은 중국어 제목.
 - passages: 정해 준 순서대로 ${LISTEN_P2.passages}편.
 - text · stem · options · evidence 는 중국어, 나머지는 한국어.
 `.trim();
@@ -464,7 +460,7 @@ export async function buildListeningSet(opts: {
   level: HskLevel;
   part: number;
   topic?: string | null;
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   const { level, part } = opts;
   const topic = opts.topic || pick(HSK_TOPICS);
@@ -481,7 +477,7 @@ export async function buildListeningSet(opts: {
       `주제: ${topic}`,
       "[문항 구성]",
       part === 1 ? p1Plan(topic) : p2Plan(topic),
-      opts.avoidTitles?.length ? `최근 출제한 제목과 겹치지 않게: ${opts.avoidTitles.join(" / ")}` : "",
+      opts.avoidRecent?.length ? `최근에 낸 대본의 첫 문장 (같은 소재 · 같은 이야기는 피한다): ${opts.avoidRecent.join(" / ")}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -540,7 +536,6 @@ export async function buildListeningSet(opts: {
       level,
       part,
       topic,
-      title: g.title.trim(),
       passage: scriptText(groups),
       translation_ko: groups.map((x) => x.ko.join(x.genre ? " " : "\n")).join("\n\n"),
       blanks,

@@ -14,7 +14,6 @@ import { buildListeningSet } from "./hsk-listening";
 const BLANK_KINDS = ["collocation", "synonym", "idiom", "connective", "sentence"] as const;
 
 const GenSchema = z.object({
-  title: z.string(),
   passage: z.string(),
   translation_ko: z.string(),
   blanks: z.array(
@@ -51,7 +50,6 @@ function genSystem(level: HskLevel) {
 - 어휘는 HSK ${level}급 공식 어휘 범위 안에서 쓴다.
 - 글마다 구성을 다르게 한다. '为了{{n}}…' 꼴의 빈칸은 쓰지 않고, 맺음말도 '这个例子说明' 같은 틀로 끝내지 않는다.
 - 정답이 세트마다 비슷해지지 않게 减少 / 提高 / 解决 / 调整 같은 아주 흔한 동사는 정답으로 쓰지 않는다.
-- title: 지문 제목(중국어, 짧게).
 ${spec.guide ? `\n${spec.guide}\n` : ""}
 [빈칸과 보기 — 공통]
 - 정답은 정확히 하나. 나머지 세 보기는 문법·호응(搭配)·의미·논리 가운데 하나 이상에서 분명히 틀려야 한다. 원어민 교사가 봐도 다른 보기가 들어갈 여지가 없어야 한다.
@@ -110,7 +108,7 @@ ${
 - translation_ko: 정답을 채운 지문 전체의 자연스러운 한국어 번역.
 
 [출력 언어]
-- title, passage, options 만 중국어. explanation, option_notes, translation_ko 는 한국어 (중국어 표현은 인용할 때만).
+- passage, options 만 중국어. explanation, option_notes, translation_ko 는 한국어 (중국어 표현은 인용할 때만).
 `.trim();
 }
 
@@ -146,7 +144,6 @@ export interface BuiltSet {
   level: number;
   part: number;
   topic: string;
-  title: string;
   passage: string;
   translation_ko: string;
   blanks: HskBlank[];
@@ -211,7 +208,7 @@ function shuffleBlank(b: Generated["blanks"][number]): HskBlank {
 
 export const effort = (model: string, e: ReasoningEffort) => reasoning(model, e);
 
-async function generateOnce(level: HskLevel, topic: string, focusWords: string[], avoidTitles: string[]) {
+async function generateOnce(level: HskLevel, topic: string, focusWords: string[], avoidRecent: string[]) {
   const model = MODELS.report;
   const { kindVariants: variants, connectiveVariants: connectives, genreVariants: genres } = HSK_LEVEL_SPEC[level];
   const pick = (list: readonly string[]) => list[Math.floor(Math.random() * list.length)];
@@ -227,7 +224,7 @@ async function generateOnce(level: HskLevel, topic: string, focusWords: string[]
           focusWords.length
             ? `다음 단어를 정답으로 꼭 포함하세요 (각각 한 어휘 빈칸의 정답): ${focusWords.join(", ")}`
             : "",
-          avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : "",
+          avoidRecent.length ? `최근에 낸 지문의 첫 문장 (같은 소재 · 같은 이야기는 피한다): ${avoidRecent.join(" / ")}` : "",
           // 유형이 한쪽으로 쏠리지 않게 세트마다 어휘 빈칸 구성을 골라 준다
           variants?.length ? `이번 세트의 어휘 빈칸 구성: ${pick(variants)}` : "",
           connectives?.length ? `이번 세트의 connective 빈칸 정답은 이 관계의 말로: ${pick(connectives)}` : "",
@@ -357,7 +354,7 @@ export async function buildHskSet(opts: {
   part: HskPart;
   topic?: string | null;
   focusWords?: string[];
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   if (opts.section === "listening") return buildListeningSet(opts);
   if (opts.part === 3) return buildReadingSet(opts);
@@ -372,7 +369,7 @@ async function buildWordSet(opts: {
   level: HskLevel;
   topic?: string | null;
   focusWords?: string[];
-  avoidTitles?: string[];
+  avoidRecent?: string[];
 }): Promise<BuiltSet> {
   const spec = HSK_LEVEL_SPEC[opts.level];
   const topic = opts.topic || HSK_TOPICS[Math.floor(Math.random() * HSK_TOPICS.length)];
@@ -383,7 +380,7 @@ async function buildWordSet(opts: {
 
   for (let attempt = 1; attempt <= 2 && left() > 90_000; attempt++) {
     const t0 = Date.now();
-    const { g, model } = await generateOnce(opts.level, topic, opts.focusWords ?? [], opts.avoidTitles ?? []);
+    const { g, model } = await generateOnce(opts.level, topic, opts.focusWords ?? [], opts.avoidRecent ?? []);
     calls++;
     const shape = checkShape(g, spec.blanks, spec.sentenceBlanks);
     if (shape) {
@@ -423,7 +420,6 @@ async function buildWordSet(opts: {
       level: opts.level,
       part: 1,
       topic,
-      title: g.title.trim(),
       passage: g.passage.trim(),
       translation_ko: g.translation_ko.trim(),
       blanks,

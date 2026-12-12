@@ -12,6 +12,7 @@ import {
   HSK_TOPICS,
   OPTION_LETTERS,
   hskPartMeta,
+  hskSetOpening,
   isHskLevel,
   isOrderSet,
   type HskLevel,
@@ -486,7 +487,7 @@ function Home({
                     {a.correct}/{a.total}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p lang="zh-CN" className="truncate text-body font-medium">{a.hsk_sets.title}</p>
+                    <p lang="zh-CN" className="truncate text-body font-medium">{hskSetOpening(a.hsk_sets)}</p>
                     <p className="text-micro text-subtle">
                       {partMeta(section, a.hsk_sets.level, a.hsk_sets.part).short} · {partMeta(section, a.hsk_sets.level, a.hsk_sets.part).label} · {a.hsk_sets.topic} ·{" "}
                       {relativeDayLabel(todayKey(new Date(a.created_at)), today)}
@@ -521,7 +522,7 @@ function WrongCard({
     <li className={cn("surface-card px-4 py-3.5", due && "border-accent/40")}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge>{partMeta(g.set.section ?? "reading", g.set.level, g.set.part).short}</Badge>
-        <p lang="zh-CN" className="min-w-0 flex-1 truncate text-body font-semibold">{g.set.title}</p>
+        <p lang="zh-CN" className="min-w-0 flex-1 truncate text-body font-semibold">{hskSetOpening(g.set)}</p>
         <Badge tone={due ? "accent" : "neutral"}>
           {due ? "오늘 복습" : g.due ? dueLabel(g.due, today) : "복습 예정"}
         </Badge>
