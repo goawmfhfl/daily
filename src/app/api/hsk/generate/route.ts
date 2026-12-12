@@ -1,14 +1,17 @@
 import { z } from "zod";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 import { buildHskSet } from "@/lib/ai/hsk";
+import { prepareAudio } from "@/lib/ai/hsk-audio";
 import { HSK_LEVEL_SPEC, HSK_PARTS, type HskLevel, type HskPart } from "@/lib/hsk";
+import { HSK_LISTEN_LEVELS, HSK_LISTEN_PARTS } from "@/lib/hsk-listening";
 import { hasOpenAI } from "@/lib/openai";
 import type { HskSetRow } from "@/lib/types";
 
-/** 출제 + 블라인드 검수 (+ 재시도) 에 1~3분 걸릴 수 있다 */
+/** 출제 + 블라인드 검수 (+ 재시도) 에 1~3분 걸릴 수 있다. 듣기는 음성까지 만든다 */
 export const maxDuration = 300;
 
 const Body = z.object({
+  section: z.enum(["reading", "listening"]).default("reading"),
   level: z.number().int().refine((n) => n in HSK_LEVEL_SPEC, "아직 열지 않은 급수입니다."),
   part: z.number().int().refine((n) => n in HSK_PARTS, "아직 열지 않은 부분입니다.").default(1),
   topic: z.string().max(20).nullable().optional(),
@@ -26,16 +29,23 @@ export const POST = handler(async (req) => {
   const parsed = Body.safeParse(await req.json());
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "입력이 올바르지 않습니다.");
   if (!hasOpenAI()) return fail("OPENAI_API_KEY 가 설정되지 않았습니다.", 503);
-  const { level, part, topic, focus_words, serve } = parsed.data;
+  const { section, level, part, topic, focus_words, serve } = parsed.data;
+  if (section === "listening" && (!HSK_LISTEN_LEVELS.includes(level) || !(part in HSK_LISTEN_PARTS))) {
+    return fail("아직 열지 않은 듣기 급수 · 부분입니다.");
+  }
+  const began = Date.now();
 
-  // 최근 제목과 겹치지 않게
+  // 최근 제목과 겹치지 않게 (같은 영역 · 부분에서)
   const { data: recent } = await supabase
     .from("hsk_sets")
     .select("title")
+    .eq("section", section)
+    .eq("part", part)
     .order("created_at", { ascending: false })
     .limit(12);
 
   const built = await buildHskSet({
+    section,
     level: level as HskLevel,
     part: part as HskPart,
     topic,
@@ -43,9 +53,22 @@ export const POST = handler(async (req) => {
     avoidTitles: (recent ?? []).map((r) => r.title).filter(Boolean),
   });
 
+  // 듣기: 풀에 넣기 전에 음성을 미리 만든다 (못 만든 문장은 처음 들을 때 만든다)
+  const id = crypto.randomUUID();
+  if (built.script) {
+    const t0 = Date.now();
+    const audio = await prepareAudio(
+      supabase,
+      { id, user_id: user.id, script: built.script, blanks: built.blanks },
+      { deadline: began + 275_000 },
+    );
+    console.info(`[hsk-audio] ${audio.done}/${audio.total}개 ${Date.now() - t0}ms`);
+  }
+
   const { data: set, error } = await supabase
     .from("hsk_sets")
     .insert({
+      id,
       user_id: user.id,
       ...built,
       origin: focus_words?.length || parsed.data.similar ? "similar" : "pool",

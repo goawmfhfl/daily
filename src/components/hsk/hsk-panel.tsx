@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { BookOpenCheck, ChevronRight, NotebookPen, RefreshCw, Shuffle, Sparkles, Target } from "lucide-react";
-import type { HskAttemptWithSet, HskGraded, HskSetRow, HskWrongWithSet } from "@/lib/types";
+import { BookOpenCheck, ChevronRight, Headphones, NotebookPen, RefreshCw, Shuffle, Sparkles, Target } from "lucide-react";
+import type { HskAttemptWithSet, HskGraded, HskSection, HskSetRow, HskWrongWithSet } from "@/lib/types";
 import {
   HSK_LEVELS,
   HSK_OPEN_LEVELS,
@@ -17,6 +17,7 @@ import {
   type HskLevel,
   type HskPart,
 } from "@/lib/hsk";
+import { HSK_LISTEN_LEVELS, HSK_LISTEN_PART_LIST, HSK_LISTEN_PARTS, hskListenPartMeta } from "@/lib/hsk-listening";
 import { cn, relativeDayLabel, todayKey } from "@/lib/utils";
 import { dueLabel } from "@/lib/zh-review";
 import {
@@ -39,11 +40,12 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { useToast } from "@/components/ui/toast";
 import { HskResult, HskSolve } from "./hsk-solve";
 import { ReadingResult, ReadingSolve } from "./hsk-reading";
+import { ListeningResult, ListeningSolve } from "./hsk-listening";
 import { HskGenerating } from "./hsk-generating";
 
 type View =
   | { kind: "home" }
-  | { kind: "generating"; similar: boolean; order: boolean }
+  | { kind: "generating"; similar: boolean; order: boolean; listening: boolean }
   | { kind: "solve"; set: HskSetRow; mode: "first" | "retry"; retryNos?: number[] }
   | {
       kind: "result";
@@ -56,43 +58,71 @@ type View =
       review?: boolean;
     };
 
-const PART_KEY = "daily:hsk-part";
-const LEVEL_KEY = "daily:hsk-level";
+/** 영역별: 기억해 둘 키 · 열린 급수 · 부분 */
+const SECTION = {
+  reading: {
+    partKey: "daily:hsk-part",
+    levelKey: "daily:hsk-level",
+    levels: HSK_OPEN_LEVELS,
+    defaultLevel: 6 as HskLevel,
+    parts: HSK_PART_LIST as readonly number[],
+    hasPart: (p: number) => p in HSK_PARTS,
+    name: "독해",
+    unitWord: "빈칸",
+  },
+  listening: {
+    partKey: "daily:hsk-listen-part",
+    levelKey: "daily:hsk-listen-level",
+    levels: HSK_LISTEN_LEVELS,
+    defaultLevel: 5 as HskLevel,
+    parts: HSK_LISTEN_PART_LIST as readonly number[],
+    hasPart: (p: number) => p in HSK_LISTEN_PARTS,
+    name: "듣기",
+    unitWord: "문항",
+  },
+} as const;
+type SectionConf = (typeof SECTION)[HskSection];
 
-/** 중국어 페이지 · 독해 탭 */
-export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
+/** 부분 이름 · 설명 (영역에 따라) */
+const partMeta = (section: HskSection, level: number, part: number) =>
+  section === "listening" ? hskListenPartMeta(part) : hskPartMeta(level, part);
+
+/** 중국어 페이지 · 독해 / 듣기 탭 */
+export function HskPanel({ aiAvailable, section = "reading" }: { aiAvailable: boolean; section?: HskSection }) {
+  const conf = SECTION[section];
+  const listening = section === "listening";
   const toast = useToast();
-  const [level, setLevel] = React.useState<HskLevel>(6);
-  const summary = useHskSummary(level);
+  const [level, setLevel] = React.useState<HskLevel>(conf.defaultLevel);
+  const summary = useHskSummary(level, section);
   const take = useTakeHskSet();
   const generate = useGenerateHsk();
   // 풀 채우기는 따로: 바로 풀 세트를 만드는 요청과 섞이지 않게
   const refill = useGenerateHsk();
   const [part, setPart] = React.useState<HskPart>(1);
-  const refilling = useHskRefilling(level, part);
+  const refilling = useHskRefilling(level, part, section);
   const [view, setView] = React.useState<View>({ kind: "home" });
   const [topic, setTopic] = React.useState<string | null>(null);
 
-  // 마지막으로 고른 급수 · 부분 (기기별)
+  // 마지막으로 고른 급수 · 부분 (기기별, 영역별)
   React.useEffect(() => {
     try {
-      const v = Number(localStorage.getItem(PART_KEY));
+      const v = Number(localStorage.getItem(conf.partKey));
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (v in HSK_PARTS) setPart(v as HskPart);
-      const l = Number(localStorage.getItem(LEVEL_KEY));
-      if (isHskLevel(l)) setLevel(l);
+      if (conf.hasPart(v)) setPart(v as HskPart);
+      const l = Number(localStorage.getItem(conf.levelKey));
+      if (isHskLevel(l) && conf.levels.includes(l)) setLevel(l);
     } catch {}
-  }, []);
+  }, [conf]);
   function changeLevel(l: HskLevel) {
     setLevel(l);
     try {
-      localStorage.setItem(LEVEL_KEY, String(l));
+      localStorage.setItem(conf.levelKey, String(l));
     } catch {}
   }
   function changePart(p: HskPart) {
     setPart(p);
     try {
-      localStorage.setItem(PART_KEY, String(p));
+      localStorage.setItem(conf.partKey, String(p));
     } catch {}
   }
   const topRef = React.useRef<HTMLDivElement>(null);
@@ -110,19 +140,19 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
     // 한 번 실패하면 이 화면에서는 다시 시도하지 않는다 (같은 오류로 계속 부르지 않게)
     if (!aiAvailable || pool === undefined || refill.isError) return;
     if (pool + refilling < HSK_POOL_TARGET && refilling === 0) {
-      refill.mutate({ level, part, serve: false });
+      refill.mutate({ section, level, part, serve: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiAvailable, pool, level, part, refilling, refill.isError]);
+  }, [aiAvailable, pool, section, level, part, refilling, refill.isError]);
 
   async function start() {
     let ticket = -1;
     try {
-      const set = await take.mutateAsync({ level, part, topic });
+      const set = await take.mutateAsync({ section, level, part, topic });
       if (set) return go({ kind: "solve", set, mode: "first" });
-      go({ kind: "generating", similar: false, order: isOrderSet({ level, part }) });
+      go({ kind: "generating", similar: false, order: !listening && isOrderSet({ level, part }), listening });
       ticket = ++waiting.current;
-      const fresh = await generate.mutateAsync({ level, part, topic, serve: true });
+      const fresh = await generate.mutateAsync({ section, level, part, topic, serve: true });
       if (ticket !== waiting.current) return void returnHskToPool(fresh.id).then(() => summary.refetch());
       go({ kind: "solve", set: fresh, mode: "first" });
     } catch (e) {
@@ -134,14 +164,15 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
 
   /** 비슷한 문제: 1부분은 틀린 단어를 정답으로, 2부분은 같은 주제·형식으로 새로 */
   async function similar(set: HskSetRow, words: string[]) {
-    go({ kind: "generating", similar: true, order: isOrderSet(set) });
+    go({ kind: "generating", similar: true, order: isOrderSet(set), listening: set.section === "listening" });
     const ticket = ++waiting.current;
     try {
       const fresh = await generate.mutateAsync({
+        section: set.section,
         level: set.level,
         part: set.part,
         topic: set.topic,
-        ...(set.part === 1 && words.length ? { focus_words: words } : { similar: true }),
+        ...(set.section !== "listening" && set.part === 1 && words.length ? { focus_words: words } : { similar: true }),
         serve: true,
       });
       if (ticket !== waiting.current) return void returnHskToPool(fresh.id).then(() => summary.refetch());
@@ -154,7 +185,9 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
   }
 
   // 3부분은 지문과 문항을 나란히 두도록 넓은 화면에서 양옆으로 조금 더 쓴다
-  const wide = (view.kind === "solve" || view.kind === "result") && view.set.part === 3;
+  const wide = (view.kind === "solve" || view.kind === "result") && view.set.section !== "listening" && view.set.part === 3;
+  const solver = (set: HskSetRow) => (set.section === "listening" ? ListeningSolve : set.part === 3 ? ReadingSolve : HskSolve);
+  const resulter = (set: HskSetRow) => (set.section === "listening" ? ListeningResult : set.part === 3 ? ReadingResult : HskResult);
 
   return (
     <div ref={topRef} className={cn("scroll-mt-6", wide && "lg:-mx-12 xl:-mx-32")}>
@@ -162,13 +195,14 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
         <HskGenerating
           similar={view.similar}
           order={view.order}
+          listening={view.listening}
           onCancel={() => {
             waiting.current++;
             go({ kind: "home" });
           }}
         />
       ) : view.kind === "solve" ? (
-        React.createElement(view.set.part === 3 ? ReadingSolve : HskSolve, {
+        React.createElement(solver(view.set), {
           key: `${view.set.id}:${view.mode}`,
           set: view.set,
           mode: view.mode,
@@ -177,7 +211,7 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
           onDone: (r) => go({ kind: "result", set: view.set, mode: view.mode, ...r }),
         })
       ) : view.kind === "result" ? (
-        React.createElement(view.set.part === 3 ? ReadingResult : HskResult, {
+        React.createElement(resulter(view.set), {
           set: view.set,
           mode: view.mode,
           selected: view.selected,
@@ -188,6 +222,8 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
         })
       ) : (
         <Home
+          section={section}
+          conf={conf}
           loading={summary.isPending}
           data={summary.data}
           topic={topic}
@@ -206,8 +242,8 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
           onSimilar={(w) =>
             similar(
               w.set,
-              // 1부분: 틀린 어휘 빈칸의 정답 단어 (문장 채우기 보기는 단어가 아니라 뺀다)
-              w.set.part === 1
+              // 독해 1부분: 틀린 어휘 빈칸의 정답 단어 (문장 채우기 보기는 단어가 아니라 뺀다)
+              !listening && w.set.part === 1
                 ? w.items.flatMap((i) => {
                     const b = w.set.blanks.find((x) => x.no === i.blank_no)!;
                     return b.kind === "sentence" ? [] : [b.options[i.answer]];
@@ -258,6 +294,8 @@ function groupWrong(rows: HskWrongWithSet[]): WrongGroup[] {
 }
 
 function Home({
+  section,
+  conf,
   level,
   onLevel,
   part,
@@ -274,6 +312,8 @@ function Home({
   onSimilar,
   onOpenRecent,
 }: {
+  section: HskSection;
+  conf: SectionConf;
   level: HskLevel;
   onLevel: (l: HskLevel) => void;
   part: HskPart;
@@ -295,7 +335,9 @@ function Home({
   const dueGroups = groups.filter((g) => g.due && g.due <= today);
   const later = groups.filter((g) => !g.due || g.due > today);
   const accuracy = data?.stats.total ? Math.round((data.stats.correct / data.stats.total) * 100) : null;
-  const meta = hskPartMeta(level, part);
+  const meta = partMeta(section, level, part);
+  const listening = section === "listening";
+  const Icon = listening ? Headphones : BookOpenCheck;
 
   return (
     <div className="space-y-8">
@@ -304,15 +346,18 @@ function Home({
         <CardBody className="space-y-5">
           <div className="flex flex-wrap items-start gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              <BookOpenCheck className="size-5" />
+              <Icon className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-heading font-semibold">
-                HSK {level}급 독해 · {meta.label}
+                HSK {level}급 {conf.name} · {meta.label}
                 {level === 5 && <Badge tone="accent" className="ml-2 align-middle">HSK 3.0</Badge>}
               </p>
               <p className="text-caption text-muted">
-                {meta.desc}. 제출하면 바로 채점하고 {part === 2 && level === 5 ? "자리마다" : "보기마다"} 왜 맞고 틀린지 알려 줘요.
+                {meta.desc}.{" "}
+                {listening
+                  ? "실제 시험처럼 소리로만 듣고 풀어요. 제출하면 대본이 열리고, 문장을 눌러 다시 들으며 근거를 확인해요."
+                  : `제출하면 바로 채점하고 ${part === 2 && level === 5 ? "자리마다" : "보기마다"} 왜 맞고 틀린지 알려 줘요.`}
               </p>
             </div>
           </div>
@@ -321,13 +366,13 @@ function Home({
             value={String(part)}
             onChange={(v) => onPart(Number(v) as HskPart)}
             fullWidth
-            options={HSK_PART_LIST.map((p) => ({
+            options={conf.parts.map((p) => ({
               value: String(p),
               label: (
                 <span className="flex flex-col items-center leading-tight sm:flex-row sm:gap-1">
-                  <span className="text-micro opacity-70 sm:text-caption sm:opacity-100">{hskPartMeta(level, p).short}</span>
+                  <span className="text-micro opacity-70 sm:text-caption sm:opacity-100">{partMeta(section, level, p).short}</span>
                   <span className="hidden sm:inline">·</span>
-                  <span>{hskPartMeta(level, p).label}</span>
+                  <span>{partMeta(section, level, p).label}</span>
                 </span>
               ),
             }))}
@@ -337,7 +382,7 @@ function Home({
             <p className="text-caption font-medium text-muted">급수</p>
             <div className="flex flex-wrap gap-1.5">
               {HSK_LEVELS.map((l) => {
-                const open = HSK_OPEN_LEVELS.includes(l) && isHskLevel(l);
+                const open = conf.levels.includes(l) && isHskLevel(l);
                 return (
                   <Chip
                     key={l}
@@ -409,7 +454,7 @@ function Home({
           <EmptyState
             icon={<Target className="size-5" />}
             title="오답노트가 비어 있어요"
-            description="틀린 빈칸은 여기에 쌓이고, 내일 → 3일 → 1주 간격으로 다시 풀게 돼요. 세 번 맞히면 졸업."
+            description={`틀린 ${conf.unitWord}은 여기에 쌓이고, 내일 → 3일 → 1주 간격으로 다시 풀게 돼요. 세 번 맞히면 졸업.`}
           />
         ) : (
           <ul className="space-y-2">
@@ -443,7 +488,7 @@ function Home({
                   <div className="min-w-0 flex-1">
                     <p lang="zh-CN" className="truncate text-body font-medium">{a.hsk_sets.title}</p>
                     <p className="text-micro text-subtle">
-                      {hskPartMeta(a.hsk_sets.level, a.hsk_sets.part).short} · {hskPartMeta(a.hsk_sets.level, a.hsk_sets.part).label} · {a.hsk_sets.topic} ·{" "}
+                      {partMeta(section, a.hsk_sets.level, a.hsk_sets.part).short} · {partMeta(section, a.hsk_sets.level, a.hsk_sets.part).label} · {a.hsk_sets.topic} ·{" "}
                       {relativeDayLabel(todayKey(new Date(a.created_at)), today)}
                     </p>
                   </div>
@@ -475,7 +520,7 @@ function WrongCard({
   return (
     <li className={cn("surface-card px-4 py-3.5", due && "border-accent/40")}>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{hskPartMeta(g.set.level, g.set.part).short}</Badge>
+        <Badge>{partMeta(g.set.section ?? "reading", g.set.level, g.set.part).short}</Badge>
         <p lang="zh-CN" className="min-w-0 flex-1 truncate text-body font-semibold">{g.set.title}</p>
         <Badge tone={due ? "accent" : "neutral"}>
           {due ? "오늘 복습" : g.due ? dueLabel(g.due, today) : "복습 예정"}
@@ -484,11 +529,20 @@ function WrongCard({
       <div className="mt-2 flex flex-wrap gap-1.5">
         {g.items.map((w) => {
           const b = g.set.blanks.find((x) => x.no === w.blank_no)!;
-          // 1부분 어휘는 단어 그대로. 문장(5급 문장 채우기 · 2부분)과 3부분은 보기가 길어 A~F 와 정답 문장(문항) 앞부분
-          const word = g.set.part === 1 && b.kind !== "sentence";
+          // 독해 1부분 어휘는 단어 그대로. 문장(5급 문장 채우기 · 2부분)과 3부분은 보기가 길어 A~F 와 정답 문장(문항) 앞부분.
+          // 듣기는 보기가 짧으면 보기 그대로, 길면 A~D. 들을 때 숨겼던 질문을 함께 보여 준다
+          const listen = g.set.section === "listening";
+          const word = listen ? b.options.every((o) => [...o].length <= 6) : g.set.part === 1 && b.kind !== "sentence";
           const choice = (i: number) => (word ? b.options[i] : OPTION_LETTERS[i]);
-          const snippet =
-            g.set.part === 1 ? (word ? null : b.options[w.answer]) : g.set.part === 2 ? g.set.choices?.[w.answer]?.text : b.stem;
+          const snippet = listen
+            ? b.stem
+            : g.set.part === 1
+              ? word
+                ? null
+                : b.options[w.answer]
+              : g.set.part === 2
+                ? g.set.choices?.[w.answer]?.text
+                : b.stem;
           return (
             <span key={w.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-caption">
               <span className="font-bold tabular text-subtle">{w.blank_no}{isOrderSet(g.set) && "번째"}</span>
@@ -507,7 +561,7 @@ function WrongCard({
           size="sm"
           onClick={onSimilar}
           disabled={!aiAvailable}
-          title={g.set.part === 1 ? "틀린 단어를 정답으로 쓰는 새 세트" : "같은 주제·형식의 새 세트"}
+          title={g.set.section !== "listening" && g.set.part === 1 ? "틀린 단어를 정답으로 쓰는 새 세트" : "같은 주제·형식의 새 세트"}
         >
           <RefreshCw className="size-3.5" /> 비슷한 문제
         </Button>

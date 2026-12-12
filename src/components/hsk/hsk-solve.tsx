@@ -328,6 +328,7 @@ export function HskResult({
                       no={b.no}
                       letter={OPTION_LETTERS[b.answer]}
                       text={text(b, b.answer)}
+                      keywords={set.choices?.[b.answer]?.keywords}
                       tone={!g ? "given" : g.correct ? "right" : "wrong"}
                       mine={g && !g.correct ? OPTION_LETTERS[g.selected] : undefined}
                     />
@@ -669,7 +670,7 @@ export function ReportDialog({
             loading={report.isPending}
             onClick={() =>
               report.mutate(
-                { id: set.id, level: set.level },
+                { id: set.id, level: set.level, section: set.section },
                 {
                   onSuccess: () => {
                     onClose();
@@ -713,6 +714,7 @@ function OrderSlot({
   text,
   tone,
   mine,
+  keywords,
   onClick,
 }: {
   no: number;
@@ -721,6 +723,8 @@ function OrderSlot({
   tone: "empty" | "active" | "picked" | "given" | "right" | "wrong";
   /** 채점: 틀렸을 때 내가 고른 단락 기호 */
   mine?: string;
+  /** 채점: 앞뒤 단락을 잇는 단서 말 (밑줄) */
+  keywords?: string[];
   onClick?: () => void;
 }) {
   const Tag = onClick ? "button" : "div";
@@ -752,7 +756,9 @@ function OrderSlot({
       )}
       <span className="min-w-0 flex-1">
         {text ? (
-          <span lang="zh-CN" className="block text-[1.0625rem] leading-relaxed">{text}</span>
+          <span lang="zh-CN" className="block text-[1.0625rem] leading-relaxed">
+            {keywords?.length ? <MarkKeywords text={text} keywords={keywords} /> : text}
+          </span>
         ) : (
           <span className="block py-0.5 text-caption text-subtle">{tone === "active" ? "아래에서 이 자리에 올 단락을 고르세요" : "비어 있음"}</span>
         )}
@@ -763,6 +769,48 @@ function OrderSlot({
         )}
       </span>
     </Tag>
+  );
+}
+
+/** 단락 배열 채점: 단락을 잇는 단서 말에 밑줄 (긴 말부터 찾는다) */
+function MarkKeywords({ text, keywords }: { text: string; keywords: string[] }) {
+  const words = [...keywords].filter(Boolean).sort((a, b) => b.length - a.length);
+  const parts: { t: string; on: boolean }[] = [];
+  let rest = text;
+  while (rest) {
+    let at = -1;
+    let hit = "";
+    for (const w of words) {
+      const i = rest.indexOf(w);
+      if (i >= 0 && (at < 0 || i < at)) {
+        at = i;
+        hit = w;
+      }
+    }
+    if (at < 0) {
+      parts.push({ t: rest, on: false });
+      break;
+    }
+    if (at > 0) parts.push({ t: rest.slice(0, at), on: false });
+    parts.push({ t: hit, on: true });
+    rest = rest.slice(at + hit.length);
+  }
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.on ? (
+          <span
+            key={i}
+            title="앞뒤 단락을 잇는 단서"
+            className="rounded-sm bg-warning-soft/70 underline decoration-warning decoration-2 underline-offset-4"
+          >
+            {p.t}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{p.t}</React.Fragment>
+        ),
+      )}
+    </>
   );
 }
 

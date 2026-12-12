@@ -356,18 +356,21 @@ export function ReadingResult({
   );
 }
 
-function QuestionReview({
+export function QuestionReview({
   blank: b,
   graded: g,
   selected,
   active,
   onLocate,
+  locateLabel = "본문에서 보기",
 }: {
   blank: HskBlank;
   graded: HskGraded;
   selected: number;
   active: boolean;
   onLocate: () => void;
+  /** 근거 칸의 버튼 이름 (듣기는 "근거 듣기") */
+  locateLabel?: string;
 }) {
   return (
     <li
@@ -403,7 +406,7 @@ function QuestionReview({
               onClick={onLocate}
               className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-muted transition-colors hover:bg-surface hover:text-foreground"
             >
-              <LocateFixed className="size-3" /> 본문에서 보기
+              <LocateFixed className="size-3" /> {locateLabel}
             </button>
           </div>
           <p lang="zh-CN" data-zh-context className="mt-1 text-body leading-relaxed text-foreground/90">{b.evidence}</p>

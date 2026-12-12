@@ -1,5 +1,5 @@
 /**
- * HSK 탭 안의 영역. 지금은 독해만 열려 있고, 듣기·쓰기·말하기는 같은 틀에 붙인다.
+ * HSK 탭 안의 영역. 독해 · 듣기가 열려 있고, 쓰기 · 말하기는 같은 틀에 붙인다.
  *
  * 새 영역을 열 때:
  * 1. `src/app/(app)/chinese/hsk/<id>/page.tsx` 를 만든다
@@ -23,7 +23,7 @@ export const HSK_HOME = "/chinese/hsk";
 
 export const HSK_SECTIONS: HskSection[] = [
   { id: "reading", label: "독해", zh: "阅读", href: HSK_HOME, ready: true },
-  { id: "listening", label: "듣기", zh: "听力", href: `${HSK_HOME}/listening`, ready: false },
+  { id: "listening", label: "듣기", zh: "听力", href: `${HSK_HOME}/listening`, ready: true },
   { id: "writing", label: "쓰기", zh: "书写", href: `${HSK_HOME}/writing`, ready: false },
   { id: "speaking", label: "말하기", zh: "口语", href: `${HSK_HOME}/speaking`, ready: false },
 ];

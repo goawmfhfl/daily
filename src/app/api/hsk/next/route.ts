@@ -3,6 +3,7 @@ import { handler, requireUser, json, fail } from "@/lib/api-server";
 import type { HskSetRow } from "@/lib/types";
 
 const Body = z.object({
+  section: z.enum(["reading", "listening"]).default("reading"),
   level: z.number().int().min(1).max(9),
   part: z.number().int().min(1).max(4).default(1),
   topic: z.string().max(20).nullable().optional(),
@@ -13,11 +14,12 @@ export const POST = handler(async (req) => {
   const { supabase } = await requireUser();
   const parsed = Body.safeParse(await req.json());
   if (!parsed.success) return fail("입력이 올바르지 않습니다.");
-  const { level, part, topic } = parsed.data;
+  const { section, level, part, topic } = parsed.data;
 
   let q = supabase
     .from("hsk_sets")
     .select("*")
+    .eq("section", section)
     .eq("level", level)
     .eq("part", part)
     .eq("status", "active")

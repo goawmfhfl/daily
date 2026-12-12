@@ -2,10 +2,11 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { openai, MODELS, reasoning, type ReasoningEffort } from "@/lib/openai";
 import { HSK_LEVEL_SPEC, HSK_TOPICS, type HskLevel, type HskPart } from "@/lib/hsk";
-import type { HskBlank, HskChoice } from "@/lib/types";
+import type { HskBlank, HskChoice, HskListenScript, HskSection } from "@/lib/types";
 import { buildSentenceSet } from "./hsk-sentence";
 import { buildReadingSet } from "./hsk-reading";
 import { buildOrderSet } from "./hsk-order";
+import { buildListeningSet } from "./hsk-listening";
 
 /* ───────── 출제 ───────── */
 
@@ -140,6 +141,8 @@ const VERIFY_SYSTEM = `
 /* ───────── 실행 ───────── */
 
 export interface BuiltSet {
+  /** 없으면 독해 */
+  section?: HskSection;
   level: number;
   part: number;
   topic: string;
@@ -149,6 +152,8 @@ export interface BuiltSet {
   blanks: HskBlank[];
   /** 2부분 공용 보기. 1부분은 null */
   choices: HskChoice[] | null;
+  /** 듣기 대본 */
+  script?: HskListenScript | null;
   verify: { attempts: number; result: VerifyResult["blanks"] };
   model: string;
 }
@@ -347,12 +352,14 @@ export const TIME_BUDGET_MS = 230_000;
  * 그래도 안 되거나 형식이 틀리면 새로 출제한다. 시간 예산을 넘기면 멈춘다.
  */
 export async function buildHskSet(opts: {
+  section?: HskSection;
   level: HskLevel;
   part: HskPart;
   topic?: string | null;
   focusWords?: string[];
   avoidTitles?: string[];
 }): Promise<BuiltSet> {
+  if (opts.section === "listening") return buildListeningSet(opts);
   if (opts.part === 3) return buildReadingSet(opts);
   if (opts.part === 2) {
     return HSK_LEVEL_SPEC[opts.level].part2.format === "order" ? buildOrderSet(opts) : buildSentenceSet(opts);

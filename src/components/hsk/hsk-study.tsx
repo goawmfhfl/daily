@@ -39,7 +39,8 @@ export function HskStudy({
   const [pinyin, togglePinyin] = useLocalFlag("daily:zh-pinyin", true);
   const [showKo, toggleKo] = useLocalFlag("daily:hsk-study-ko", true);
   const { marks } = React.useMemo(() => hskStudyText(set), [set]);
-  const isReading = set.part === 3;
+  // 3부분 · 듣기는 문항 근거를, 1 · 2부분은 정답 자리를 칠한다
+  const isReading = set.part === 3 || set.section === "listening";
 
   if (study.isPending) {
     return (

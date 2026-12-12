@@ -127,6 +127,12 @@ export function ZhReadingView() {
   return <HskPanel aiAvailable={me.data?.aiAvailable ?? true} />;
 }
 
+/** HSK 듣기 */
+export function ZhListeningView() {
+  const me = useMe();
+  return <HskPanel key="listening" section="listening" aiAvailable={me.data?.aiAvailable ?? true} />;
+}
+
 function TranslatePanel({
   phrases,
   showPinyin,

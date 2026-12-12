@@ -27,6 +27,7 @@ import type {
   ZhPair,
   HskAttemptRow,
   HskGraded,
+  HskSection,
   HskSetRow,
   HskStudyRow,
   EntryFolderRow,
@@ -102,7 +103,8 @@ export const fetchers = {
   report: (id: string) => api<{ report: ReportRow }>(`/api/reports/${id}`).then((r) => r.report),
   zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
   zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
-  hsk: (level: number) => api<HskSummary>(`/api/hsk?level=${level}`),
+  hsk: (level: number, section: HskSection = "reading") =>
+    api<HskSummary>(`/api/hsk?level=${level}${section === "reading" ? "" : `&section=${section}`}`),
   talk: () => api<{ sessions: TalkSessionSummary[] }>("/api/talk").then((r) => r.sessions),
   talkSession: (id: string) => api<{ session: TalkSessionRow }>(`/api/talk/${id}`).then((r) => r.session),
   books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
@@ -355,8 +357,10 @@ export function useGeneratePeriodInsight() {
 
 /* ───────────────────────── 탭 이동 전 미리 받기 ───────────────────────── */
 
-/** HSK 독해는 6급만 연다 */
+/** HSK 독해 첫 화면에서 미리 받을 급수 (마지막으로 고른 급수는 화면이 다시 받는다) */
 export const HSK_LEVEL = 6;
+/** HSK 듣기는 5급만 연다 */
+export const HSK_LISTEN_LEVEL = 5;
 
 /**
  * 메뉴·탭에 마우스를 올리거나 터치하는 순간 그 화면에 필요한 데이터만 미리 받는다.
@@ -405,8 +409,9 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     const id = path.match(/^\/chinese\/talk\/([0-9a-f-]{36})$/)?.[1];
     if (id) p(qk.talkSession(id), () => fetchers.talkSession(id));
   } else if (under("/chinese/hsk")) {
-    // HSK 독해. 듣기·쓰기·말하기를 열면 영역별로 나눈다
-    p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
+    // HSK 독해 · 듣기 (영역별 요약)
+    if (under("/chinese/hsk/listening")) p(qk.hsk(HSK_LISTEN_LEVEL, "listening"), () => fetchers.hsk(HSK_LISTEN_LEVEL, "listening"));
+    else p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
   } else if (under("/chinese")) {
@@ -1299,10 +1304,10 @@ export function useStartZhVocab() {
 
 /* ───────────────────────── HSK 독해 ───────────────────────── */
 
-export function useHskSummary(level: number) {
+export function useHskSummary(level: number, section: HskSection = "reading") {
   return useQuery({
-    queryKey: qk.hsk(level),
-    queryFn: () => fetchers.hsk(level),
+    queryKey: qk.hsk(level, section),
+    queryFn: () => fetchers.hsk(level, section),
   });
 }
 
@@ -1325,9 +1330,9 @@ export function useHskStudy(setId: string, enabled = true) {
 export function useTakeHskSet() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { level: number; part: number; topic: string | null }) =>
+    mutationFn: (body: { level: number; part: number; topic: string | null; section?: HskSection }) =>
       api<{ set: HskSetRow | null }>("/api/hsk/next", { method: "POST", body }).then((r) => r.set),
-    onSuccess: (_s, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level) }),
+    onSuccess: (_s, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section) }),
   });
 }
 
@@ -1335,6 +1340,7 @@ export function useTakeHskSet() {
 export const HSK_GEN_KEY = ["hsk", "generate"] as const;
 
 type HskGenVars = {
+  section?: HskSection;
   level: number;
   part: number;
   topic?: string | null;
@@ -1350,17 +1356,22 @@ export function useGenerateHsk() {
     mutationKey: HSK_GEN_KEY,
     mutationFn: (body: HskGenVars) =>
       api<{ set: HskSetRow }>("/api/hsk/generate", { method: "POST", body }).then((r) => r.set),
-    onSettled: (_s, _e, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level) }),
+    onSettled: (_s, _e, { level, section, serve }) => {
+      const refetch = qc.invalidateQueries({ queryKey: qk.hsk(level, section) });
+      // 풀 채우기는 새 풀 개수를 받을 때까지 '채우는 중'으로 둔다.
+      // 먼저 끝나 버리면 화면이 옛 풀 개수(하나 모자람)를 보고 한 세트를 더 만든다
+      return serve === false ? refetch : undefined;
+    },
   });
 }
 
-/** 지금 풀을 채우는 중인 요청 수 (바로 풀 세트 제외), 급수 · 부분별 */
-export function useHskRefilling(level: number, part: number) {
+/** 지금 풀을 채우는 중인 요청 수 (바로 풀 세트 제외), 영역 · 급수 · 부분별 */
+export function useHskRefilling(level: number, part: number, section: HskSection = "reading") {
   return useMutationState({
     filters: { mutationKey: HSK_GEN_KEY, status: "pending" },
     select: (m) => {
       const v = m.state.variables as HskGenVars | undefined;
-      return v?.serve === false && v.level === level && v.part === part;
+      return v?.serve === false && v.level === level && v.part === part && (v.section ?? "reading") === section;
     },
   }).filter(Boolean).length;
 }
@@ -1374,12 +1385,13 @@ export function useSubmitHsk() {
       selected: Record<string, number>;
       duration_sec?: number;
       level: number;
+      section?: HskSection;
     }) =>
       api<{ attempt: HskAttemptRow; graded: HskGraded[] }>("/api/hsk/attempts", {
         method: "POST",
-        body: { ...body, today: todayKey() },
+        body: { set_id: body.set_id, mode: body.mode, selected: body.selected, duration_sec: body.duration_sec, today: todayKey() },
       }),
-    onSuccess: (_r, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level) }),
+    onSuccess: (_r, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section) }),
   });
 }
 
@@ -1391,9 +1403,9 @@ export async function returnHskToPool(id: string) {
 export function useReportHsk() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id }: { id: string; level: number }) =>
+    mutationFn: ({ id }: { id: string; level: number; section?: HskSection }) =>
       api(`/api/hsk/sets/${id}`, { method: "PATCH", body: { status: "reported" } }),
-    onSuccess: (_r, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level) }),
+    onSuccess: (_r, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section) }),
   });
 }
 

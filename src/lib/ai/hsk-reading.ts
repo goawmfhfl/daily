@@ -7,11 +7,14 @@ import type { BuiltSet } from "./hsk";
 
 /*
  * HSK 독해 3부분 · 독해 이해 (阅读理解)
- * 지문 하나에 4문항, 보기 A~D. 세부 정보 2 + 태도·심경 추론 1 + 종합 추론 1 이 기본.
+ * 지문 하나에 4문항, 보기 A~D.
+ * 5급: 교재 유형(육하원칙 · 특정 세부 사항 · 일치/불일치 · 중심 내용 · 의미 파악)을 세트마다 구성을 바꿔 섞는다.
+ * 6급: 세부 정보 2 + 태도·심경 추론 1 + 종합 추론 1 이 기본.
  * 출제 → 형식 검사 → 보기 섞기 → 블라인드 검수 → 걸린 문항만 고쳐서 재검수 → 그래도 안 되면 새로.
  */
 
-const KIND = z.enum(["detail", "attitude", "inference", "meaning"]);
+/** 6급: detail · attitude · inference · meaning / 5급(교재 유형 01~05): wh · detail · match · main · meaning */
+const KIND = z.enum(["wh", "detail", "match", "main", "attitude", "inference", "meaning"]);
 
 const Question = z.object({
   kind: KIND,
@@ -67,12 +70,7 @@ function genSystem(level: HskLevel) {
 - title: 지문 제목(중국어, 짧게).
 ${spec.guide ? `\n${spec.guide}\n` : ""}
 
-[문항 questions: 정확히 ${n}개, 지문 순서를 따르고 종합 추론은 마지막]
-- kind 구성: detail(세부 정보) 2개, attitude(인물의 태도·심경 추론) 1개, inference(본문 전체로 알 수 있는 것) 1개.
-  - 원하면 detail 하나 대신 meaning(밑줄 친 표현의 뜻) 1개. 이때 지문의 그 표현을 [[ ]]로 감싸고, stem 은 "第X段画线词语“…”的意思是：" 형식.
-- stem: 질문형("那位常客为什么喜欢晚上去图书馆？") 또는 완성형("对于夜间开放，起初工作人员：", "根据上文，可以知道：")을 섞는다.
-- 정답: 본문의 한 문장(또는 두 문장)으로 근거를 댈 수 있어야 한다. 정답 보기는 본문 표현을 그대로 베끼지 말고 바꿔 말한다(同义替换).
-- evidence: 정답 근거가 되는 본문 문장을 지문에서 글자 그대로 복사 ([[ ]] 표시는 빼고).
+${level === 5 ? QUESTIONS_5 : QUESTIONS_6}
 - 오답 보기 3개는 아래 패턴을 섞어 만든다. 본문과 분명히 어긋나야 하며, 그럴듯해야 한다.
   1) 반대로 뒤집기: 본문 내용을 정반대로
   2) 과장·범위 넘기기: 坚决 / 所有 / 一定 / 完全 / 只 처럼 본문보다 세게
@@ -80,8 +78,12 @@ ${spec.guide ? `\n${spec.guide}\n` : ""}
   4) 대상 바꾸기: 다른 사람·다른 시점의 내용을 섞기
 - 보기 4개는 길이와 문체를 비슷하게. 정답만 길거나 자세하지 않게.
 - answer: 정답 보기 번호(0~3).
-- explanation: 한국어 2문장. 근거 문장이 무엇을 말하는지와 정답이 그것을 어떻게 바꿔 말했는지.
-- option_notes: 보기 4개 각각 한국어 한 문장. 오답이면 어떤 패턴(반대/과장/본문에 없음/대상 바꿈)인지와 본문과 어디가 어긋나는지.
+- explanation: 한국어 2문장. ${
+    level === 5
+      ? "교재 해설처럼: 질문의 핵심어구를 지문 어디에서 찾았는지와 그 주변 문장(「」로 인용)이 무엇을 말하는지, 그래서 어느 보기가 정답인지. 보기 기호(A~D)는 쓰지 않는다 (나중에 섞인다)."
+      : "근거 문장이 무엇을 말하는지와 정답이 그것을 어떻게 바꿔 말했는지."
+  } '~다' 평서체.
+- option_notes: 보기 4개 각각 한국어 한 문장. 오답이면 어떤 패턴(반대/과장/본문에 없음/대상 바꿈)인지와 본문과 어디가 어긋나는지. 불일치형(不正确 · 没提到) 문항은 반대로, 정답이 왜 본문과 어긋나는지 · 오답은 본문 어디와 일치하는지.
 
 [번역]
 - translation_ko: 지문 전체의 자연스러운 한국어 번역 (문단 유지).
@@ -90,6 +92,34 @@ ${spec.guide ? `\n${spec.guide}\n` : ""}
 - title, passage, stem, options, evidence 는 중국어. explanation, option_notes, translation_ko 는 한국어.
 `.trim();
 }
+
+const QUESTIONS_6 = `
+[문항 questions: 정확히 4개, 지문 순서를 따르고 종합 추론은 마지막]
+- kind 구성: detail(세부 정보) 2개, attitude(인물의 태도·심경 추론) 1개, inference(본문 전체로 알 수 있는 것) 1개.
+  - 원하면 detail 하나 대신 meaning(밑줄 친 표현의 뜻) 1개. 이때 지문의 그 표현을 [[ ]]로 감싸고, stem 은 "第X段画线词语“…”的意思是：" 형식.
+- stem: 질문형("那位常客为什么喜欢晚上去图书馆？") 또는 완성형("对于夜间开放，起初工作人员：", "根据上文，可以知道：")을 섞는다.
+- 정답: 본문의 한 문장(또는 두 문장)으로 근거를 댈 수 있어야 한다. 정답 보기는 본문 표현을 그대로 베끼지 말고 바꿔 말한다(同义替换).
+- evidence: 정답 근거가 되는 본문 문장을 지문에서 글자 그대로 복사 ([[ ]] 표시는 빼고).
+`.trim();
+
+/** 5급 (해커스 HSK 5급 독해 3부분 유형 01~05) */
+const QUESTIONS_5 = `
+[문항 questions: 정확히 4개, 지문 순서를 따르고 main 은 마지막]
+- kind 구성은 사용자가 알려 준 대로. 유형마다 질문 형태를 아래 예처럼 (예시 문장을 그대로 쓰지 말고 지문에 맞게):
+  - wh (육하원칙): 什么 / 怎么·如何 / 为什么 같은 의문사로 구체적인 정보를 묻는다.
+    예: 根据第一段，辩论的目的是什么？ / “团购”可能引发什么问题？ / 老板是怎么招待客人的？ / 男的为什么不喜欢桔子？
+  - detail (특정 세부 사항): 줄기가 '：'로 끝나 정답을 고르면 문장이 완성된다. 핵심어구가 있으면 그 주변, 없으면("根据第三段，可以知道：") 그 단락을 읽고 푼다.
+    예: 那家商店： / 那位明星建议大家： / 关于阳台的设计，可以知道： / 根据第三段，可以知道：
+  - match (일치 · 불일치): 4개 가운데 지문과 일치하는(또는 일치하지 않는) 것을 고른다.
+    예: 关于改后的餐厅，正确的是： / 关于机器人丽丽，下列哪项不正确？ / 下列哪项在文中没提到？ / 根据第二段，下列哪项正确？ / 根据上文，下列哪项属于作者的观点？
+    불일치형(不正确 / 不属于 / 没提到)이면 정답은 본문과 어긋나거나 언급되지 않은 보기 하나이고, 나머지 셋은 본문에 분명히 나온다.
+  - main (중심 내용): 지문 전체나 한 단락이 주로 말하는 것, 제목, 출처. 정답의 단서는 흔히 글의 뒷부분에 있다.
+    예: 上文主要谈的是： / 最适合做上文标题的是： / 上文主要想告诉我们： / 第二段主要讲的是： / 上文最可能出自哪里？
+  - meaning (의미 파악): 밑줄이나 따옴표로 표시한 어휘 · 문장의 뜻, 또는 가리키는 것. 지문의 그 표현을 [[ ]]로 감싼다 (한 곳만). 주변 문맥으로 뜻을 알 수 있어야 한다.
+    예: 第二段中，“半途而废”是什么意思？ / 画线词语“各种症状”指的是： / 第一段中，“这个”指的是什么？ / 最后一段画线的句子最可能是什么意思？
+- 정답: 본문의 한두 문장으로 근거를 댈 수 있어야 한다. 5급이라 wh · detail · match 의 정답 보기는 근거 문장의 핵심어를 그대로 쓰거나 살짝 바꿔 말한다. main · meaning 은 내용을 요약해 바꿔 말한다.
+- evidence: 정답 근거가 되는 본문 문장을 지문에서 글자 그대로 복사 ([[ ]] 표시는 빼고). 불일치형은 정답 보기와 어긋나는 본문 문장, main 은 결론이 담긴 문장.
+`.trim();
 
 const VERIFY_SYSTEM = `
 당신은 중국어 원어민 교사이자 HSK 문제 검수자입니다. 독해 문제를 정답 없이 받아 수험생처럼 풉니다.
@@ -117,6 +147,8 @@ function checkShape(g: Generated, n: number, minLen: number): string | null {
   const marks = [...g.passage.matchAll(/\[\[(.+?)\]\]/g)].length;
   if (meanings > 1) return "뜻 추론 2개";
   if (meanings === 1 && marks !== 1) return `밑줄 ${marks}개`;
+  const mains = g.questions.filter((q) => q.kind === "main").length;
+  if (mains > 1 || (mains === 1 && g.questions[g.questions.length - 1].kind !== "main")) return "중심 내용 위치";
   return null;
 }
 
@@ -144,6 +176,8 @@ function toBlank(q: Q, no: number, passage: string): HskBlank {
 
 async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[]) {
   const model = MODELS.report;
+  const variants = HSK_LEVEL_SPEC[level].questionVariants3;
+  const variant = variants?.length ? variants[Math.floor(Math.random() * variants.length)] : "";
   const res = await openai().responses.parse({
     model,
     ...effort(model, "low"),
@@ -151,7 +185,11 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
       { role: "system", content: genSystem(level) },
       {
         role: "user",
-        content: [`주제: ${topic}`, avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : ""]
+        content: [
+          `주제: ${topic}`,
+          variant ? `이번 문항 구성: ${variant}` : "",
+          avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : "",
+        ]
           .filter(Boolean)
           .join("\n"),
       },

@@ -40,7 +40,9 @@ export const qk = {
   /** 연습 하나 (대화 포함) */
   talkSession: (id: string) => ["talk", "session", id] as const,
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
-  hsk: (level: number) => ["hsk", level] as const,
+  /** 독해는 예전 키 그대로, 듣기는 영역을 붙인다 */
+  hsk: (level: number, section: "reading" | "listening" = "reading") =>
+    section === "reading" ? (["hsk", level] as const) : (["hsk", section, level] as const),
   /** HSK 지문 공부하기: 문장별 병음 · 해석 (세트마다) */
   hskStudy: (setId: string) => ["hsk", "study", setId] as const,
   /** 최근 30일 스트레스·평온 요인 분석: 기기 기준 오늘별 */

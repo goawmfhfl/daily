@@ -435,9 +435,14 @@ export type HabitNoteInsightResponse =
 
 /**
  * 문항 유형
+ * 독해
  * - 1부분 빈칸: 실사 호응 / 유의어 구별 / 성어 / 접속어·부사(논리) / 문장(5급 문장 채우기: 빈칸마다 보기 문장 4개)
  * - 2부분: 문장 (6급 문장 고르기) / 순서 (5급 단락 배열: 빈칸 = n번째 자리)
- * - 3부분 독해 이해: 세부 정보 / 태도·심경 추론 / 종합 추론 / 밑줄 친 말의 뜻
+ * - 3부분 독해 이해: 5급 육하원칙 / 특정 세부 사항 / 일치·불일치 / 중심 내용 / 의미 파악,
+ *   6급 세부 정보 / 태도·심경 추론 / 종합 추론 / 밑줄 친 말의 뜻
+ * 듣기
+ * - 1부분 대화: 장소·위치 / 직업·신분·관계 / 행동 / 특정 명사·명사구 / (긴 대화의 둘째 문항) 세부 상황
+ * - 2부분 단문: 육하원칙 / 일치·불일치 / 중심 내용 / 의미 파악
  */
 export type HskBlankKind =
   | "collocation"
@@ -446,16 +451,27 @@ export type HskBlankKind =
   | "connective"
   | "sentence"
   | "order"
+  | "wh"
   | "detail"
+  | "match"
+  | "main"
   | "attitude"
   | "inference"
-  | "meaning";
+  | "meaning"
+  | "place"
+  | "identity"
+  | "action"
+  | "noun";
+
+export type HskSection = "reading" | "listening";
 
 /** 2부분 공용 보기 (6급 문장 A~F · 5급 단락 A~E) */
 export interface HskChoice {
   text: string;
   /** 어느 빈칸의 어떤 단서와 이어지는지, 남는 보기면 왜 어디에도 안 맞는지 (한국어) */
   note: string;
+  /** 5급 단락 배열: 앞뒤 단락과 이어 주는 말 (본문 그대로, 채점 화면에서 칠한다) */
+  keywords?: string[];
 }
 
 export interface HskBlank {
@@ -469,24 +485,56 @@ export interface HskBlank {
   explanation: string;
   /** 보기별 뜻과 맞고 틀린 이유 (한국어, options 와 같은 순서) */
   option_notes: string[];
-  /** 3부분: 문항 줄기 (질문 또는 "对于…，…：" 같은 완성형) */
+  /** 3부분 · 듣기: 문항 줄기 (질문 또는 "对于…，…：" 같은 완성형). 듣기는 음성으로만 듣고 채점 뒤에 보인다 */
   stem?: string;
-  /** 3부분: 정답 근거가 되는 본문 문장 (그대로 인용) */
+  /** 3부분 · 듣기: 정답 근거가 되는 본문(대본) 문장 (그대로 인용) */
   evidence?: string;
+}
+
+/** 듣기 대본의 말하는 사람 */
+export type HskSpeaker = "男" | "女";
+
+export interface HskListenLine {
+  speaker: HskSpeaker;
+  text: string;
+}
+
+/** 듣기 한 묶음: 1부분 대화 하나(짧은 대화 1문항 · 긴 대화 2문항) 또는 2부분 단문 하나(3문항) */
+export interface HskListenGroup {
+  /** 이 묶음이 맡은 문항 번호 */
+  nos: number[];
+  /** 문항이 둘 이상일 때 처음에 읽는 안내 ("第5到6题，请听下面一段对话。"), 아니면 "" */
+  intro: string;
+  lines: HskListenLine[];
+  /** 문장별 해석 (lines 와 같은 순서) */
+  ko: string[];
+  /** 2부분: 글의 종류 (이야기 · 실용문 · 설명문 · 논설문) */
+  genre?: string;
+}
+
+export interface HskListenScript {
+  groups: HskListenGroup[];
+  /** 말하는 사람 → 합성 음성 (旁 = 안내 · 질문을 읽는 사람) */
+  voices: Record<HskSpeaker | "旁", string>;
+  tts_model: string;
 }
 
 export interface HskSetRow {
   id: string;
   user_id: string;
+  /** 독해 · 듣기 (기존 세트는 모두 독해) */
+  section: HskSection;
   level: number;
   part: number;
   topic: string;
   title: string;
-  /** {{1}} … {{n}} 으로 빈칸을 표시한 지문 */
+  /** {{1}} … {{n}} 으로 빈칸을 표시한 지문. 듣기는 대본 전체 ("男：…" 한 줄씩, 묶음 사이는 빈 줄) */
   passage: string;
   blanks: HskBlank[];
   /** 2부분: 빈칸들이 함께 쓰는 보기 6개. 1부분은 null */
   choices: HskChoice[] | null;
+  /** 듣기: 대본과 음성 설정. 독해는 null */
+  script: HskListenScript | null;
   translation_ko: string;
   status: "active" | "reported";
   origin: "pool" | "similar";

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, PenLine, ScanSearch, Shuffle } from "lucide-react";
+import { AudioLines, Check, PenLine, ScanSearch, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -14,13 +14,34 @@ const STEPS = [
   { at: 40, icon: ScanSearch, label: "다른 눈으로 직접 풀어 보며 정답이 하나뿐인지 검수하는 중" },
 ] as const;
 
-export function HskGenerating({ similar, order, onCancel }: { similar: boolean; /** 5급 단락 배열 */ order?: boolean; onCancel: () => void }) {
+/** 듣기: 대본 → 보기 → 검수 → 녹음 (보통 1분~1분 30초) */
+const LISTEN_STEPS = [
+  { at: 0, icon: PenLine, label: "대화와 단문 대본을 쓰는 중" },
+  { at: 18, icon: Shuffle, label: "들은 말로 헷갈리는 보기 4개를 만드는 중" },
+  { at: 36, icon: ScanSearch, label: "다른 눈으로 직접 풀어 보며 정답이 하나뿐인지 검수하는 중" },
+  { at: 45, icon: AudioLines, label: "남녀 목소리로 문장마다 녹음하는 중" },
+] as const;
+
+export function HskGenerating({
+  similar,
+  order,
+  listening,
+  onCancel,
+}: {
+  similar: boolean;
+  /** 5급 단락 배열 */
+  order?: boolean;
+  /** 듣기 (녹음 단계가 더 있다) */
+  listening?: boolean;
+  onCancel: () => void;
+}) {
+  const steps = listening ? LISTEN_STEPS : STEPS;
   const [sec, setSec] = React.useState(0);
   React.useEffect(() => {
     const t = setInterval(() => setSec((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, []);
-  const current = STEPS.reduce((acc, s, i) => (sec >= s.at ? i : acc), 0);
+  const current = steps.reduce((acc, s, i) => (sec >= s.at ? i : acc), 0);
 
   return (
     <Card>
@@ -29,11 +50,11 @@ export function HskGenerating({ similar, order, onCancel }: { similar: boolean; 
           <Spinner className="size-6 text-accent" />
           <p className="mt-4 text-heading font-semibold">{similar ? "비슷한 문제를 만들고 있어요" : "새 세트를 만들고 있어요"}</p>
           <p className="mt-1 text-caption text-muted">
-            준비된 세트가 없어 지금 만들어요. 검수에서 정답이 애매하면 버리고 다시 만들어서 1~2분 걸릴 수 있어요.
+            준비된 세트가 없어 지금 만들어요. 검수에서 정답이 애매하면 버리고 다시 만들어서 {listening ? "녹음까지 1~3분" : "1~2분"} 걸릴 수 있어요.
           </p>
         </div>
         <ol className="mx-auto max-w-sm space-y-3">
-          {STEPS.map((step, i) => {
+          {steps.map((step, i) => {
             const s = order && i === 1 ? { ...step, label: "단락을 나누고 순서를 섞는 중" } : step;
             const done = i < current;
             const on = i === current;

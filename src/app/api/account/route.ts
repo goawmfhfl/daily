@@ -1,4 +1,5 @@
 import { handler, requireUser, json, fail } from "@/lib/api-server";
+import { removeUserAudio } from "@/lib/ai/hsk-audio";
 
 /**
  * DELETE /api/account — 내 기록 데이터 전체 삭제.
@@ -37,5 +38,7 @@ export const DELETE = handler(async () => {
   }
   const paths = (covers ?? []).map((c) => c.cover_path as string);
   if (paths.length) await supabase.storage.from("book-covers").remove(paths);
+  // HSK 듣기 음성
+  await removeUserAudio(supabase, user.id).catch((e) => console.warn(e));
   return json({ ok: true });
 });

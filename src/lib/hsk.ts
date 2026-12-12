@@ -22,9 +22,13 @@ export interface HskLevelSpec {
   /** 세트마다 하나를 골라 주는 글의 종류 (지문이 늘 같은 틀이 되지 않게) */
   genreVariants?: readonly string[];
   part2: HskPart2;
+  /** 2부분 단락 배열: 세트마다 하나를 골라 주는 배열 단서 유형 · 글의 종류 (교재 유형 01 키워드 · 02 문맥) */
+  orderVariants?: readonly string[];
   /** 3부분: 독해 이해 지문 길이와 문항 수 */
   passage3: readonly [number, number];
   questions3: number;
+  /** 3부분: 세트마다 하나를 골라 주는 문항 유형 구성 (5급 교재 유형 01~05) */
+  questionVariants3?: readonly string[];
   /** 급수 기준 (모든 부분의 출제 지시에 붙인다) */
   guide: string;
 }
@@ -58,8 +62,21 @@ export const HSK_LEVEL_SPEC: Record<HskLevel, HskLevelSpec> = {
       "기사 — 조사 결과나 새로운 시도를 전하는 짧은 보도",
     ],
     part2: { format: "order", paragraphs: 5, length: [45, 90] },
+    orderVariants: [
+      "키워드형 · 실용문 — 회사 · 학교 · 아파트 · 도서관 같은 곳의 안내문이나 공지. 환영 · 목적 → 절차 → 준비 → 기한 → 덧붙임처럼 차례로. 단락끼리 같은 말(예: 入职手续 / 报名 / 材料)을 되풀이하거나 앞 단락의 말을 받아 잇는다.",
+      "키워드형 · 설명문 — 한 대상(물건 · 제도 · 현상)을 소개하고 특징 · 쓰임 · 문제점을 차례로. 앞 단락에 나온 말을 这种… / 这些… / 此 / 这一… 로 받아 잇는다.",
+      "문맥형 · 인물 이야기 — 한 사람의 어린 시절 → 성장 → 전환점 → 성취 → 만년처럼 시간 순서. 시간 표현(小时候 / 长大后 / 后来 / 几年后 / 晚年)과 사건의 흐름으로 잇는다.",
+      "문맥형 · 이야기 — 어떤 일이 생기고(원인) → 인물이 대응하고 → 뜻밖의 결과 → 깨달음. 원인 → 결과의 흐름으로 잇는다.",
+      "문맥형 · 설명 · 논설 — 포괄적인 화제 · 주장 → 구체적인 사례 · 근거 두세 가지 → 정리. 포괄 → 구체의 흐름으로 잇는다.",
+    ],
     passage3: [420, 560],
     questions3: 4,
+    questionVariants3: [
+      "wh 1개, detail 1개, match 1개, main 1개 (main 은 마지막)",
+      "wh 1개, match 1개, meaning 1개, main 1개 (main 은 마지막)",
+      "detail 1개, wh 1개, match 1개(不正确 · 没提到 꼴), main 1개 (main 은 마지막)",
+      "wh 2개, meaning 1개, main 1개 (main 은 마지막)",
+    ],
     guide: `
 [급수 기준: HSK 3.0 5급]
 - 새 HSK(HSK 3.0, 국제중문교육 중문수평등급표준과 2025년 새 시험 대강)의 5급, 중등 단계다. 누적 어휘 약 3,600개로 4급(약 2,000개)보다 한 단계 위, 6급보다는 아래.
@@ -114,9 +131,12 @@ export function hskPartMeta(level: number, part: number): HskPartMeta {
   return base;
 }
 
-/** 2부분이 단락 배열(5급)인지 */
-export const isOrderSet = (set: { level: number; part: number }) =>
-  set.part === 2 && isHskLevel(set.level) && HSK_LEVEL_SPEC[set.level].part2.format === "order";
+/** 2부분이 단락 배열(5급 독해)인지 */
+export const isOrderSet = (set: { level: number; part: number; section?: string }) =>
+  (set.section ?? "reading") === "reading" &&
+  set.part === 2 &&
+  isHskLevel(set.level) &&
+  HSK_LEVEL_SPEC[set.level].part2.format === "order";
 
 export const HSK_TOPICS = ["일상", "직장", "과학", "문화", "역사", "사회", "건강", "환경", "경제", "인물"] as const;
 export type HskTopic = (typeof HSK_TOPICS)[number];
@@ -128,10 +148,17 @@ export const HSK_KIND_LABEL = {
   connective: "접속·부사",
   sentence: "문장",
   order: "순서",
-  detail: "세부 정보",
+  wh: "육하원칙",
+  detail: "세부 사항",
+  match: "일치·불일치",
+  main: "중심 내용",
   attitude: "태도 추론",
   inference: "종합 추론",
-  meaning: "뜻 추론",
+  meaning: "의미 파악",
+  place: "장소·위치",
+  identity: "직업·관계",
+  action: "행동",
+  noun: "명사·명사구",
 } as const;
 
 /** 3부분 지문의 밑줄 표시: [[표현]] */
@@ -172,13 +199,21 @@ export interface HskMark {
  * 칠할 곳은 그 글 안의 위치로 (문장별 데이터의 from/to 와 같은 기준).
  * 5급 단락 배열은 바른 순서로 이은 글 전체가 정답이라 칠하지 않는다.
  */
-export function hskStudyText(set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices">): {
+export function hskStudyText(set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices"> & { section?: string }): {
   text: string;
   marks: HskMark[];
 } {
   let text = "";
   const marks: HskMark[] = [];
-  if (set.part === 3) {
+  if (set.section === "listening") {
+    // 듣기: 대본 그대로, 문항 근거만 칠한다
+    text = set.passage;
+    for (const b of set.blanks) {
+      const ev = b.evidence?.trim();
+      const at = ev ? text.indexOf(ev) : -1;
+      if (ev && at >= 0) marks.push({ from: at, to: at + ev.length, kind: "evidence", no: b.no });
+    }
+  } else if (set.part === 3) {
     let last = 0;
     for (const m of set.passage.matchAll(new RegExp(UNDERLINE.source, "g"))) {
       text += set.passage.slice(last, m.index);

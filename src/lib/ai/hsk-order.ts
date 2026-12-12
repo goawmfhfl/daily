@@ -8,14 +8,15 @@ import type { BuiltSet } from "./hsk";
 /*
  * HSK 3.0 5급 독해 2부분 · 단락 배열 (排列顺序)
  * 한 편의 글을 단락 몇 개로 나눠 섞고, 원래 순서대로 맞추게 한다.
- * 저장은 2부분 형식을 그대로 쓴다: choices = 섞인 단락(A~E), blanks = 자리(1~n), answer = 그 자리에 올 단락 번호.
+ * 교재 유형 01(키워드: 되풀이되는 말 · 这/那/此 + 앞 단락의 말) · 02(문맥: 시간 · 원인→결과 · 포괄→구체)를 세트마다 하나 골라 쓴다.
+ * 저장은 2부분 형식을 그대로 쓴다: choices = 섞인 단락(A~E, keywords = 이어 주는 말), blanks = 자리(1~n), answer = 그 자리에 올 단락 번호.
  * 출제 → 형식 검사 → 섞기 → 블라인드 검수(정답 없이 순서를 맞춰 보게) → 하나라도 다르면 새로 쓴다.
  */
 
 const GenSchema = z.object({
   title: z.string(),
   /** 원래 순서대로 */
-  paragraphs: z.array(z.object({ text: z.string(), note: z.string() })),
+  paragraphs: z.array(z.object({ text: z.string(), note: z.string(), keywords: z.array(z.string()) })),
   translation_ko: z.string(),
 });
 type Generated = z.infer<typeof GenSchema>;
@@ -52,22 +53,28 @@ function genSystem(level: HskLevel) {
 ${spec.guide ? `\n${spec.guide}\n` : ""}
 [글]
 - 간체자, 중국 대륙 표준어. 단락 정확히 ${n}개, 단락마다 ${p2.length[0]}~${p2.length[1]}자(문장 2~3개).
-- 이야기 · 설명문 · 기사 · 짧은 논설처럼 처음부터 끝까지 흐름이 하나인 글. 실제 기출 지문을 베끼지 말고 새로 쓴다. 사실 관계가 틀린 내용은 쓰지 않는다.
-- 순서가 하나로만 정해지게, 내용과 단서로 단락을 잇는다:
-  - 첫 단락: 화제를 처음 꺼낸다. 앞 내용을 가리키는 말(这 / 他 / 此外 / 因此 / 后来 …)로 시작하지 않는다.
-  - 중간 단락: 첫 문장이 앞 단락을 받는다 — 가리키는 말(这种做法 / 这个问题 / 那位老人), 접속어(然而 / 于是 / 不过 / 此外 / 后来), 시간 표현(第二天 / 几年后), 앞 단락에 나온 사람 · 사물을 다시 언급.
-  - 마지막 단락: 결과 · 결론 · 소감 (总之 / 可见 / 从此 / 如今 …).
-  - 시간 순서, 원인 → 결과, 문제 → 해결, 사례 → 결론처럼 논리가 분명하게.
+- 처음부터 끝까지 흐름이 하나인 글. 글의 종류와 배열 단서 유형은 사용자가 정해 준 대로. 실제 기출 지문을 베끼지 말고 새로 쓴다. 사실 관계가 틀린 내용은 쓰지 않는다.
+- 순서가 하나로만 정해지게, 아래 두 가지 단서로 단락을 잇는다 (교재 유형 01 · 02):
+  [유형 01 키워드로 순서 배열]
+  - 한 단락에 나온 특정 표현을 다음 단락이 그대로 쓰거나 같은 화제로 받는다 (예: 앞 단락 「准备好相关材料」 → 다음 단락 「准备好所有材料后」).
+  - 대사 这 / 那 / 此 뒤에 앞 단락의 말을 받는다 (这种做法 / 这个问题 / 那位老人 / 此后). 그 말이 대사 없이 처음 나온 단락이 앞이다.
+  [유형 02 문맥으로 순서 배열]
+  - 시간의 흐름: 과거 → 현재 → 미래, 사건이 일어나는 자연스러운 차례 (小时候 → 长大后 → 成为…后 → 晚年).
+  - 원인이 되는 단락 → 결과가 되는 단락.
+  - 포괄적인 내용의 단락 → 구체적인 내용의 단락.
+  - 첫 단락: 화제를 처음 꺼낸다. 앞 내용을 가리키는 말(这 / 他 / 此外 / 另外 / 因此 / 后来 …)로 시작하지 않는다.
+  - 마지막 단락: 결과 · 결론 · 소감 · 덧붙임 (总之 / 可见 / 从此 / 如今 / 另外 …).
   - 어떤 두 단락을 서로 바꿔도 말이 되는 일이 없게 한다. 首先 / 其次 / 最后 같은 번호 표지는 많아야 한 번.
 - paragraphs: 원래 순서대로 정확히 ${n}개. text 는 단락 본문(번호나 기호 없이).
-- note: 한국어 1~2문장. 그 단락이 왜 그 자리인지 — 첫 단락이면 왜 시작인지, 아니면 어떤 단서로 바로 앞 단락과 이어지는지 (단서 표현을 인용).
+- note: 한국어 1~2문장, 교재 해설처럼. 첫 단락이면 무엇을 처음 꺼내서 시작인지, 아니면 바로 앞 단락의 어떤 말을 이 단락의 어떤 말이 받는지 둘 다 「」로 인용한다 (예: "앞 단락의 「准备好相关材料」를 「准备好所有材料后」로 이어받는다."). 단락 기호(A~E)는 쓰지 않는다 (나중에 섞인다). '~다' 평서체.
+- keywords: 이 단락에서 앞뒤 단락과 이어 주는 말 1~3개를 단락 본문에서 글자 그대로 (예: 入职手续 / 准备好所有材料后 / 小时候 / 这种精神). 채점 화면에서 형광펜으로 칠한다.
 - title: 글 제목(중국어, 짧게).
 
 [번역]
 - translation_ko: 올바른 순서로 이은 글 전체의 한국어 번역 (단락 사이는 줄바꿈).
 
 [출력 언어]
-- title, paragraphs.text 만 중국어. note, translation_ko 는 한국어.
+- title, paragraphs.text, keywords 는 중국어. note, translation_ko 는 한국어.
 `.trim();
 }
 
@@ -106,7 +113,15 @@ function arrange(paragraphs: Generated["paragraphs"]): { choices: HskChoice[]; b
     order = o;
     if (o.filter((k, i) => k === i).length <= 1) break;
   }
-  const choices = order.map((k) => ({ text: paragraphs[k].text.trim(), note: paragraphs[k].note.trim() }));
+  const choices = order.map((k) => {
+    const text = paragraphs[k].text.trim();
+    // 본문에 그대로 있는 말만 (칠할 수 있게), 긴 것부터 겹치지 않게
+    const keywords = [...new Set(paragraphs[k].keywords.map((w) => w.trim()).filter((w) => w.length >= 2 && text.includes(w)))]
+      .sort((a, b) => b.length - a.length)
+      .filter((w, i, all) => !all.slice(0, i).some((x) => x.includes(w)))
+      .slice(0, 3);
+    return { text, note: paragraphs[k].note.trim(), keywords };
+  });
   const blanks: HskBlank[] = Array.from({ length: n }, (_, pos) => {
     const idx = order.indexOf(pos);
     return {
@@ -123,6 +138,8 @@ function arrange(paragraphs: Generated["paragraphs"]): { choices: HskChoice[]; b
 
 async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[]) {
   const model = MODELS.report;
+  const variants = HSK_LEVEL_SPEC[level].orderVariants;
+  const variant = variants?.length ? variants[Math.floor(Math.random() * variants.length)] : "";
   const res = await openai().responses.parse({
     model,
     ...effort(model, "low"),
@@ -130,7 +147,11 @@ async function generateOnce(level: HskLevel, topic: string, avoidTitles: string[
       { role: "system", content: genSystem(level) },
       {
         role: "user",
-        content: [`주제: ${topic}`, avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : ""]
+        content: [
+          `주제: ${topic}`,
+          variant ? `이번 글의 종류와 배열 단서: ${variant}` : "",
+          avoidTitles.length ? `최근 출제한 제목과 겹치지 않게: ${avoidTitles.join(" / ")}` : "",
+        ]
           .filter(Boolean)
           .join("\n"),
       },
