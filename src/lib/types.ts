@@ -435,12 +435,13 @@ export type HabitNoteInsightResponse =
 
 /**
  * 문항 유형
- * - 1부분 빈칸: 실사 호응 / 성어 / 접속어·부사(논리)
+ * - 1부분 빈칸: 실사 호응 / 유의어 구별 / 성어 / 접속어·부사(논리) / 문장(5급 문장 채우기: 빈칸마다 보기 문장 4개)
  * - 2부분: 문장 (6급 문장 고르기) / 순서 (5급 단락 배열: 빈칸 = n번째 자리)
  * - 3부분 독해 이해: 세부 정보 / 태도·심경 추론 / 종합 추론 / 밑줄 친 말의 뜻
  */
 export type HskBlankKind =
   | "collocation"
+  | "synonym"
   | "idiom"
   | "connective"
   | "sentence"

@@ -11,8 +11,16 @@ export interface HskLevelSpec {
   /** 1부분: 단어 빈칸 */
   passage: readonly [number, number];
   blanks: number;
-  /** 1부분 빈칸 유형 구성 (출제 지시) */
+  /** 1부분 빈칸 가운데 문장 채우기(보기가 구절·문장) 수. 5급 1 · 6급 0 */
+  sentenceBlanks: number;
+  /** 1부분 어휘 빈칸 유형 구성 (출제 지시) */
   kindMix: string;
+  /** 세트마다 하나를 골라 주는 어휘 빈칸 구성 (유형이 한쪽으로 쏠리지 않게) */
+  kindVariants?: readonly string[];
+  /** 세트마다 하나를 골라 주는 접속어 빈칸의 논리 관계 (정답이 늘 같은 말이 되지 않게) */
+  connectiveVariants?: readonly string[];
+  /** 세트마다 하나를 골라 주는 글의 종류 (지문이 늘 같은 틀이 되지 않게) */
+  genreVariants?: readonly string[];
   part2: HskPart2;
   /** 3부분: 독해 이해 지문 길이와 문항 수 */
   passage3: readonly [number, number];
@@ -29,7 +37,26 @@ export const HSK_LEVEL_SPEC: Record<HskLevel, HskLevelSpec> = {
     label: "5급",
     passage: [260, 380],
     blanks: 4,
-    kindMix: "최소 collocation 2개, connective 1개. idiom 은 0~1개, 쓰더라도 5급에서 흔히 쓰는 쉬운 4자 표현만 (예: 一模一样 / 不知不觉 / 自言自语).",
+    sentenceBlanks: 1,
+    kindMix: "어휘 빈칸 3개는 collocation 1~2개, connective 1개, synonym 0~1개로 섞는다. idiom 은 쓰지 않는다.",
+    kindVariants: ["collocation 1개, synonym 1개, connective 1개", "collocation 2개, connective 1개"],
+    connectiveVariants: [
+      "양보 (即使…也 / 哪怕…也)",
+      "조건 (只要…就 / 只有…才 / 无论…都)",
+      "전환 (虽然…但是 / 尽管…还是 / 却 / 然而)",
+      "인과 (由于…因此 / 既然…就 / 于是)",
+      "점층 (不仅…而且 / 甚至 / 何况)",
+      "선택·비교 (与其…不如 / 宁可…也不)",
+      "어기 부사 (居然 / 果然 / 毕竟 / 难怪 / 反而)",
+    ],
+    genreVariants: [
+      "이야기 — 한 인물이 겪은 일과 그 뒤의 변화",
+      "설명문 — 어떤 현상이나 원리를 차례로 풀어 설명",
+      "논설 — 하나의 주장과 그 근거, 반론에 대한 답",
+      "수필 — 글쓴이의 경험과 깨달음 (1인칭)",
+      "소개 — 어느 지역의 풍습 · 물건 · 제도의 유래와 특징",
+      "기사 — 조사 결과나 새로운 시도를 전하는 짧은 보도",
+    ],
     part2: { format: "order", paragraphs: 5, length: [45, 90] },
     passage3: [420, 560],
     questions3: 4,
@@ -48,6 +75,7 @@ export const HSK_LEVEL_SPEC: Record<HskLevel, HskLevelSpec> = {
     label: "6급",
     passage: [350, 500],
     blanks: 5,
+    sentenceBlanks: 0,
     kindMix: "최소 collocation 2개, idiom 1개, connective 1개.",
     part2: { format: "sentence", blanks: 5, passage: [220, 360] },
     passage3: [600, 800],
@@ -80,7 +108,7 @@ export interface HskPartMeta {
 export function hskPartMeta(level: number, part: number): HskPartMeta {
   const base: HskPartMeta = HSK_PARTS[part as HskPart] ?? { label: `${part}부분`, short: `${part}부분`, desc: "", unit: "문항" };
   if (level !== 5) return base;
-  if (part === 1) return { ...base, desc: "지문 속 빈칸 4개에 알맞은 단어를 보기 4개 중에서" };
+  if (part === 1) return { ...base, desc: "지문 속 빈칸 4개(단어 3 · 문장 1)에 알맞은 것을 보기 4개 중에서", unit: "빈칸" };
   if (part === 2) return { label: "단락 배열", short: "2부분", desc: "순서가 섞인 단락 5개(A~E)를 글의 흐름에 맞게 차례대로", unit: "자리" };
   if (part === 3) return { ...base, desc: "500자 안팎의 지문을 읽고 4문항을 보기 A~D 중에서" };
   return base;
@@ -95,6 +123,7 @@ export type HskTopic = (typeof HSK_TOPICS)[number];
 
 export const HSK_KIND_LABEL = {
   collocation: "호응",
+  synonym: "유의어",
   idiom: "성어",
   connective: "접속·부사",
   sentence: "문장",

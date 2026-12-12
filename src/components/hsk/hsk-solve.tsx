@@ -175,7 +175,7 @@ export function HskSolve({
                   no={no}
                   word={f ? optionText(b, f.idx) : undefined}
                   letter={isSentence && f ? OPTION_LETTERS[f.idx] : undefined}
-                  wide={isSentence}
+                  wide={isSentence || b.kind === "sentence"}
                   tone={f?.tone === "given" ? "given" : active === no ? "active" : f ? "picked" : "empty"}
                   onClick={() => focusBlank(no)}
                 />
@@ -222,7 +222,8 @@ export function HskSolve({
               </span>
               {picked[b.no] !== undefined && <Check className="size-3.5 text-accent" />}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* 5급 문장 채우기는 보기가 구절이라 한 줄에 하나씩 */}
+            <div className={cn("grid gap-2", b.kind === "sentence" ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-4")}>
               {b.options.map((o, i) => {
                 const on = picked[b.no] === i;
                 return (
@@ -235,7 +236,8 @@ export function HskSolve({
                     }}
                     aria-pressed={on}
                     className={cn(
-                      "flex h-11 items-center gap-2 rounded-lg border px-3 text-left transition-colors",
+                      "flex items-center gap-2 rounded-lg border px-3 text-left transition-colors",
+                      b.kind === "sentence" ? "min-h-11 py-2.5" : "h-11",
                       on
                         ? "border-transparent bg-primary text-primary-foreground"
                         : "border-border bg-surface hover:border-border-strong hover:bg-surface-2",
@@ -299,7 +301,9 @@ export function HskResult({
   const isOrder = isOrderSet(set);
   const choices = set.choices ?? [];
   const text = (b: HskBlank, i: number) => (isSentence ? (choices[i]?.text ?? "") : b.options[i]);
-  const letter = (i: number) => (isSentence ? OPTION_LETTERS[i] : undefined);
+  /** 보기가 문장이면(2부분 · 5급 문장 채우기) 빈칸을 넓히고 A~D 기호를 붙인다 */
+  const long = (b: HskBlank) => isSentence || b.kind === "sentence";
+  const letter = (b: HskBlank, i: number) => (long(b) ? OPTION_LETTERS[i] : undefined);
   /** 2부분: 어느 빈칸에도 쓰이지 않는 보기 */
   const leftover = isSentence ? choices.findIndex((_, i) => !set.blanks.some((b) => b.answer === i)) : -1;
 
@@ -337,14 +341,14 @@ export function HskResult({
             render={(no) => {
               const b = set.blanks.find((x) => x.no === no)!;
               const g = graded.find((x) => x.no === no);
-              if (!g) return <BlankChip no={no} word={text(b, b.answer)} letter={letter(b.answer)} wide={isSentence} tone="given" />;
-              if (g.correct) return <BlankChip no={no} word={text(b, b.answer)} letter={letter(b.answer)} wide={isSentence} tone="right" />;
-              // 2부분은 문장이 길어 내 답은 기호만, 정답은 문장으로
+              if (!g) return <BlankChip no={no} word={text(b, b.answer)} letter={letter(b, b.answer)} wide={long(b)} tone="given" />;
+              if (g.correct) return <BlankChip no={no} word={text(b, b.answer)} letter={letter(b, b.answer)} wide={long(b)} tone="right" />;
+              // 보기가 문장이면 길어서 내 답은 기호만, 정답은 문장으로
               return (
                 <span className="inline">
-                  <BlankChip no={no} word={isSentence ? OPTION_LETTERS[g.selected] : text(b, g.selected)} tone="wrong" />
+                  <BlankChip no={no} word={long(b) ? OPTION_LETTERS[g.selected] : text(b, g.selected)} tone="wrong" />
                   <span lang="zh-CN" className="font-semibold text-success">
-                    {isSentence && <span className="mr-1 text-[0.75rem] font-bold">{OPTION_LETTERS[b.answer]}</span>}
+                    {long(b) && <span className="mr-1 text-[0.75rem] font-bold">{OPTION_LETTERS[b.answer]}</span>}
                     {text(b, b.answer)}
                   </span>
                 </span>

@@ -141,7 +141,7 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
         level: set.level,
         part: set.part,
         topic: set.topic,
-        ...(set.part === 1 ? { focus_words: words } : { similar: true }),
+        ...(set.part === 1 && words.length ? { focus_words: words } : { similar: true }),
         serve: true,
       });
       if (ticket !== waiting.current) return void returnHskToPool(fresh.id).then(() => summary.refetch());
@@ -206,7 +206,13 @@ export function HskPanel({ aiAvailable }: { aiAvailable: boolean }) {
           onSimilar={(w) =>
             similar(
               w.set,
-              w.set.part === 1 ? w.items.map((i) => w.set.blanks.find((b) => b.no === i.blank_no)!.options[i.answer]) : [],
+              // 1부분: 틀린 어휘 빈칸의 정답 단어 (문장 채우기 보기는 단어가 아니라 뺀다)
+              w.set.part === 1
+                ? w.items.flatMap((i) => {
+                    const b = w.set.blanks.find((x) => x.no === i.blank_no)!;
+                    return b.kind === "sentence" ? [] : [b.options[i.answer]];
+                  })
+                : [],
             )
           }
           onOpenRecent={(a) =>
@@ -478,10 +484,11 @@ function WrongCard({
       <div className="mt-2 flex flex-wrap gap-1.5">
         {g.items.map((w) => {
           const b = g.set.blanks.find((x) => x.no === w.blank_no)!;
-          // 2부분은 보기 문장이 길어 글자 대신 A~F 와 정답 문장 앞부분
-          // 1부분은 단어 그대로, 2·3부분은 보기가 길어 A~F 와 정답 문장(문항) 앞부분
-          const choice = (i: number) => (g.set.part === 1 ? b.options[i] : OPTION_LETTERS[i]);
-          const snippet = g.set.part === 2 ? g.set.choices?.[w.answer]?.text : g.set.part === 3 ? b.stem : null;
+          // 1부분 어휘는 단어 그대로. 문장(5급 문장 채우기 · 2부분)과 3부분은 보기가 길어 A~F 와 정답 문장(문항) 앞부분
+          const word = g.set.part === 1 && b.kind !== "sentence";
+          const choice = (i: number) => (word ? b.options[i] : OPTION_LETTERS[i]);
+          const snippet =
+            g.set.part === 1 ? (word ? null : b.options[w.answer]) : g.set.part === 2 ? g.set.choices?.[w.answer]?.text : b.stem;
           return (
             <span key={w.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-caption">
               <span className="font-bold tabular text-subtle">{w.blank_no}{isOrderSet(g.set) && "번째"}</span>
