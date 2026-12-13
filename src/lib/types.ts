@@ -463,7 +463,7 @@ export type HskBlankKind =
   | "action"
   | "noun";
 
-export type HskSection = "reading" | "listening";
+export type HskSection = "reading" | "listening" | "writing";
 
 /** 2부분 공용 보기 (6급 문장 A~F · 5급 단락 A~E) */
 export interface HskChoice {
@@ -519,6 +519,107 @@ export interface HskListenScript {
   tts_model: string;
 }
 
+/* ───────── HSK 쓰기 ───────── */
+
+/** 쓰기 유형 (교재): 1부분 목표 · 선의 / 뜻밖의 문제, 2부분 경험 · 인물 / 견해 */
+export type HskWritingType = "goal" | "trouble" | "experience" | "opinion";
+
+/** 활용 표현 (교재 STEP 1) */
+export interface HskWritingExpr {
+  zh: string;
+  pinyin: string;
+  ko: string;
+}
+
+/** 어휘 */
+export interface HskWritingWord {
+  hanzi: string;
+  pinyin: string;
+  /** 품사 한 글자 (명 · 동 · 형 · 부 …) */
+  pos: string;
+  ko: string;
+}
+
+/** 아웃라인 한 칸 (교재 STEP 2): 그림 1~4 또는 도입 · 전개 · 마무리 */
+export interface HskWritingStep {
+  label: string;
+  /** 이 칸에 쓸 내용 (한국어, 활용 표현을 괄호로) */
+  ko: string;
+  /** 모범답안의 이 부분 (이어 붙이면 모범답안 전체) */
+  zh: string;
+}
+
+/** 빠짐없이 써야 할 것: 그림 네 장 (1부분) · 제시문이 요구한 것 (2부분). 채점의 내용 기준 */
+export interface HskWritingPoint {
+  label: string;
+  ko: string;
+}
+
+export interface HskWritingTask {
+  kind: "picture" | "topic";
+  type: HskWritingType;
+  /** 중국어 제시문 (passage 와 같다) */
+  prompt: string;
+  prompt_ko: string;
+  /** 不少于 N 字 */
+  min_chars: number;
+  points: HskWritingPoint[];
+  /** 1부분: 네 칸 그림 한 장 (Storage hsk-images) */
+  image: { path: string; model: string; checked: boolean } | null;
+  expressions: HskWritingExpr[];
+  outline: HskWritingStep[];
+  model_answer: string;
+  model_answer_ko: string;
+  words: HskWritingWord[];
+  /** 목록에서 알아볼 한 구절 (한국어) */
+  gist_ko: string;
+  /** 2부분: 모범답안이 고른 소재 (교재 STEP 1 '소재 정하기') */
+  subject_ko?: string;
+}
+
+/** 고친 곳 하나: original 은 내 글에 그대로 있는 말 */
+export interface HskEssayCorrection {
+  original: string;
+  corrected: string;
+  kind: "grammar" | "word" | "expression" | "punctuation" | "typo";
+  reason_ko: string;
+}
+
+export interface HskEssayGrading {
+  /** 내용 40 · 구성 20 · 어휘 · 문법 30 · 분량 10 */
+  scores: { content: number; structure: number; language: number; length: number };
+  comments: { content: string; structure: string; language: string };
+  summary_ko: string;
+  /** points 와 같은 순서: 빠짐없이 썼는지 */
+  points: Array<{ label: string; status: "full" | "partial" | "missing"; note_ko: string }>;
+  corrections: HskEssayCorrection[];
+  good: Array<{ quote: string; note_ko: string }>;
+  /** 내 글을 최소한으로 고친 교정본 */
+  revised: string;
+}
+
+export interface HskEssayRow {
+  id: string;
+  set_id: string;
+  mode: "first" | "retry";
+  body: string;
+  chars: number;
+  duration_sec: number | null;
+  used_hint: boolean;
+  score: number;
+  grading: HskEssayGrading;
+  model: string | null;
+  created_at: string;
+}
+
+export type HskEssayWithSet = HskEssayRow & { hsk_sets: HskSetRow };
+
+export interface HskWritingSummary {
+  pools: Record<string, number>;
+  stats: { essays: number; average: number | null; best: number | null };
+  recent: HskEssayWithSet[];
+}
+
 export interface HskSetRow {
   id: string;
   user_id: string;
@@ -535,6 +636,8 @@ export interface HskSetRow {
   choices: HskChoice[] | null;
   /** 듣기: 대본과 음성 설정. 독해는 null */
   script: HskListenScript | null;
+  /** 쓰기: 제시문 · 그림 · 모범답안. 그 밖은 null */
+  writing?: HskWritingTask | null;
   translation_ko: string;
   status: "active" | "reported";
   origin: "pool" | "similar";

@@ -2,11 +2,12 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { openai, MODELS, reasoning, type ReasoningEffort } from "@/lib/openai";
 import { HSK_LEVEL_SPEC, HSK_TOPICS, type HskLevel, type HskPart } from "@/lib/hsk";
-import type { HskBlank, HskChoice, HskListenScript, HskSection } from "@/lib/types";
+import type { HskBlank, HskChoice, HskListenScript, HskSection, HskWritingTask } from "@/lib/types";
 import { buildSentenceSet } from "./hsk-sentence";
 import { buildReadingSet } from "./hsk-reading";
 import { buildOrderSet } from "./hsk-order";
 import { buildListeningSet } from "./hsk-listening";
+import { buildWritingSet } from "./hsk-writing";
 
 /* ───────── 출제 ───────── */
 
@@ -151,6 +152,10 @@ export interface BuiltSet {
   choices: HskChoice[] | null;
   /** 듣기 대본 */
   script?: HskListenScript | null;
+  /** 쓰기 문제 (제시문 · 모범답안 …) */
+  writing?: HskWritingTask | null;
+  /** 쓰기 1부분 그림 (저장 전, DB 에는 넣지 않는다) */
+  image?: Buffer;
   verify: { attempts: number; result: VerifyResult["blanks"] };
   model: string;
 }
@@ -356,6 +361,7 @@ export async function buildHskSet(opts: {
   focusWords?: string[];
   avoidRecent?: string[];
 }): Promise<BuiltSet> {
+  if (opts.section === "writing") return buildWritingSet(opts);
   if (opts.section === "listening") return buildListeningSet(opts);
   if (opts.part === 3) return buildReadingSet(opts);
   if (opts.part === 2) {

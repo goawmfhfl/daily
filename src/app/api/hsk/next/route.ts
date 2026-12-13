@@ -3,7 +3,7 @@ import { handler, requireUser, json, fail } from "@/lib/api-server";
 import type { HskSetRow } from "@/lib/types";
 
 const Body = z.object({
-  section: z.enum(["reading", "listening"]).default("reading"),
+  section: z.enum(["reading", "listening", "writing"]).default("reading"),
   level: z.number().int().min(1).max(9),
   part: z.number().int().min(1).max(4).default(1),
   topic: z.string().max(20).nullable().optional(),

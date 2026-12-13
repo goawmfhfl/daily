@@ -32,6 +32,8 @@ import type {
   HskStudyRow,
   EntryFolderRow,
   HskSummary,
+  HskEssayRow,
+  HskWritingSummary,
   ZhTranslationRow,
   ZhVocabRow,
   BookNoteRow,
@@ -105,6 +107,7 @@ export const fetchers = {
   zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
   hsk: (level: number, section: HskSection = "reading") =>
     api<HskSummary>(`/api/hsk?level=${level}${section === "reading" ? "" : `&section=${section}`}`),
+  hskWriting: (level: number) => api<HskWritingSummary>(`/api/hsk/writing?level=${level}`),
   talk: () => api<{ sessions: TalkSessionSummary[] }>("/api/talk").then((r) => r.sessions),
   talkSession: (id: string) => api<{ session: TalkSessionRow }>(`/api/talk/${id}`).then((r) => r.session),
   books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
@@ -361,6 +364,8 @@ export function useGeneratePeriodInsight() {
 export const HSK_LEVEL = 6;
 /** HSK 듣기는 5급만 연다 */
 export const HSK_LISTEN_LEVEL = 5;
+/** 쓰기는 5급(HSK 3.0)부터 연다 */
+export const HSK_WRITE_LEVEL = 5;
 
 /**
  * 메뉴·탭에 마우스를 올리거나 터치하는 순간 그 화면에 필요한 데이터만 미리 받는다.
@@ -411,6 +416,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
   } else if (under("/chinese/hsk")) {
     // HSK 독해 · 듣기 (영역별 요약)
     if (under("/chinese/hsk/listening")) p(qk.hsk(HSK_LISTEN_LEVEL, "listening"), () => fetchers.hsk(HSK_LISTEN_LEVEL, "listening"));
+    else if (under("/chinese/hsk/writing")) p(qk.hsk(HSK_WRITE_LEVEL, "writing"), () => fetchers.hskWriting(HSK_WRITE_LEVEL));
     else p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
@@ -1392,6 +1398,29 @@ export function useSubmitHsk() {
         body: { set_id: body.set_id, mode: body.mode, selected: body.selected, duration_sec: body.duration_sec, today: todayKey() },
       }),
     onSuccess: (_r, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section) }),
+  });
+}
+
+/* ───────── HSK 쓰기 ───────── */
+
+/** 쓰기 탭 첫 화면 (풀 · 점수 · 최근 글). 풀 채우기 · 꺼내기 훅은 독해와 같은 것을 section "writing" 으로 쓴다 */
+export function useHskWritingSummary(level: number) {
+  return useQuery({
+    queryKey: qk.hsk(level, "writing"),
+    queryFn: () => fetchers.hskWriting(level),
+  });
+}
+
+/** 글 제출 → AI 채점 (15~30초) → 저장 */
+export function useSubmitEssay() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { set_id: string; mode: "first" | "retry"; body: string; duration_sec?: number; used_hint: boolean; level: number }) =>
+      api<{ essay: HskEssayRow }>("/api/hsk/essays", {
+        method: "POST",
+        body: { set_id: body.set_id, mode: body.mode, body: body.body, duration_sec: body.duration_sec, used_hint: body.used_hint },
+      }).then((r) => r.essay),
+    onSuccess: (_r, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, "writing") }),
   });
 }
 

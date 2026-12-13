@@ -172,13 +172,15 @@ function pickRaw(hanzi: string, out: ChunkOut, i: number): ChunkOut[number] | un
 }
 
 export async function buildHskStudy(
-  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices" | "translation_ko">,
+  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices" | "translation_ko" | "section" | "writing">,
 ): Promise<{ sentences: HskStudySentence[]; model: string }> {
   const { text } = hskStudyText(set);
   const units = splitHskSentences(text);
   const groups = chunk(units);
   const model = MODELS.fast;
-  const results = await Promise.all(groups.map((g) => studyChunkChecked(model, text, set.translation_ko, g)));
+  // 쓰기는 모범답안을 풀므로 참고 번역도 모범답안의 번역 (translation_ko 는 제시문 해석)
+  const reference = set.section === "writing" ? (set.writing?.model_answer_ko ?? "") : set.translation_ko;
+  const results = await Promise.all(groups.map((g) => studyChunkChecked(model, text, reference, g)));
 
   const sentences = groups.flatMap((g, gi) =>
     g.map((u, i): HskStudySentence => {

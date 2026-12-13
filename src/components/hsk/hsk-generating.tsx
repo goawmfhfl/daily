@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AudioLines, Check, PenLine, ScanSearch, Shuffle } from "lucide-react";
+import { AudioLines, Check, ImageIcon, ListTree, PenLine, ScanSearch, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -22,10 +22,24 @@ const LISTEN_STEPS = [
   { at: 45, icon: AudioLines, label: "남녀 목소리로 문장마다 녹음하는 중" },
 ] as const;
 
+/** 쓰기 1부분: 이야기 · 모범답안 → 네 칸 그림 → 그림 확인 (보통 40초~1분) */
+const PICTURE_STEPS = [
+  { at: 0, icon: PenLine, label: "네 장면의 이야기와 모범답안을 쓰는 중" },
+  { at: 22, icon: ImageIcon, label: "네 칸 그림을 그리는 중" },
+  { at: 36, icon: ScanSearch, label: "그림만 보고도 이야기가 보이는지 확인하는 중" },
+] as const;
+
+/** 쓰기 2부분: 제시문 → 아웃라인 · 모범답안 (보통 20초 안팎) */
+const TOPIC_STEPS = [
+  { at: 0, icon: PenLine, label: "제시문을 쓰는 중" },
+  { at: 8, icon: ListTree, label: "도입 · 전개 · 마무리 모범답안과 활용 표현을 쓰는 중" },
+] as const;
+
 export function HskGenerating({
   similar,
   order,
   listening,
+  writing,
   onCancel,
 }: {
   similar: boolean;
@@ -33,9 +47,11 @@ export function HskGenerating({
   order?: boolean;
   /** 듣기 (녹음 단계가 더 있다) */
   listening?: boolean;
+  /** 쓰기: 그림 보고 글쓰기(그림 단계가 있다) · 주제 글쓰기 */
+  writing?: "picture" | "topic";
   onCancel: () => void;
 }) {
-  const steps = listening ? LISTEN_STEPS : STEPS;
+  const steps = writing === "picture" ? PICTURE_STEPS : writing === "topic" ? TOPIC_STEPS : listening ? LISTEN_STEPS : STEPS;
   const [sec, setSec] = React.useState(0);
   React.useEffect(() => {
     const t = setInterval(() => setSec((s) => s + 1), 1000);
@@ -48,9 +64,13 @@ export function HskGenerating({
       <CardBody className="space-y-6 py-10">
         <div className="flex flex-col items-center text-center">
           <Spinner className="size-6 text-accent" />
-          <p className="mt-4 text-heading font-semibold">{similar ? "비슷한 문제를 만들고 있어요" : "새 세트를 만들고 있어요"}</p>
+          <p className="mt-4 text-heading font-semibold">
+            {similar ? "비슷한 문제를 만들고 있어요" : writing ? "새 문제를 만들고 있어요" : "새 세트를 만들고 있어요"}
+          </p>
           <p className="mt-1 text-caption text-muted">
-            준비된 세트가 없어 지금 만들어요. 검수에서 정답이 애매하면 버리고 다시 만들어서 {listening ? "녹음까지 1~3분" : "1~2분"} 걸릴 수 있어요.
+            {writing
+              ? `준비된 문제가 없어 지금 만들어요. ${writing === "picture" ? "그림이 이야기와 다르면 다시 그려서 1~2분" : "30초 안팎"} 걸려요.`
+              : `준비된 세트가 없어 지금 만들어요. 검수에서 정답이 애매하면 버리고 다시 만들어서 ${listening ? "녹음까지 1~3분" : "1~2분"} 걸릴 수 있어요.`}
           </p>
         </div>
         <ol className="mx-auto max-w-sm space-y-3">
@@ -80,7 +100,9 @@ export function HskGenerating({
             기다리지 않고 돌아가기
           </Button>
         </div>
-        <p className="-mt-4 text-center text-micro text-subtle">돌아가도 만들던 세트는 완성되면 준비된 세트에 들어가요.</p>
+        <p className="-mt-4 text-center text-micro text-subtle">
+          돌아가도 만들던 {writing ? "문제는 완성되면 준비된 문제에" : "세트는 완성되면 준비된 세트에"} 들어가요.
+        </p>
       </CardBody>
     </Card>
   );

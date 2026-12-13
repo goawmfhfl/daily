@@ -83,14 +83,16 @@ const SECTION = {
     unitWord: "문항",
   },
 } as const;
-type SectionConf = (typeof SECTION)[HskSection];
+/** 객관식 영역 (쓰기는 hsk-writing.tsx 가 따로 맡는다) */
+type ChoiceSection = Exclude<HskSection, "writing">;
+type SectionConf = (typeof SECTION)[ChoiceSection];
 
 /** 부분 이름 · 설명 (영역에 따라) */
 const partMeta = (section: HskSection, level: number, part: number) =>
   section === "listening" ? hskListenPartMeta(part) : hskPartMeta(level, part);
 
 /** 중국어 페이지 · 독해 / 듣기 탭 */
-export function HskPanel({ aiAvailable, section = "reading" }: { aiAvailable: boolean; section?: HskSection }) {
+export function HskPanel({ aiAvailable, section = "reading" }: { aiAvailable: boolean; section?: ChoiceSection }) {
   const conf = SECTION[section];
   const listening = section === "listening";
   const toast = useToast();

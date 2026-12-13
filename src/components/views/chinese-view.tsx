@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { PhraseCard } from "@/components/chinese/phrase-card";
 import { VocabPanel } from "@/components/chinese/vocab-panel";
 import { HskPanel } from "@/components/hsk/hsk-panel";
+import { HskWritingPanel } from "@/components/hsk/hsk-writing";
 import type { ZhView } from "@/components/chinese/zh-study";
 import type { ZhPhraseWithTranslations } from "@/lib/types";
 
@@ -131,6 +132,12 @@ export function ZhReadingView() {
 export function ZhListeningView() {
   const me = useMe();
   return <HskPanel key="listening" section="listening" aiAvailable={me.data?.aiAvailable ?? true} />;
+}
+
+/** HSK 쓰기 */
+export function ZhWritingView() {
+  const me = useMe();
+  return <HskWritingPanel aiAvailable={me.data?.aiAvailable ?? true} />;
 }
 
 function TranslatePanel({

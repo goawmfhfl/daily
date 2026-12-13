@@ -223,12 +223,18 @@ export interface HskMark {
  * 칠할 곳은 그 글 안의 위치로 (문장별 데이터의 from/to 와 같은 기준).
  * 5급 단락 배열은 바른 순서로 이은 글 전체가 정답이라 칠하지 않는다.
  */
-export function hskStudyText(set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices"> & { section?: string }): {
+export function hskStudyText(
+  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices"> & { section?: string; writing?: HskSetRow["writing"] },
+): {
   text: string;
   marks: HskMark[];
 } {
   let text = "";
   const marks: HskMark[] = [];
+  if (set.section === "writing") {
+    // 쓰기: 모범답안을 문장마다 공부한다 (칠할 곳은 없다)
+    return { text: set.writing?.model_answer ?? "", marks };
+  }
   if (set.section === "listening") {
     // 듣기: 대본 그대로, 문항 근거만 칠한다
     text = set.passage;
