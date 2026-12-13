@@ -10,11 +10,11 @@ import {
   LayoutDashboard,
   Library,
   ListFilter,
-  MessageSquareQuote,
   MessagesSquare,
   NotebookPen,
   PenLine,
   Quote,
+  Repeat,
   type LucideIcon,
 } from "lucide-react";
 import { HSK_HOME, HSK_SECTION_PATHS } from "@/lib/hsk-sections";
@@ -55,7 +55,7 @@ export const SPACES: Space[] = [
     tabs: [
       { href: "/", label: "쓰기", icon: PenLine },
       { href: "/dashboard", label: "대시보드", icon: LayoutDashboard },
-      { href: "/notes", label: "활동 메모", icon: MessageSquareQuote },
+      { href: "/habits", label: "지속 활동", icon: Repeat },
       { href: "/reports", label: "리포트", icon: FileText },
       { href: "/entries", label: "기록 목록", icon: ListFilter },
     ],

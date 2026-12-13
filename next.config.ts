@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
       // 타임라인 탭을 대시보드 안으로 합쳤다 (검색어 p·s·e·f 는 그대로 넘어간다)
       { source: "/timeline", destination: "/dashboard", permanent: false },
       { source: "/timeline/factors/:id", destination: "/dashboard/factors/:id", permanent: false },
+      // 활동 메모 탭을 지속 활동 탭으로 넓혔다 (?habit= 는 그대로 넘어간다)
+      { source: "/notes", destination: "/habits", permanent: false },
     ];
   },
   turbopack: {

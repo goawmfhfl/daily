@@ -432,14 +432,13 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.me, fetchers.me);
   } else if (under("/dashboard")) {
     p(qk.entries, fetchers.entries);
-    p(qk.habits, fetchers.habits);
-    p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
     p(qk.reports, fetchers.reports);
     p(qk.guidelines, fetchers.guidelines);
     p(qk.entryFactors, fetchers.entryFactors);
-  } else if (under("/notes")) {
+  } else if (under("/habits")) {
     p(qk.habitNotes, fetchers.habitNotes);
     p(qk.habits, fetchers.habits);
+    p(qk.entries, fetchers.entries);
   } else if (under("/reports")) {
     p(qk.entries, fetchers.entries);
     p(qk.reports, fetchers.reports);

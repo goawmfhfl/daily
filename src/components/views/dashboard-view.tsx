@@ -3,11 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { subDays, parseISO } from "date-fns";
-import { Flame, CalendarDays, Layers, ArrowRight, FileText } from "lucide-react";
-import { computeStreak, todayKey, formatDateTimeKo, habitDaysBetween } from "@/lib/utils";
-import { habitTally, isCountHabit, periodBounds, periodProgress, scheduleLabel } from "@/lib/habit-goal";
-import type { EntryWithTags, HabitCheckRow, HabitRow, ReportRow } from "@/lib/types";
-import { checksWindow, useEntries, useHabits, useHabitChecksRange, useReports, useToday } from "@/lib/query/hooks";
+import { Flame, CalendarDays, Layers, ArrowRight, FileText, Repeat } from "lucide-react";
+import { computeStreak, todayKey, formatDateTimeKo } from "@/lib/utils";
+import type { EntryWithTags, ReportRow } from "@/lib/types";
+import { useEntries, useReports, useToday } from "@/lib/query/hooks";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,7 +15,6 @@ import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { EmotionFlowChart, type DayPoint } from "@/components/charts/emotion-flow";
-import { MeterList } from "@/components/charts/meter-list";
 import { TimelineSection } from "@/components/timeline/timeline-section";
 import { GuidelinesCard } from "@/components/guidelines/guidelines-card";
 
@@ -25,58 +23,23 @@ const FLOW_DAYS = 14;
 export function DashboardView() {
   const today = useToday();
   const entries = useEntries();
-  const habits = useHabits();
-  // 최근 30일. 횟수 활동이 있으면 그 이번 주·달·해 첫날부터 (기간 횟수를 세려고)
-  const range = React.useMemo(() => {
-    if (!today || !habits.data) return null;
-    let from = checksWindow(today).from;
-    for (const h of habits.data) {
-      if (!isCountHabit(h)) continue;
-      const start = periodBounds(h.period, today).start;
-      if (start < from) from = start;
-    }
-    return { from, to: today };
-  }, [today, habits.data]);
-  const checks = useHabitChecksRange(range);
   const reports = useReports();
 
-  const queries = [entries, habits, checks, reports];
+  const queries = [entries, reports];
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => queries.forEach((q) => q.isError && q.refetch())} />;
-  if (!today || !entries.data || !habits.data || !checks.data || !reports.data) return <PageSkeleton />;
+  if (!today || !entries.data || !reports.data) return <PageSkeleton />;
 
-  return (
-    <Dashboard
-      today={today}
-      entries={entries.data}
-      habits={habits.data}
-      checks={checks.data}
-      reports={reports.data}
-    />
-  );
+  return <Dashboard today={today} entries={entries.data} reports={reports.data} />;
 }
 
-function Dashboard({
-  today,
-  entries,
-  habits: allHabits,
-  checks,
-  reports,
-}: {
-  today: string;
-  entries: EntryWithTags[];
-  habits: HabitRow[];
-  /** 최근 30일 (횟수 활동이 있으면 그 기간 첫날부터) */
-  checks: HabitCheckRow[];
-  reports: ReportRow[];
-}) {
+function Dashboard({ today, entries, reports }: { today: string; entries: EntryWithTags[]; reports: ReportRow[] }) {
   const from30 = todayKey(subDays(parseISO(today), 29));
   const from7 = todayKey(subDays(parseISO(today), 6));
 
   // 전체 기록 캐시에서 파생 (추가 요청 없음)
   const dates = entries.map((e) => e.entry_date);
   const recent30 = entries.filter((e) => e.entry_date >= from30 && e.entry_date <= today).reverse();
-  const habits = allHabits.filter((h) => h.active);
 
   const analyzable = recent30.filter((e) => !e.risk_flag);
   const streak = computeStreak(dates, today);
@@ -104,30 +67,6 @@ function Dashboard({
       count: dayEntries.length,
     });
   }
-
-  // 지속 활동 체크율 (30일, 시작일 이후 + 그 활동의 요일만). 횟수 활동은 기간마다 목표 횟수 (habitTally)
-  const checks30 = checks.filter((c) => c.entry_date >= from30);
-  const habitRows = habits.map((h) => {
-    if (isCountHabit(h)) {
-      const dates = new Set(checks.filter((c) => c.habit_id === h.id && c.done).map((c) => c.entry_date));
-      const { due, hit } = habitTally(h, dates, from30, today);
-      const cur = periodProgress(h, dates, today, today);
-      // 아직 끝난 기간이 없으면 이번 기간 횟수로
-      return due
-        ? { name: h.name, value: hit / due, figure: `${hit}/${due}회`, hint: `${scheduleLabel(h)} · ${cur.label}` }
-        : { name: h.name, value: Math.min(1, cur.count / cur.target), figure: `${cur.count}/${cur.target}회`, hint: `${scheduleLabel(h)} · ${cur.name}` };
-    }
-    const start = h.started_at > from30 ? h.started_at : from30;
-    const due = new Set(habitDaysBetween(h, start, today));
-    const days = Math.max(1, due.size);
-    const done = checks30.filter((c) => c.habit_id === h.id && c.done && due.has(c.entry_date)).length;
-    return {
-      name: h.name,
-      value: done / days,
-      figure: `${done}/${days}일`,
-      hint: `${scheduleLabel(h)} · ${Math.round((done / days) * 100)}%`,
-    };
-  });
 
   const latest = reports[0] ?? null;
   const empty = total === 0;
@@ -164,22 +103,20 @@ function Dashboard({
           {/* 예전 타임라인: 주·월 감정 · 감정 요인 · 그 기간 기록 */}
           <TimelineSection today={today} entries={entries} reports={reports} />
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader
-                title="지속 활동 체크율"
-                description="최근 30일"
-                action={<Link href="/settings#habits" className="text-caption text-muted hover:text-foreground">관리</Link>}
-              />
-              <CardBody className="pt-4">
-                {habitRows.length === 0 ? (
-                  <p className="text-caption text-muted">지속하고 싶은 활동을 설정에서 등록하세요.</p>
-                ) : (
-                  <MeterList rows={habitRows} />
-                )}
-              </CardBody>
-            </Card>
-          </div>
+          {/* 지속 활동 체크율 · 한 날과 안 한 날 · 메모는 지속 활동 탭으로 옮겼다 */}
+          <Link
+            href="/habits"
+            className="surface-card flex items-center justify-between gap-3 px-5 py-4 transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <Repeat className="size-4 shrink-0 text-accent" />
+              <span className="min-w-0">
+                <span className="block text-body font-medium">지속 활동</span>
+                <span className="block text-caption text-muted">체크율 · 한 날과 안 한 날의 기분 · 남긴 메모를 함께 봐요</span>
+              </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted" />
+          </Link>
 
           <section className="space-y-3">
             <SectionTitle action={<Link href="/reports" className="inline-flex items-center gap-1 text-caption text-muted hover:text-foreground">리포트 <ArrowRight className="size-3.5" /></Link>}>

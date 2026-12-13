@@ -324,10 +324,10 @@ export function StatusBar({
 export function NotesLink() {
   return (
     <Link
-      href="/notes"
+      href="/habits"
       className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground"
-      aria-label="활동 메모 모아 보기"
-      title="활동 메모 모아 보기"
+      aria-label="지속 활동에서 메모 모아 보기"
+      title="지속 활동에서 메모 모아 보기"
     >
       <MessageSquareQuote className="size-4" />
     </Link>

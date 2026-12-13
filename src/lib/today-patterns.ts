@@ -3,6 +3,7 @@ import { EMOTION_META, type Emotion } from "@/lib/constants";
 import { TIME_SLOTS, WEEKDAY_KO, seoulHour, slotOf, type TimeSlot } from "@/lib/report-metrics";
 import { isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import { formatDateKo, habitDaysBetween, isHabitDay } from "@/lib/utils";
+import { doneDates, entriesByDate, habitMood } from "@/lib/habit-stats";
 import type { EntryFactorRow, EntryWithTags, FactorEntityRow, HabitCheckRow, HabitRow } from "@/lib/types";
 
 /**
@@ -181,32 +182,24 @@ export function buildTodayInput(input: {
   const active = habits.filter((h) => h.active);
   if (active.length) {
     lines.push("[지속 활동]");
-    const byDate = new Map<string, EntryWithTags[]>();
-    for (const e of entries) byDate.set(e.entry_date, [...(byDate.get(e.entry_date) ?? []), e]);
+    // 지속 활동 탭과 같은 셈 (src/lib/habit-stats.ts): 기록이 있는 날만 비교한다
+    const byDate = entriesByDate(entries);
+    const today14 = format(subDays(parseISO(today), 14), "yyyy-MM-dd");
     for (const h of active) {
-      const done = new Set(checks.filter((c) => c.habit_id === h.id && c.done).map((c) => c.entry_date));
-      const start = h.started_at > from ? h.started_at : from;
-      const today14 = format(subDays(parseISO(today), 14), "yyyy-MM-dd");
+      const done = doneDates(checks, h.id);
       let head: string;
-      let dueDays: string[];
       if (isCountHabit(h)) {
         head = `${h.name} (${scheduleLabel(h)})`;
-        dueDays = [...byDate.keys()].filter((d) => d >= start);
       } else {
-        dueDays = habitDaysBetween(h, start, yesterday);
-        const recentDue = dueDays.filter((d) => d >= today14);
+        const start = h.started_at > from ? h.started_at : from;
+        const recentDue = habitDaysBetween(h, start, yesterday).filter((d) => d >= today14);
         const recentDone = recentDue.filter((d) => done.has(d)).length;
         head = `${h.name} (${scheduleLabel(h)}${isHabitDay(h, today) ? ", 오늘 할 날" : ", 오늘은 쉬는 날"}) 최근 2주 ${recentDone}/${recentDue.length}일`;
       }
-      // 기록이 있는 날만 비교한다
-      const did = dueDays.filter((d) => done.has(d) && byDate.has(d));
-      const skipped = dueDays.filter((d) => !done.has(d) && byDate.has(d));
-      let cmp = "";
-      if (did.length >= 3 && skipped.length >= 3) {
-        const a = summary(did.flatMap((d) => byDate.get(d)!));
-        const z = summary(skipped.flatMap((d) => byDate.get(d)!));
-        cmp = ` · 한 날 ${did.length}일 스트레스 ${fmt(a.stress)} 에너지 ${fmt(a.energy)} / 안 한 날 ${skipped.length}일 스트레스 ${fmt(z.stress)} 에너지 ${fmt(z.energy)}`;
-      }
+      const m = habitMood(h, done, byDate, from, yesterday);
+      const cmp = m.enough
+        ? ` · 한 날 ${m.did.days}일 스트레스 ${fmt(m.did.stress)} 에너지 ${fmt(m.did.energy)} / 안 한 날 ${m.skipped.days}일 스트레스 ${fmt(m.skipped.stress)} 에너지 ${fmt(m.skipped.energy)}`
+        : "";
       lines.push(`- ${head}${cmp}`);
     }
     lines.push("");
