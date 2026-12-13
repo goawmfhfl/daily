@@ -41,7 +41,7 @@ export const qk = {
   talkSession: (id: string) => ["talk", "session", id] as const,
   /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
   /** 독해는 예전 키 그대로, 듣기는 영역을 붙인다 */
-  hsk: (level: number, section: "reading" | "listening" | "writing" = "reading") =>
+  hsk: (level: number, section: "reading" | "listening" | "writing" | "speaking" = "reading") =>
     section === "reading" ? (["hsk", level] as const) : (["hsk", section, level] as const),
   /** HSK 지문 공부하기: 문장별 병음 · 해석 (세트마다) */
   hskStudy: (setId: string) => ["hsk", "study", setId] as const,

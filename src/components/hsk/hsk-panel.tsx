@@ -83,8 +83,8 @@ const SECTION = {
     unitWord: "문항",
   },
 } as const;
-/** 객관식 영역 (쓰기는 hsk-writing.tsx 가 따로 맡는다) */
-type ChoiceSection = Exclude<HskSection, "writing">;
+/** 객관식 영역 (쓰기 · 말하기는 hsk-writing.tsx · hsk-speaking.tsx 가 따로 맡는다) */
+type ChoiceSection = Exclude<HskSection, "writing" | "speaking">;
 type SectionConf = (typeof SECTION)[ChoiceSection];
 
 /** 부분 이름 · 설명 (영역에 따라) */

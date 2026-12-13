@@ -11,7 +11,7 @@ import {
   writeTypesOf,
   type HskWritePart,
 } from "@/lib/hsk-writing";
-import type { HskEssayGrading, HskWritingTask, HskWritingType } from "@/lib/types";
+import type { HskComposeTask, HskEssayGrading, HskWritingTask, HskWritingType } from "@/lib/types";
 import { verifyPinyin } from "./zh-pinyin";
 import { checkPanels, drawPanels, failedPanels, imageModel, panelsPrompt, type PanelCheck } from "./hsk-image";
 import type { BuiltSet } from "./hsk";
@@ -26,16 +26,16 @@ import type { BuiltSet } from "./hsk";
  */
 
 const TIME_BUDGET_MS = 230_000;
-const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
+export const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 /* ───────── 출제 ───────── */
 
-const Expr = z.object({
+export const Expr = z.object({
   zh: z.string(),
   pinyin: z.string().describe("성조 부호, 단어 사이 띄어쓰기"),
   ko: z.string(),
 });
-const Word = z.object({
+export const Word = z.object({
   hanzi: z.string(),
   pinyin: z.string(),
   pos: z.string().describe("명 · 동 · 형 · 부 · 양 · 개 · 접 중 한 글자"),
@@ -189,7 +189,7 @@ async function design<T>(part: HskWritePart, user: string): Promise<{ g: T | nul
   return { g: res.output_parsed as T | null, model };
 }
 
-const listProblem = (g: { expressions: unknown[]; words: unknown[] }) =>
+export const listProblem = (g: { expressions: unknown[]; words: unknown[] }) =>
   g.expressions.length < 4 ? `활용 표현 ${g.expressions.length}개` : g.words.length < 5 ? `어휘 ${g.words.length}개` : null;
 
 function checkP1(g: P1): string | null {
@@ -212,9 +212,9 @@ function checkP2(g: P2): string | null {
 }
 
 /** 병음은 글자별로 검증 (AI 가 틀린 소리를 쓰면 문맥 계산값으로) */
-const tidyExprs = (xs: P1["expressions"]) =>
+export const tidyExprs = (xs: Array<z.infer<typeof Expr>>) =>
   xs.slice(0, 8).map((e) => ({ zh: e.zh.trim(), pinyin: verifyPinyin(e.zh.trim(), e.pinyin), ko: e.ko.trim() }));
-const tidyWords = (xs: P1["words"]) =>
+export const tidyWords = (xs: Array<z.infer<typeof Word>>) =>
   xs.slice(0, 14).map((w) => ({ hanzi: w.hanzi.trim(), pinyin: verifyPinyin(w.hanzi.trim(), w.pinyin), pos: w.pos.trim().slice(0, 1), ko: w.ko.trim() }));
 
 export type BuiltWritingSet = BuiltSet & { writing: HskWritingTask; image?: Buffer };
@@ -366,7 +366,7 @@ export async function buildWritingSet(opts: {
 
 const KINDS = ["grammar", "word", "expression", "punctuation", "typo"] as const;
 
-const GradeSchema = z.object({
+export const GradeSchema = z.object({
   scores: z.object({ content: z.number().int(), structure: z.number().int(), language: z.number().int() }),
   comments: z.object({ content: z.string(), structure: z.string(), language: z.string() }),
   summary_ko: z.string(),
@@ -418,7 +418,6 @@ export async function gradeEssay(
   body: string,
 ): Promise<{ score: number; grading: HskEssayGrading; model: string }> {
   const chars = countChars(body);
-  const length = lengthScore(chars, task.min_chars);
   const model = MODELS.report;
 
   const user = [
@@ -445,15 +444,35 @@ export async function gradeEssay(
   });
   const g = res.output_parsed;
   if (!g) throw new Error("채점 결과를 해석하지 못했습니다.");
+  return { ...finishGrading(task, body, g), model };
+}
 
+/**
+ * AI 채점 결과를 다듬어 점수를 매긴다 (쓰기 · 말하기 공통).
+ * 분량은 글자 수로, 짧으면 내용 · 구성을 줄이고, 고친 곳 · 잘 쓴 표현은 내 글에 그대로 있는 것만 남긴다.
+ */
+export function finishGrading(
+  task: HskComposeTask,
+  body: string,
+  g: z.infer<typeof GradeSchema>,
+  opts: { dropKinds?: ReadonlyArray<HskEssayGrading["corrections"][number]["kind"]> } = {},
+): { score: number; grading: HskEssayGrading } {
+  const chars = countChars(body);
+  const length = lengthScore(chars, task.min_chars);
   // 중국어가 거의 없으면 점수를 주지 않는다. 최소 글자 수에 못 미치면 과제를 다 못 한 것이라 내용 · 구성을 줄인다
   const noChinese = countHan(body) < 5;
   const short = chars >= task.min_chars ? 1 : 0.5 + (0.5 * chars) / task.min_chars;
+  // 써야 할 것(그림 · 요구 · 들은 핵심)을 절반도 못 담았으면 과제와 동떨어진 글이다: 구성 · 어휘 · 분량도 그만큼 줄인다
+  // (다 빠지면 0.4배. 내용 점수는 AI 가 이미 낮게 매긴다)
+  const cover = g.points.length
+    ? g.points.reduce((a, p) => a + (p.status === "full" ? 1 : p.status === "partial" ? 0.5 : 0), 0) / g.points.length
+    : 1;
+  const offTask = cover >= 0.5 ? 1 : 0.4 + 1.2 * cover;
   const scores = {
     content: noChinese ? 0 : clamp(g.scores.content * short, 40),
-    structure: noChinese ? 0 : clamp(g.scores.structure * short, 20),
-    language: noChinese ? 0 : clamp(g.scores.language, 30),
-    length: noChinese ? 0 : length,
+    structure: noChinese ? 0 : clamp(g.scores.structure * short * offTask, 20),
+    language: noChinese ? 0 : clamp(g.scores.language * offTask, 30),
+    length: noChinese ? 0 : Math.round(length * offTask),
   };
 
   // 고친 곳은 내 글에 그대로 있는 것만 (화면에서 그 자리를 칠한다)
@@ -461,6 +480,7 @@ export async function gradeEssay(
   const corrections = g.corrections
     .map((c) => ({ ...c, original: c.original.trim(), corrected: c.corrected.trim(), reason_ko: c.reason_ko.trim() }))
     .filter((c) => {
+      if (opts.dropKinds?.includes(c.kind)) return false;
       if (!c.original || c.original === c.corrected || !body.includes(c.original) || seen.has(c.original)) return false;
       seen.add(c.original);
       return true;
@@ -481,5 +501,5 @@ export async function gradeEssay(
     revised: g.revised.trim() || body,
   };
   const score = scores.content + scores.structure + scores.language + scores.length;
-  return { score, grading, model };
+  return { score, grading };
 }

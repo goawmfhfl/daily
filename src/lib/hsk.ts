@@ -224,7 +224,11 @@ export interface HskMark {
  * 5급 단락 배열은 바른 순서로 이은 글 전체가 정답이라 칠하지 않는다.
  */
 export function hskStudyText(
-  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices"> & { section?: string; writing?: HskSetRow["writing"] },
+  set: Pick<HskSetRow, "level" | "part" | "passage" | "blanks" | "choices"> & {
+    section?: string;
+    writing?: HskSetRow["writing"];
+    speaking?: HskSetRow["speaking"];
+  },
 ): {
   text: string;
   marks: HskMark[];
@@ -234,6 +238,10 @@ export function hskStudyText(
   if (set.section === "writing") {
     // 쓰기: 모범답안을 문장마다 공부한다 (칠할 곳은 없다)
     return { text: set.writing?.model_answer ?? "", marks };
+  }
+  if (set.section === "speaking") {
+    // 말하기: 모범답변을 문장마다 공부한다 (소리 내어 따라 말하기용)
+    return { text: set.speaking?.model_answer ?? "", marks };
   }
   if (set.section === "listening") {
     // 듣기: 대본 그대로, 문항 근거만 칠한다

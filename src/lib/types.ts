@@ -463,7 +463,7 @@ export type HskBlankKind =
   | "action"
   | "noun";
 
-export type HskSection = "reading" | "listening" | "writing";
+export type HskSection = "reading" | "listening" | "writing" | "speaking";
 
 /** 2부분 공용 보기 (6급 문장 A~F · 5급 단락 A~E) */
 export interface HskChoice {
@@ -549,22 +549,23 @@ export interface HskWritingStep {
   zh: string;
 }
 
-/** 빠짐없이 써야 할 것: 그림 네 장 (1부분) · 제시문이 요구한 것 (2부분). 채점의 내용 기준 */
+/** 빠짐없이 써야(말해야) 할 것: 그림 · 사진마다의 내용, 제시문 · 질문이 요구한 것, 들은 지문의 핵심. 채점의 내용 기준 */
 export interface HskWritingPoint {
   label: string;
   ko: string;
+  /** 말하기 1부분: 이 핵심이 나온 지문 부분 (중국어) */
+  zh?: string;
 }
 
-export interface HskWritingTask {
-  kind: "picture" | "topic";
-  type: HskWritingType;
-  /** 중국어 제시문 (passage 와 같다) */
+/** 쓰기 · 말하기(타이핑)가 함께 쓰는 문제 모양: 채점 화면 · 지문 공부가 읽는 부분 */
+export interface HskComposeTask {
+  /** 중국어 제시문 · 지시문 · 질문 */
   prompt: string;
   prompt_ko: string;
-  /** 不少于 N 字 */
+  /** 쓰기: 不少于 N 字. 말하기: 답변 시간을 채울 권장 분량 */
   min_chars: number;
   points: HskWritingPoint[];
-  /** 1부분: 네 칸 그림 한 장 (Storage hsk-images) */
+  /** 그림 한 장 (Storage hsk-images): 쓰기 1부분 네 칸(2×2) · 말하기 2부분 사진 세 장(위아래로 셋) */
   image: { path: string; model: string; checked: boolean } | null;
   expressions: HskWritingExpr[];
   outline: HskWritingStep[];
@@ -573,8 +574,30 @@ export interface HskWritingTask {
   words: HskWritingWord[];
   /** 목록에서 알아볼 한 구절 (한국어) */
   gist_ko: string;
-  /** 2부분: 모범답안이 고른 소재 (교재 STEP 1 '소재 정하기') */
+  /** 모범답안이 고른 소재 (교재 STEP 1 '소재 정하기') */
   subject_ko?: string;
+}
+
+export interface HskWritingTask extends HskComposeTask {
+  kind: "picture" | "topic";
+  type: HskWritingType;
+}
+
+/* ───────── HSK 말하기 (타이핑으로 답하기) ───────── */
+
+/** 말하기 유형 (교재): 1부분 이야기 / 의견 주장 / 설명, 2부분 시간의 흐름 / 사건 중심, 3부분 의견·경험 / 찬반·선택 / 가정 */
+export type HskSpeakingType = "story" | "argue" | "explain" | "sequence" | "event" | "view" | "choice" | "suppose";
+
+export interface HskSpeakingTask extends HskComposeTask {
+  kind: "retell" | "picture" | "question";
+  type: HskSpeakingType;
+  /** 준비 시간 · 답변 시간 (초, 교재 기준) */
+  prep_sec: number;
+  answer_sec: number;
+  /** 1부분: 들려준 글의 제목 구절 (刚才我听到的是关于___的文章) */
+  title_zh?: string;
+  /** 2부분: 모범답변의 주인공 이름 */
+  hero_zh?: string;
 }
 
 /** 고친 곳 하나: original 은 내 글에 그대로 있는 말 */
@@ -606,6 +629,10 @@ export interface HskEssayRow {
   chars: number;
   duration_sec: number | null;
   used_hint: boolean;
+  /** 말하기: 준비 시간에 쓴 메모 · 준비에 쓴 시간(초) · 음성을 다시 들은 횟수 */
+  memo?: string | null;
+  prep_sec?: number | null;
+  replays?: number;
   score: number;
   grading: HskEssayGrading;
   model: string | null;
@@ -638,6 +665,8 @@ export interface HskSetRow {
   script: HskListenScript | null;
   /** 쓰기: 제시문 · 그림 · 모범답안. 그 밖은 null */
   writing?: HskWritingTask | null;
+  /** 말하기: 지시문 · 질문 · 사진 · 모범답변 (1부분 지문은 passage, 음성은 script). 그 밖은 null */
+  speaking?: HskSpeakingTask | null;
   translation_ko: string;
   status: "active" | "reported";
   origin: "pool" | "similar";

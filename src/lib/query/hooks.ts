@@ -108,6 +108,7 @@ export const fetchers = {
   hsk: (level: number, section: HskSection = "reading") =>
     api<HskSummary>(`/api/hsk?level=${level}${section === "reading" ? "" : `&section=${section}`}`),
   hskWriting: (level: number) => api<HskWritingSummary>(`/api/hsk/writing?level=${level}`),
+  hskSpeaking: (level: number) => api<HskWritingSummary>(`/api/hsk/speaking?level=${level}`),
   talk: () => api<{ sessions: TalkSessionSummary[] }>("/api/talk").then((r) => r.sessions),
   talkSession: (id: string) => api<{ session: TalkSessionRow }>(`/api/talk/${id}`).then((r) => r.session),
   books: () => api<{ books: BookRow[] }>("/api/books").then((r) => r.books),
@@ -364,8 +365,9 @@ export function useGeneratePeriodInsight() {
 export const HSK_LEVEL = 6;
 /** HSK 듣기는 5급만 연다 */
 export const HSK_LISTEN_LEVEL = 5;
-/** 쓰기는 5급(HSK 3.0)부터 연다 */
+/** 쓰기 · 말하기는 5급(HSK 3.0)부터 연다 */
 export const HSK_WRITE_LEVEL = 5;
+export const HSK_SPEAK_LEVEL = 5;
 
 /**
  * 메뉴·탭에 마우스를 올리거나 터치하는 순간 그 화면에 필요한 데이터만 미리 받는다.
@@ -417,6 +419,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     // HSK 독해 · 듣기 (영역별 요약)
     if (under("/chinese/hsk/listening")) p(qk.hsk(HSK_LISTEN_LEVEL, "listening"), () => fetchers.hsk(HSK_LISTEN_LEVEL, "listening"));
     else if (under("/chinese/hsk/writing")) p(qk.hsk(HSK_WRITE_LEVEL, "writing"), () => fetchers.hskWriting(HSK_WRITE_LEVEL));
+    else if (under("/chinese/hsk/speaking")) p(qk.hsk(HSK_SPEAK_LEVEL, "speaking"), () => fetchers.hskSpeaking(HSK_SPEAK_LEVEL));
     else p(qk.hsk(HSK_LEVEL), () => fetchers.hsk(HSK_LEVEL));
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
@@ -1401,26 +1404,49 @@ export function useSubmitHsk() {
   });
 }
 
-/* ───────── HSK 쓰기 ───────── */
+/* ───────── HSK 쓰기 · 말하기 ───────── */
 
-/** 쓰기 탭 첫 화면 (풀 · 점수 · 최근 글). 풀 채우기 · 꺼내기 훅은 독해와 같은 것을 section "writing" 으로 쓴다 */
-export function useHskWritingSummary(level: number) {
+/**
+ * 쓰기 · 말하기 탭 첫 화면 (풀 · 점수 · 최근 답). 풀 채우기 · 꺼내기 훅은 독해와 같은 것을 section 으로 가른다
+ */
+export function useHskComposeSummary(section: "writing" | "speaking", level: number) {
   return useQuery({
-    queryKey: qk.hsk(level, "writing"),
-    queryFn: () => fetchers.hskWriting(level),
+    queryKey: qk.hsk(level, section),
+    queryFn: () => (section === "speaking" ? fetchers.hskSpeaking(level) : fetchers.hskWriting(level)),
   });
 }
+export const useHskWritingSummary = (level: number) => useHskComposeSummary("writing", level);
 
-/** 글 제출 → AI 채점 (15~30초) → 저장 */
+/** 글 · 타이핑한 말하기 답 제출 → AI 채점 (15~30초) → 저장 */
 export function useSubmitEssay() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { set_id: string; mode: "first" | "retry"; body: string; duration_sec?: number; used_hint: boolean; level: number }) =>
+    mutationFn: (v: {
+      set_id: string;
+      mode: "first" | "retry";
+      body: string;
+      duration_sec?: number;
+      used_hint: boolean;
+      level: number;
+      section?: "writing" | "speaking";
+      memo?: string;
+      prep_sec?: number;
+      replays?: number;
+    }) =>
       api<{ essay: HskEssayRow }>("/api/hsk/essays", {
         method: "POST",
-        body: { set_id: body.set_id, mode: body.mode, body: body.body, duration_sec: body.duration_sec, used_hint: body.used_hint },
+        body: {
+          set_id: v.set_id,
+          mode: v.mode,
+          body: v.body,
+          duration_sec: v.duration_sec,
+          used_hint: v.used_hint,
+          memo: v.memo,
+          prep_sec: v.prep_sec,
+          replays: v.replays,
+        },
       }).then((r) => r.essay),
-    onSuccess: (_r, { level }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, "writing") }),
+    onSuccess: (_r, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section ?? "writing") }),
   });
 }
 

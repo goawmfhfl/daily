@@ -113,11 +113,12 @@ export const ESSAY_CRITERIA = [
 /** 분량 점수는 서버가 글자 수로 매긴다: 최소 글자 수를 넘으면 10, 모자라면 비율대로 */
 export const lengthScore = (chars: number, min: number) => (chars >= min ? 10 : Math.max(0, Math.floor((10 * chars) / min)));
 
-export function scoreBand(score: number): { label: string; tone: "success" | "accent" | "warning" | "danger" } {
+export function scoreBand(score: number, section: "writing" | "speaking" = "writing"): { label: string; tone: "success" | "accent" | "warning" | "danger" } {
+  const speak = section === "speaking";
   if (score >= 85) return { label: "훌륭해요", tone: "success" };
-  if (score >= 70) return { label: "잘 썼어요", tone: "accent" };
+  if (score >= 70) return { label: speak ? "잘 말했어요" : "잘 썼어요", tone: "accent" };
   if (score >= 55) return { label: "조금만 더", tone: "warning" };
-  return { label: "다시 써 봐요", tone: "danger" };
+  return { label: speak ? "다시 해 봐요" : "다시 써 봐요", tone: "danger" };
 }
 
 export const CORRECTION_KIND_LABEL: Record<HskEssayGrading["corrections"][number]["kind"], string> = {

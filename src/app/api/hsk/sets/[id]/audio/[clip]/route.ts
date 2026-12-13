@@ -6,7 +6,7 @@ import type { HskSetRow } from "@/lib/types";
 export const maxDuration = 60;
 
 /**
- * GET /api/hsk/sets/[id]/audio/[clip] — 듣기 세트의 문장 음성 (mp3).
+ * GET /api/hsk/sets/[id]/audio/[clip] — 듣기 세트 · 말하기 1부분 지문의 문장 음성 (mp3).
  * 세트를 만들 때 미리 저장해 두고, 빠진 것만 여기서 만들어 저장한다. 바뀌지 않으므로 브라우저가 오래 캐시한다.
  */
 export const GET = handler(async (_req, { params }) => {
@@ -18,7 +18,8 @@ export const GET = handler(async (_req, { params }) => {
     .select("id, user_id, section, script, blanks")
     .eq("id", id)
     .maybeSingle<Pick<HskSetRow, "id" | "user_id" | "section" | "script" | "blanks">>();
-  if (!set?.script || set.section !== "listening") return fail("듣기 세트를 찾을 수 없습니다.", 404);
+  // 듣기 세트, 그리고 말하기 1부분(들려주는 지문)
+  if (!set?.script || (set.section !== "listening" && set.section !== "speaking")) return fail("듣기 세트를 찾을 수 없습니다.", 404);
 
   const buf = await getClipAudio(supabase, { ...set, script: set.script }, clip);
   if (!buf) return fail("없는 음성입니다.", 404);

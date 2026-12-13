@@ -40,7 +40,7 @@ import { HskStudy } from "./hsk-study";
 
 /* ───────── 소리 ───────── */
 
-type Step = { clip: ClipId; gap: number };
+export type Step = { clip: ClipId; gap: number };
 interface Playing {
   key: string;
   clip: ClipId | null;
@@ -64,7 +64,7 @@ function clipGroup(script: HskListenScript, clip: ClipId): number | null {
  * 세트의 문장 음성을 미리 받아 두고(동시에 몇 개씩), 차례로 이어 튼다.
  * 한 화면에 소리는 하나: 새로 틀면 앞의 것은 멈춘다. 회화 탭 소리(문장 풀이의 듣기 버튼)가 나면 이쪽을 멈춘다.
  */
-function useListenPlayer(set: HskSetRow) {
+export function useListenPlayer(set: HskSetRow) {
   const clips = React.useMemo(() => (set.script ? allClips(set.script, set.blanks).map((c) => c.id) : []), [set]);
   const loaders = React.useRef(new Map<ClipId, Promise<string>>());
   const urls = React.useRef<string[]>([]);
@@ -207,10 +207,10 @@ function useListenPlayer(set: HskSetRow) {
   return { playing, play, stop, loaded, failed, total: clips.length, rate, setRate };
 }
 
-type Player = ReturnType<typeof useListenPlayer>;
+export type Player = ReturnType<typeof useListenPlayer>;
 
 /** 속도 · 준비 상태 */
-function PlayerBar({ player, children }: { player: Player; children?: React.ReactNode }) {
+export function PlayerBar({ player, children }: { player: Player; children?: React.ReactNode }) {
   const ready = player.loaded >= player.total;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -231,7 +231,7 @@ function PlayerBar({ player, children }: { player: Player; children?: React.Reac
 }
 
 /** 소리 나는 중 표시 */
-function Wave({ className }: { className?: string }) {
+export function Wave({ className }: { className?: string }) {
   return <AudioLines className={cn("size-4 animate-pulse-soft", className)} />;
 }
 

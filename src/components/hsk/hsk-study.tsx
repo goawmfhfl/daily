@@ -85,7 +85,7 @@ export function HskStudy({
           해석
         </Chip>
         <span className="ml-auto flex items-center gap-2.5 text-micro text-subtle">
-          {set.section === "writing" ? null : isReading ? (
+          {set.section === "writing" || set.section === "speaking" ? null : isReading ? (
             <span className="inline-flex items-center gap-1">
               <span className="size-2 rounded-full bg-warning" /> 정답 근거
             </span>

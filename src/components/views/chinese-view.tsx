@@ -18,6 +18,7 @@ import { PhraseCard } from "@/components/chinese/phrase-card";
 import { VocabPanel } from "@/components/chinese/vocab-panel";
 import { HskPanel } from "@/components/hsk/hsk-panel";
 import { HskWritingPanel } from "@/components/hsk/hsk-writing";
+import { HskSpeakingPanel } from "@/components/hsk/hsk-speaking";
 import type { ZhView } from "@/components/chinese/zh-study";
 import type { ZhPhraseWithTranslations } from "@/lib/types";
 
@@ -138,6 +139,12 @@ export function ZhListeningView() {
 export function ZhWritingView() {
   const me = useMe();
   return <HskWritingPanel aiAvailable={me.data?.aiAvailable ?? true} />;
+}
+
+/** HSK 말하기 (녹음 대신 타이핑) */
+export function ZhSpeakingView() {
+  const me = useMe();
+  return <HskSpeakingPanel aiAvailable={me.data?.aiAvailable ?? true} />;
 }
 
 function TranslatePanel({
