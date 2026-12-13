@@ -119,6 +119,8 @@ export type UserSettings = {
   display_name: string | null;
   /** 하루 첫 방문 때 "어제의 나" 브리핑을 자동으로 띄울지 */
   morning_brief: boolean;
+  /** 하루 첫 방문 때 "오늘의 나" (오늘 주의할 것 · 해 볼 것)를 자동으로 띄울지 */
+  today_message: boolean;
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -127,6 +129,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   default_mode: "free",
   display_name: null,
   morning_brief: true,
+  today_message: true,
 };
 
 /* ───────── 중국어 학습 ───────── */

@@ -85,6 +85,16 @@ export function SettingsForm({ initial }: { initial: UserSettings }) {
             ]}
           />
         </Row>
+        <Row label="오늘의 나" hint="하루 첫 방문 때 오늘 주의할 것 · 해 볼 것을 띄웁니다">
+          <Segmented<"on" | "off">
+            value={s.today_message ? "on" : "off"}
+            onChange={(v) => patch({ today_message: v === "on" })}
+            options={[
+              { value: "on", label: "자동으로 띄우기" },
+              { value: "off", label: "버튼으로만" },
+            ]}
+          />
+        </Row>
       </CardBody>
     </Card>
   );

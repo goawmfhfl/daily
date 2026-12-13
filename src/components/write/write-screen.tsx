@@ -2,11 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle, PenLine, Sparkles, Sunrise } from "lucide-react";
+import { MessageCircle, PenLine, Sparkles, Sun, Sunrise } from "lucide-react";
 import type { UserSettings } from "@/lib/constants";
 import { formatDateKo } from "@/lib/utils";
 import { WeatherLine } from "./weather-line";
-import { useCreateEntry, useDailyBrief, useSaveTags, useSetEntryTime, type SaveEntryResponse } from "@/lib/query/hooks";
+import {
+  useCreateEntry,
+  useDailyBrief,
+  useSaveTags,
+  useSetEntryTime,
+  useTodayMessage,
+  type SaveEntryResponse,
+} from "@/lib/query/hooks";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -20,21 +27,23 @@ import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/write-draft";
 import { DailyBriefDialog } from "./daily-brief-dialog";
+import { TodayDialog } from "./today-dialog";
 
 const BRIEF_SEEN = "daily:brief-seen:";
+const TODAY_SEEN = "daily:today-seen:";
 
-/** 이 사용자가 "어제의 나"를 마지막으로 자동으로 본 날 */
-function briefSeenOn(userId: string) {
+/** 이 사용자가 "어제의 나" · "오늘의 나"를 마지막으로 자동으로 본 날 */
+function seenOn(prefix: string, userId: string) {
   try {
-    return window.localStorage.getItem(BRIEF_SEEN + userId);
+    return window.localStorage.getItem(prefix + userId);
   } catch {
     return null;
   }
 }
 
-function markBriefSeen(userId: string, today: string) {
+function markSeen(prefix: string, userId: string, today: string) {
   try {
-    window.localStorage.setItem(BRIEF_SEEN + userId, today);
+    window.localStorage.setItem(prefix + userId, today);
   } catch {
     // 저장소를 못 쓰면 다음 방문에 또 뜰 뿐
   }
@@ -77,7 +86,7 @@ export function WriteScreen({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   // 어제의 나: 설정이 켜져 있고 오늘 아직 안 봤으면 처음 들어올 때 한 번 자동으로 띄운다
-  const [autoBrief] = React.useState(() => settings.morning_brief && briefSeenOn(userId) !== today);
+  const [autoBrief] = React.useState(() => settings.morning_brief && seenOn(BRIEF_SEEN, userId) !== today);
   const [briefOpen, setBriefOpen] = React.useState(false);
   const [briefDismissed, setBriefDismissed] = React.useState(false);
   const brief = useDailyBrief(today, autoBrief || briefOpen);
@@ -85,11 +94,29 @@ export function WriteScreen({
   const showAuto = autoBrief && !briefDismissed && (briefStatus === "ok" || briefStatus === "care");
   React.useEffect(() => {
     // 결과를 받았으면(보여줄 게 없어도) 오늘은 다시 자동으로 띄우지 않는다
-    if (autoBrief && briefStatus) markBriefSeen(userId, today);
+    if (autoBrief && briefStatus) markSeen(BRIEF_SEEN, userId, today);
   }, [autoBrief, briefStatus, userId, today]);
   const closeBrief = React.useCallback(() => {
     setBriefOpen(false);
     setBriefDismissed(true);
+  }, []);
+
+  // 오늘의 나: 처음 들어올 때 바로 받기 시작하고, 어제의 나가 닫힌 뒤에(띄울 게 없었으면 바로) 한 번 띄운다
+  const [autoToday] = React.useState(() => settings.today_message && seenOn(TODAY_SEEN, userId) !== today);
+  const [todayOpen, setTodayOpen] = React.useState(false);
+  const [todayDismissed, setTodayDismissed] = React.useState(false);
+  const todayMsg = useTodayMessage(today, autoToday || todayOpen);
+  const todayStatus = todayMsg.data?.status;
+  const briefSettled = !autoBrief || briefDismissed || brief.isError || (briefStatus !== undefined && !showAuto);
+  const showAutoToday =
+    autoToday && !todayDismissed && briefSettled && !briefOpen && (todayStatus === "ok" || todayStatus === "care");
+  React.useEffect(() => {
+    // 띄웠거나 보여 줄 게 없으면 오늘은 다시 자동으로 띄우지 않는다 (만들다 실패했으면 다음 방문에 다시)
+    if (autoToday && (showAutoToday || todayStatus === "few" || todayStatus === "no_ai")) markSeen(TODAY_SEEN, userId, today);
+  }, [autoToday, showAutoToday, todayStatus, userId, today]);
+  const closeToday = React.useCallback(() => {
+    setTodayOpen(false);
+    setTodayDismissed(true);
   }, []);
 
   const dateKey = today;
@@ -182,6 +209,7 @@ export function WriteScreen({
     // 한 줄로: 입력 → 저장 후 확인 → 지속 활동 (넓은 화면에서도 가로로 벌리지 않는다)
     <div className="mx-auto max-w-3xl space-y-6">
       <DailyBriefDialog open={briefOpen || showAuto} onClose={closeBrief} today={today} query={brief} />
+      <TodayDialog open={(todayOpen || showAutoToday) && !briefOpen && !showAuto} onClose={closeToday} today={today} query={todayMsg} />
 
       <section className="min-w-0">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -197,6 +225,14 @@ export function WriteScreen({
               >
                 <Sunrise className="size-3.5" />
                 어제의 나
+              </button>
+              <button
+                type="button"
+                onClick={() => setTodayOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-micro font-semibold text-accent transition-colors hover:bg-accent-soft/70"
+              >
+                <Sun className="size-3.5" />
+                오늘의 나
               </button>
             </div>
             <WeatherLine className="mt-2" />

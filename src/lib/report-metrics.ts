@@ -143,4 +143,4 @@ export function metricsSummary(m: ReportMetrics) {
   ].join("\n");
 }
 
-export { WEEKDAY_KO, seoulHour };
+export { WEEKDAY_KO, seoulHour, slotOf };

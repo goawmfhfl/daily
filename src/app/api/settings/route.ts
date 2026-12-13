@@ -8,6 +8,7 @@ const Patch = z.object({
   default_mode: z.enum(["free", "dialogue"]).optional(),
   display_name: z.string().trim().max(40).nullable().optional(),
   morning_brief: z.boolean().optional(),
+  today_message: z.boolean().optional(),
 });
 
 export const GET = handler(async () => {

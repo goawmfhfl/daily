@@ -237,6 +237,52 @@ export type BriefResponse =
   /** 오늘 이전 기록이 없음 */
   | { status: "none" };
 
+/* ───────── 오늘의 나 (docs/today-message.md) ───────── */
+
+export interface TodayItem {
+  /** 언제 (예: "수요일 저녁", "점심 뒤") */
+  when: string;
+  action: string;
+  /** 왜 오늘 이것인지: 기록에서 확인된 사실과 숫자 한 문장 */
+  why: string;
+  /** 원문에 글자 그대로 있는 인용만 */
+  evidence: Evidence[];
+  /** 쌓인 행동 지침과 같은 행동이면 그 지침 */
+  guideline_id: string | null;
+}
+
+export interface TodayContent {
+  headline: string;
+  /** 오늘(요일·시간대)에 반복된 패턴 */
+  pattern: string;
+  cautions: TodayItem[];
+  recommendations: TodayItem[];
+  /** 최근 "오늘의 나" 제안을 실천했거나 놓친 흔적 (없으면 null) */
+  follow_up: string | null;
+  /** 아래는 코드가 계산: 무엇을 근거로 읽었는지 */
+  weekday: number;
+  basis: { from: string; to: string; entries: number; same_weekday: number };
+}
+
+export interface TodayMessageRow {
+  id: string;
+  user_id: string;
+  target_date: string;
+  content_json: TodayContent;
+  model: string;
+  entry_count: number;
+  created_at: string;
+}
+
+/** GET·POST /api/today 응답 */
+export type TodayResponse =
+  | { status: "ok"; message: TodayMessageRow }
+  /** 가장 최근 기록한 날에 위기 표시: 분석 대신 안부만 */
+  | { status: "care"; entry_id: string }
+  /** 기록이 적어 패턴을 말하기 어렵다 */
+  | { status: "few"; count: number; min: number }
+  | { status: "no_ai" };
+
 /* ───────── 중국어 학습 ───────── */
 
 export interface ZhSegment {

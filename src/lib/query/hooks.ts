@@ -24,6 +24,7 @@ import type {
   ReportRow,
   TagSuggestion,
   BriefResponse,
+  TodayResponse,
   ZhPhraseWithTranslations,
   ZhPair,
   HskAttemptRow,
@@ -268,6 +269,30 @@ export function useDailyBrief(today: string | null, enabled: boolean) {
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: false,
+  });
+}
+
+/**
+ * 오늘의 나: 필요할 때(자동 표시 대상이거나 버튼을 눌렀을 때)만 받는다.
+ * 서버가 하루 한 번 만들어 저장해 두므로, 다시 받아도 AI 를 또 부르지 않는다
+ */
+export function useTodayMessage(today: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.today(today ?? ""),
+    queryFn: () => api<TodayResponse>(`/api/today?today=${today}`),
+    enabled: enabled && !!today,
+    staleTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
+/** 오늘의 나 다시 분석 (지금까지 기록으로) */
+export function useRegenerateToday() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (today: string) => api<TodayResponse>("/api/today", { method: "POST", body: { today } }),
+    onSuccess: (res, today) => qc.setQueryData(qk.today(today), res),
   });
 }
 
@@ -913,6 +938,7 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: ["reports", "detail"] });
       qc.removeQueries({ queryKey: qk.guidelines });
       qc.removeQueries({ queryKey: ["brief"] });
+      qc.removeQueries({ queryKey: ["today"] });
       qc.removeQueries({ queryKey: qk.entryFactors });
       qc.removeQueries({ queryKey: ["period-insight"] });
       qc.removeQueries({ queryKey: qk.dream });

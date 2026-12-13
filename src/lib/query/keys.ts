@@ -28,6 +28,8 @@ export const qk = {
   guidelines: ["guidelines"] as const,
   /** 어제의 나: 기기 기준 오늘 날짜별 */
   brief: (today: string) => ["brief", today] as const,
+  /** 오늘의 나: 기기 기준 오늘 날짜별 */
+  today: (today: string) => ["today", today] as const,
   /** 주간 감정 요인 분석: 주의 월요일별 */
   /** 중국어 학습: 번역한 문장 전체(난이도별 번역 포함) */
   chinese: ["chinese"] as const,
