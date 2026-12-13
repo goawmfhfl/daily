@@ -24,6 +24,8 @@ export const qk = {
   habitNoteInsight: (scope: string) => ["habit-note-insight", scope] as const,
   reports: ["reports"] as const,
   report: (id: string) => ["reports", "detail", id] as const,
+  /** 쌓이는 행동 지침: 지침 · 리포트별 판단 · 반영한 리포트 (리포트를 만들거나 지우면 다시 받는다) */
+  guidelines: ["guidelines"] as const,
   /** 어제의 나: 기기 기준 오늘 날짜별 */
   brief: (today: string) => ["brief", today] as const,
   /** 주간 감정 요인 분석: 주의 월요일별 */

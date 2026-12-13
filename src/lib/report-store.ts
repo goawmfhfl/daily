@@ -3,6 +3,8 @@ import type { PeriodKey } from "@/lib/constants";
 import type { ReportRefs } from "@/lib/ai/report";
 import type { ReportMetrics } from "@/lib/report-metrics";
 import type { ReportContent, ReportRow } from "@/lib/types";
+import type { GuidelineRefs } from "@/lib/guidelines";
+import { applyReportToGuidelines } from "@/lib/guidelines-server";
 
 /** 백그라운드로 생성 중인 리포트 작업. 끝나면 이 정보로 리포트를 저장한다 */
 export interface ReportJob {
@@ -14,6 +16,8 @@ export interface ReportJob {
   model: string;
   refs: ReportRefs;
   metrics: ReportMetrics;
+  /** 리포트 입력에 넣은 [G번호] → 지침 (지침 기능 전에 시작한 작업에는 없다) */
+  guideline_refs?: GuidelineRefs;
 }
 
 export async function saveReport(
@@ -47,6 +51,13 @@ export async function saveReport(
     quote: e.quote,
   }));
   if (evidence.length) await supabase.from("report_evidence").insert(evidence);
+
+  // 쌓이는 행동 지침에 반영 (실패해도 리포트는 그대로 돌려준다. 대시보드에서 다시 반영할 수 있다)
+  try {
+    await applyReportToGuidelines(supabase, userId, report, content);
+  } catch (e) {
+    console.error("[guidelines] apply failed", e);
+  }
   return report;
 }
 

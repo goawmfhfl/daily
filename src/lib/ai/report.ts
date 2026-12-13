@@ -13,6 +13,7 @@ import type {
   ReportRow,
   Evidence,
 } from "@/lib/types";
+import { guidelinesPrompt, type GuidelineRefs, type GuidelineReviewItem, type GuidelineView } from "@/lib/guidelines";
 import { ReportSchema, type ReportOut } from "./schemas";
 import { reportSystemPrompt } from "./prompts";
 
@@ -115,7 +116,25 @@ function mapEvidence(list: { ref: number; quote: string }[], refs: RefMap): Evid
     .map((e) => ({ entry_id: refs[e.ref].id, date: refs[e.ref].date, quote: e.quote }));
 }
 
-export function toReportContent(out: ReportOut, refs: RefMap): ReportContent {
+/** builds_on [G번호] → 지침 id. 종류가 다른 지침을 가리키면 새 행동으로 본다 */
+function mapActions(list: ReportOut["next_step"]["recommended"], kind: "do" | "avoid", grefs: GuidelineRefs) {
+  return list.map((x) => {
+    const g = x.builds_on != null ? grefs[x.builds_on] : undefined;
+    return { action: x.action, why: x.why, guideline_id: g && g.kind === kind ? g.id : null };
+  });
+}
+
+function mapReview(list: ReportOut["guideline_review"], grefs: GuidelineRefs): GuidelineReviewItem[] {
+  const seen = new Set<string>();
+  return list.flatMap((r) => {
+    const g = grefs[r.ref];
+    if (!g || seen.has(g.id)) return [];
+    seen.add(g.id);
+    return [{ guideline_id: g.id, kind: g.kind, action: g.action, verdict: r.verdict, note: r.verdict === "not_seen" ? "" : r.note.trim() }];
+  });
+}
+
+export function toReportContent(out: ReportOut, refs: RefMap, grefs: GuidelineRefs = {}): ReportContent {
   const sec = (s: { summary: string; bullets: string[]; evidence: { ref: number; quote: string }[] }) => ({
     summary: s.summary,
     bullets: s.bullets,
@@ -144,7 +163,12 @@ export function toReportContent(out: ReportOut, refs: RefMap): ReportContent {
       dropped: out.persistence.dropped,
       counterexamples: out.persistence.counterexamples,
     },
-    next_step: out.next_step,
+    next_step: {
+      ...out.next_step,
+      recommended: mapActions(out.next_step.recommended, "do", grefs),
+      avoid: mapActions(out.next_step.avoid, "avoid", grefs),
+    },
+    ...(Object.keys(grefs).length ? { guideline_review: mapReview(out.guideline_review, grefs) } : {}),
     time_patterns: { ...sec(out.time_patterns), items: out.time_patterns.items },
     change_points: out.change_points.filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date)),
     comparison_with_previous: out.comparison_with_previous,
@@ -170,10 +194,14 @@ export async function startReport(input: {
   periodLabel: string;
   settings: UserSettings;
   metrics: ReportMetrics;
-}): Promise<{ responseId: string; refs: ReportRefs; model: string }> {
+  /** 지금까지 쌓인 행동 지침 (docs/behavior-guidelines.md) */
+  guidelines: GuidelineView[];
+}): Promise<{ responseId: string; refs: ReportRefs; guidelineRefs: GuidelineRefs; model: string }> {
   const model = MODELS.report;
   const { text, refs } = serializeEntries(input.entries, input.habits, input.checks);
   const prev = previousSummary(input.previous);
+  const guide = guidelinesPrompt(input.guidelines);
+  const reportCount = new Set(input.guidelines.flatMap((g) => g.events.map((e) => e.report_id))).size;
 
   const userContent = [
     "===== 누적 기록 (날짜 오름차순) =====",
@@ -186,6 +214,7 @@ export async function startReport(input: {
     metricsSummary(input.metrics),
     "",
     prev ? `===== 같은 기간의 이전 리포트 =====\n${prev}\n` : "",
+    guide ? `===== 지금까지 쌓인 행동 지침 (지난 리포트 ${reportCount}개로 다듬어 옴) =====\n${guide.text}\n` : "",
     "===== 이번 요청 =====",
     `분석 기간: ${input.periodLabel} (${input.periodStart} ~ ${input.periodEnd}), 기록 ${input.entries.length}건.`,
     "위 기록만을 근거로 리포트를 작성하세요.",
@@ -204,7 +233,7 @@ export async function startReport(input: {
     text: { format: zodTextFormat(ReportSchema, "self_report") },
   });
 
-  return { responseId: res.id, refs, model };
+  return { responseId: res.id, refs, guidelineRefs: guide?.refs ?? {}, model };
 }
 
 export type ReportPoll =
@@ -213,7 +242,11 @@ export type ReportPoll =
   | { status: "failed"; message: string };
 
 /** 백그라운드 리포트 작업의 상태를 확인하고, 끝났으면 결과를 리포트 형태로 바꾼다 */
-export async function pollReport(responseId: string, refs: ReportRefs): Promise<ReportPoll> {
+export async function pollReport(
+  responseId: string,
+  refs: ReportRefs,
+  guidelineRefs: GuidelineRefs = {},
+): Promise<ReportPoll> {
   const res = await openai().responses.retrieve(responseId);
   if (res.status === "queued" || res.status === "in_progress") return { status: "pending" };
   if (res.status !== "completed") {
@@ -227,9 +260,15 @@ export async function pollReport(responseId: string, refs: ReportRefs): Promise<
     .join("");
   let out: ReportOut;
   try {
-    out = ReportSchema.parse(JSON.parse(text));
+    const raw = JSON.parse(text);
+    // 지침 기능 전에 시작한 작업의 결과에는 지침 칸이 없다
+    raw.guideline_review ??= [];
+    for (const list of [raw.next_step?.recommended, raw.next_step?.avoid]) {
+      if (Array.isArray(list)) for (const x of list) x.builds_on ??= null;
+    }
+    out = ReportSchema.parse(raw);
   } catch {
     return { status: "failed", message: "리포트 결과를 해석하지 못했습니다." };
   }
-  return { status: "done", content: toReportContent(out, refs) };
+  return { status: "done", content: toReportContent(out, refs, guidelineRefs) };
 }

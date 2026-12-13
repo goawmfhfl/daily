@@ -20,6 +20,13 @@ const Body = z.object({
       weekday: z.array(z.record(z.string(), z.unknown())).length(7),
       time_of_day: z.array(z.record(z.string(), z.unknown())).max(10),
     }),
+    // 리포트 입력에 넣은 [G번호] → 지침. 지침은 RLS 로 본인 것만 고칠 수 있다
+    guideline_refs: z
+      .record(
+        z.string(),
+        z.object({ id: z.string().uuid(), kind: z.enum(["do", "avoid"]), action: z.string().max(200) }),
+      )
+      .optional(),
   }),
 });
 
@@ -34,7 +41,7 @@ export const POST = handler(async (req) => {
   if (!hasOpenAI()) return fail("OPENAI_API_KEY 가 설정되지 않았습니다.", 503);
 
   const job = parsed.data.job as unknown as ReportJob;
-  const result = await pollReport(job.response_id, job.refs);
+  const result = await pollReport(job.response_id, job.refs, job.guideline_refs);
   if (result.status === "pending") return json({ status: "pending" as const });
   if (result.status === "failed") return fail(result.message, 502);
 

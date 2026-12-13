@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-query";
 import { api, apiForm, ApiError } from "@/lib/api";
 import type { ReportJob } from "@/lib/report-store";
+import type { GuidelinesData } from "@/lib/guidelines";
 import { entryTime, todayKey } from "@/lib/utils";
 import type { PeriodKey, UserSettings } from "@/lib/constants";
 import type {
@@ -103,6 +104,7 @@ export const fetchers = {
   habitNotes: () => api<{ notes: HabitCheckRow[] }>("/api/habit-notes").then((r) => r.notes),
   reports: () => api<{ reports: ReportRow[] }>("/api/reports").then((r) => r.reports),
   report: (id: string) => api<{ report: ReportRow }>(`/api/reports/${id}`).then((r) => r.report),
+  guidelines: () => api<GuidelinesData>("/api/guidelines"),
   zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
   zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
   hsk: (level: number, section: HskSection = "reading") =>
@@ -226,6 +228,20 @@ export function useReport(id: string) {
     queryFn: () => fetchers.report(id),
     initialData: () => qc.getQueryData<ReportRow[]>(qk.reports)?.find((r) => r.id === id),
     initialDataUpdatedAt: () => qc.getQueryState(qk.reports)?.dataUpdatedAt,
+  });
+}
+
+/** 쌓이는 행동 지침 (docs/behavior-guidelines.md) */
+export function useGuidelines() {
+  return useQuery({ queryKey: qk.guidelines, queryFn: fetchers.guidelines });
+}
+
+/** 지난 리포트 전부로 지침 다시 만들기 */
+export function useRebuildGuidelines() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<GuidelinesData>("/api/guidelines/rebuild", { method: "POST" }),
+    onSuccess: (data) => qc.setQueryData(qk.guidelines, data),
   });
 }
 
@@ -394,6 +410,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.habits, fetchers.habits);
     p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
     p(qk.reports, fetchers.reports);
+    p(qk.guidelines, fetchers.guidelines);
     p(qk.entryFactors, fetchers.entryFactors);
   } else if (under("/notes")) {
     p(qk.habitNotes, fetchers.habitNotes);
@@ -894,6 +911,7 @@ export function useWipeAccount() {
       qc.removeQueries({ queryKey: ["entries", "detail"] });
       qc.removeQueries({ queryKey: ["entries", "semantic"] });
       qc.removeQueries({ queryKey: ["reports", "detail"] });
+      qc.removeQueries({ queryKey: qk.guidelines });
       qc.removeQueries({ queryKey: ["brief"] });
       qc.removeQueries({ queryKey: qk.entryFactors });
       qc.removeQueries({ queryKey: ["period-insight"] });
@@ -997,6 +1015,8 @@ export function useGenerateReport() {
         list ? [res.report, ...list.filter((r) => r.id !== res.report.id)] : list,
       );
       qc.setQueryData(qk.report(res.report.id), res.report);
+      // 리포트를 저장하면서 행동 지침도 고쳐 썼다
+      void qc.invalidateQueries({ queryKey: qk.guidelines });
     },
   });
 }
@@ -1008,6 +1028,8 @@ export function useDeleteReport() {
     onSuccess: (_res, id) => {
       qc.setQueryData<ReportRow[]>(qk.reports, (list) => list?.filter((r) => r.id !== id));
       void qc.invalidateQueries({ queryKey: qk.report(id), refetchType: "none" });
+      // 그 리포트의 지침 판단도 함께 지워졌다
+      void qc.invalidateQueries({ queryKey: qk.guidelines });
     },
   });
 }

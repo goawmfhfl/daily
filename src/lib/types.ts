@@ -1,4 +1,5 @@
 import type { ReportMetrics } from "@/lib/report-metrics";
+import type { GuidelineReviewItem } from "@/lib/guidelines";
 import type { TagKind, PeriodKey, AiMode } from "./constants";
 
 export type EntryMode = "free" | "dialogue";
@@ -127,6 +128,13 @@ export interface ReportSection {
   evidence: Evidence[];
 }
 
+/** 권하는/피해야 할 행동 한 줄. guideline_id: 쌓인 지침을 다듬은 것이면 그 지침 (새 행동이면 null, 예전 리포트에는 없음) */
+export interface ReportAction {
+  action: string;
+  why: string;
+  guideline_id?: string | null;
+}
+
 export interface ReportContent {
   headline: string;
   emotion_trend: ReportSection;
@@ -154,9 +162,11 @@ export interface ReportContent {
     why: string;
     how_to_measure: string;
     /** 권하는 행동 / 피해야 할 행동 (이전 리포트에는 없음) */
-    recommended?: { action: string; why: string }[];
-    avoid?: { action: string; why: string }[];
+    recommended?: ReportAction[];
+    avoid?: ReportAction[];
   };
+  /** 쌓인 행동 지침 점검 (지침을 넣어 만든 리포트에만, docs/behavior-guidelines.md) */
+  guideline_review?: GuidelineReviewItem[];
   /** 요일·시간대 패턴 (이전 리포트에는 없음) */
   time_patterns?: ReportSection & {
     items: { when: string; pattern: string; tone: "good" | "bad" | "neutral" }[];

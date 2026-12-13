@@ -18,6 +18,7 @@ import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { EmotionFlowChart, type DayPoint } from "@/components/charts/emotion-flow";
 import { MeterList } from "@/components/charts/meter-list";
 import { TimelineSection } from "@/components/timeline/timeline-section";
+import { GuidelinesCard } from "@/components/guidelines/guidelines-card";
 
 const FLOW_DAYS = 14;
 
@@ -156,6 +157,9 @@ function Dashboard({
               <EmotionFlowChart data={flow} />
             </CardBody>
           </Card>
+
+          {/* 리포트마다 고쳐 쓰는 권하는/피해야 할 행동 (docs/behavior-guidelines.md) */}
+          <GuidelinesCard reports={reports} />
 
           {/* 예전 타임라인: 주·월 감정 · 감정 요인 · 그 기간 기록 */}
           <TimelineSection today={today} entries={entries} reports={reports} />

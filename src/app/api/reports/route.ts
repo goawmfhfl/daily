@@ -14,6 +14,8 @@ import { hasOpenAI } from "@/lib/openai";
 import { todayKey } from "@/lib/utils";
 import type { ReportJob } from "@/lib/report-store";
 import { computeReportMetrics } from "@/lib/report-metrics";
+import { deriveGuidelines } from "@/lib/guidelines";
+import { loadGuidelines } from "@/lib/guidelines-server";
 
 const Body = z.object({
   period_key: z.enum(["7d", "30d", "all"]),
@@ -63,18 +65,25 @@ export const POST = handler(async (req) => {
     );
   }
 
-  const [settings, habits, checks, prevList] = await Promise.all([
+  const [settings, habits, checks, prevList, guidelines] = await Promise.all([
     getSettings(supabase, user.id),
     fetchHabits(supabase),
     fetchHabitChecks(supabase, { from: periodStart, to: periodEnd }),
     fetchReports(supabase, { periodKey: period.key, limit: 1 }),
+    // 지금까지 쌓인 행동 지침을 리포트 입력에 넣는다 (읽기 실패는 지침 없이 진행)
+    loadGuidelines(supabase)
+      .then(deriveGuidelines)
+      .catch((e) => {
+        console.error("[guidelines] load failed", e);
+        return [];
+      }),
   ]);
 
   // 흐름·요일·시간대 차트용 지표는 생성 시점의 기록으로 계산해 리포트에 함께 저장한다
   const metrics = computeReportMetrics(entries, periodStart, periodEnd);
 
   // 생성은 수 분 걸릴 수 있어 백그라운드로 맡기고, 클라이언트가 /api/reports/poll 로 결과를 받는다
-  const { responseId, refs, model } = await startReport({
+  const { responseId, refs, guidelineRefs, model } = await startReport({
     entries,
     habits,
     checks,
@@ -84,6 +93,7 @@ export const POST = handler(async (req) => {
     periodLabel: period.label,
     settings,
     metrics,
+    guidelines,
   });
 
   const job: ReportJob = {
@@ -95,6 +105,7 @@ export const POST = handler(async (req) => {
     model,
     refs,
     metrics,
+    guideline_refs: guidelineRefs,
   };
   return json({ insufficient: false, pending: true, job });
 });

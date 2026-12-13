@@ -37,6 +37,9 @@ const Section = z.object({
   evidence: z.array(EvidenceRef),
 });
 
+/** builds_on: 쌓인 지침을 다듬은 것이면 그 [G번호] 숫자, 새 행동이면 null */
+const ReportAction = z.object({ action: z.string(), why: z.string(), builds_on: z.number().int().nullable() });
+
 export const ReportSchema = z.object({
   headline: z.string(),
   emotion_trend: Section,
@@ -74,9 +77,17 @@ export const ReportSchema = z.object({
     experiment: z.string(),
     why: z.string(),
     how_to_measure: z.string(),
-    recommended: z.array(z.object({ action: z.string(), why: z.string() })),
-    avoid: z.array(z.object({ action: z.string(), why: z.string() })),
+    recommended: z.array(ReportAction),
+    avoid: z.array(ReportAction),
   }),
+  // 입력의 [G번호] 지침마다 하나 (지침이 없으면 빈 배열)
+  guideline_review: z.array(
+    z.object({
+      ref: z.number().int(),
+      verdict: z.enum(["confirmed", "contradicted", "not_seen", "retire"]),
+      note: z.string(),
+    }),
+  ),
   change_points: z.array(
     z.object({ date: z.string(), description: z.string() }),
   ),

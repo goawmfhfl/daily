@@ -21,9 +21,13 @@ import {
   X,
   Activity,
   Clock,
+  AlertTriangle,
+  Minus,
+  ListChecks,
 } from "lucide-react";
 import { FlowChart, TimeOfDayBars, WeekdayHeatmap } from "@/components/reports/report-charts";
-import type { ReportRow, ReportSection, Evidence } from "@/lib/types";
+import type { ReportRow, ReportSection, Evidence, ReportAction } from "@/lib/types";
+import type { GuidelineReviewItem } from "@/lib/guidelines";
 import { PERIODS } from "@/lib/constants";
 import { useDeleteReport } from "@/lib/query/hooks";
 import { formatDateKo, formatDateTimeKo } from "@/lib/utils";
@@ -179,10 +183,12 @@ export function ReportView({
 
       {(c.next_step.recommended?.length || c.next_step.avoid?.length) ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <ActionList tone="do" title="권하는 행동" items={c.next_step.recommended ?? []} />
-          <ActionList tone="avoid" title="피해야 할 행동" items={c.next_step.avoid ?? []} />
+          <ActionList tone="do" title="권하는 행동" items={c.next_step.recommended ?? []} tracked={!!c.guideline_review} />
+          <ActionList tone="avoid" title="피해야 할 행동" items={c.next_step.avoid ?? []} tracked={!!c.guideline_review} />
         </div>
       ) : null}
+
+      {c.guideline_review && c.guideline_review.length > 0 && <GuidelineReview items={c.guideline_review} />}
 
       {c.change_points.length > 0 && (
         <section className="space-y-3">
@@ -376,10 +382,13 @@ function ActionList({
   tone,
   title,
   items,
+  tracked,
 }: {
   tone: "do" | "avoid";
   title: string;
-  items: { action: string; why: string }[];
+  items: ReportAction[];
+  /** 쌓인 지침을 넣어 만든 리포트: 지침을 다듬은 것인지 새 행동인지 표시 */
+  tracked?: boolean;
 }) {
   const Icon = tone === "do" ? Check : X;
   return (
@@ -398,12 +407,68 @@ function ActionList({
             <li key={i} className="flex gap-2.5">
               <span className="mt-0.5 w-4 shrink-0 text-caption tabular text-subtle">{i + 1}</span>
               <div>
-                <p className="text-body font-medium leading-snug">{x.action}</p>
+                <p className="text-body font-medium leading-snug">
+                  {x.action}
+                  {tracked && (
+                    <Badge tone={x.guideline_id ? "accent" : "neutral"} className="ml-1.5 align-[1px]">
+                      {x.guideline_id ? "지침 다듬음" : "새 지침"}
+                    </Badge>
+                  )}
+                </p>
                 <p className="mt-0.5 text-caption text-muted">{x.why}</p>
               </div>
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** 이번 기록으로 쌓인 지침을 점검한 결과 (docs/behavior-guidelines.md) */
+function GuidelineReview({ items }: { items: GuidelineReviewItem[] }) {
+  const groups = [
+    { verdict: "confirmed", label: "다시 확인", cls: "text-success", Icon: Check },
+    { verdict: "contradicted", label: "반대 근거", cls: "text-warning", Icon: AlertTriangle },
+    { verdict: "retire", label: "정리", cls: "text-subtle", Icon: Minus },
+  ] as const;
+  const unseen = items.filter((x) => x.verdict === "not_seen");
+  return (
+    <section className="surface-card px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-caption font-semibold text-foreground">
+          <ListChecks className="size-4 text-muted" /> 쌓인 지침 점검
+        </h2>
+        <Link href="/dashboard" className="text-micro text-muted hover:text-foreground">
+          대시보드에서 전체 지침 보기
+        </Link>
+      </div>
+      <p className="mt-1 text-caption text-muted">지난 리포트들로 쌓아 온 행동 지침을 이번 기록으로 다시 봤습니다.</p>
+      <ul className="mt-3 space-y-2">
+        {groups.flatMap(({ verdict, label, cls, Icon }) =>
+          items
+            .filter((x) => x.verdict === verdict)
+            .map((x) => (
+              <li key={x.guideline_id} className="flex gap-2.5">
+                <Icon className={`mt-0.5 size-3.5 shrink-0 ${cls}`} strokeWidth={2.5} />
+                <div className="min-w-0">
+                  <p className="text-body leading-snug">
+                    <span className={`mr-1.5 text-micro font-semibold ${x.kind === "do" ? "text-success" : "text-danger"}`}>
+                      {x.kind === "do" ? "권함" : "피함"}
+                    </span>
+                    {x.action}
+                    <span className={`ml-1.5 text-micro font-semibold ${cls}`}>{label}</span>
+                  </p>
+                  {x.note && <p className="mt-0.5 text-caption text-muted">{x.note}</p>}
+                </div>
+              </li>
+            )),
+        )}
+      </ul>
+      {unseen.length > 0 && (
+        <p className="mt-3 border-t border-border pt-2.5 text-caption text-subtle">
+          이번 기록에는 근거가 없던 지침 {unseen.length}개: {unseen.map((x) => x.action).join(" / ")}
+        </p>
       )}
     </section>
   );
