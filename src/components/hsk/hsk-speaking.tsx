@@ -266,7 +266,8 @@ function Home({
                 <span className="flex flex-col items-center leading-tight sm:flex-row sm:gap-1">
                   <span className="text-micro opacity-70 sm:text-caption sm:opacity-100">{hskSpeakPartMeta(p).short}</span>
                   <span className="hidden sm:inline">·</span>
-                  <span className="text-center">{hskSpeakPartMeta(p).label}</span>
+                  <span className="sm:hidden">{hskSpeakPartMeta(p).tab}</span>
+                  <span className="hidden sm:inline">{hskSpeakPartMeta(p).label}</span>
                 </span>
               ),
             }))}
@@ -494,22 +495,31 @@ export function SpeakingSolve({
   const phase = clock.phase;
   // 0.5초마다 시계를 다시 그리고, 준비 시간이 끝나면 답변으로 넘긴다 (시험처럼)
   const clockRef = React.useRef(clock);
+  const memoRef = React.useRef(memo);
   React.useEffect(() => {
     clockRef.current = clock;
-  }, [clock]);
+    memoRef.current = memo;
+  }, [clock, memo]);
   React.useEffect(() => {
     const t = setInterval(() => {
       const at = Date.now();
       setNow(at);
       const c = clockRef.current;
       if (c.phase === "prep" && c.prep + Math.floor((at - c.since) / 1000) >= task.prep_sec) {
-        clockRef.current = { ...c, phase: "answer" };
-        enter("answer");
-        toast.push({ tone: "info", title: "준비 시간이 끝났어요", description: "이제 답하세요. 메모는 계속 보여요." });
+        // 답변 시간은 준비 시간이 끝난 그 순간부터 흐른다 (시험처럼. 탭을 떠나 있어 늦게 알아채도)
+        const next: Clock = { phase: "answer", since: c.since + (task.prep_sec - c.prep) * 1000, prep: task.prep_sec, answer: c.answer };
+        clockRef.current = next;
+        setClock(next);
+        requestAnimationFrame(() => answerRef.current?.focus({ preventScroll: true }));
+        toast.push({
+          tone: "info",
+          title: "준비 시간이 끝났어요",
+          description: memoRef.current.trim() ? "이제 답하세요. 메모는 계속 보여요." : "이제 답하세요.",
+        });
       }
     }, 500);
     return () => clearInterval(t);
-    // enter · toast 는 늘 같은 일을 한다
+    // toast 는 늘 같은 일을 한다 (ref · setState 는 안정적)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.prep_sec]);
   const running = Math.max(0, Math.floor((now - clock.since) / 1000));

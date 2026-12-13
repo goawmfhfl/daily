@@ -21,6 +21,8 @@ export const HSK_SPEAK_PARTS = {
   1: {
     label: "듣고 나의 말로 설명하기",
     short: "1부분",
+    /** 좁은 화면의 부분 탭 이름 (한 줄에 들어가게) */
+    tab: "듣고 말하기",
     desc: "30~40초 음성을 한 번 듣고, 기억한 내용을 나의 말로",
     /** 준비 시간(초). 1부분은 음성이 끝나면 바로 답한다 */
     prepSec: 0,
@@ -34,6 +36,7 @@ export const HSK_SPEAK_PARTS = {
   2: {
     label: "사진 보고 말하기",
     short: "2부분",
+    tab: "사진 말하기",
     desc: "세 장의 사진을 보고 하나의 이야기로",
     prepSec: 180,
     answerSec: 120,
@@ -43,6 +46,7 @@ export const HSK_SPEAK_PARTS = {
   3: {
     label: "질문에 대답하기",
     short: "3부분",
+    tab: "질문 답하기",
     desc: "질문을 읽고 나의 의견과 이유를",
     prepSec: 210,
     answerSec: 150,
