@@ -25,6 +25,7 @@ import type {
   TagSuggestion,
   BriefResponse,
   TodayResponse,
+  KoPolish,
   ZhPhraseWithTranslations,
   ZhPair,
   HskAttemptRow,
@@ -1089,6 +1090,13 @@ export function useTranslateZh() {
       qc.setQueryData<ZhPhraseWithTranslations[]>(qk.chinese, (list) =>
         list ? [phrase, ...list.filter((p) => p.id !== phrase.id)] : [phrase],
       ),
+  });
+}
+
+/** 번역 전에 한국어를 말투 그대로 다듬은 제안 (저장하지 않음) */
+export function usePolishKo() {
+  return useMutation({
+    mutationFn: (text: string) => api<KoPolish>("/api/chinese/polish", { method: "POST", body: { text } }),
   });
 }
 

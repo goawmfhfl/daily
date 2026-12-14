@@ -314,6 +314,14 @@ export interface ZhPair {
   to: number;
 }
 
+/** 번역 전 한국어 다듬기 제안 (저장하지 않음) */
+export interface KoPolish {
+  polished: string;
+  changed: boolean;
+  /** 무엇을 고쳤는지 짧게 (최대 3) */
+  notes: string[];
+}
+
 export interface ZhPhraseRow {
   id: string;
   user_id: string;

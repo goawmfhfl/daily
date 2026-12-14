@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlignLeft, EyeOff, Languages, ListOrdered, Search, Sparkles } from "lucide-react";
 import { ZH_LEVELS, ZH_LEVEL_META, ZH_MAX_INPUT, type ZhLevel } from "@/lib/constants";
-import { useMe, useTranslateZh, useZhPhrases, useZhVocab } from "@/lib/query/hooks";
+import { useMe, usePolishKo, useTranslateZh, useZhPhrases, useZhVocab } from "@/lib/query/hooks";
 import { useLocalFlag, useLocalPref } from "@/lib/local-pref";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
@@ -15,12 +15,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
 import { PhraseCard } from "@/components/chinese/phrase-card";
+import { PolishButton, PolishSuggestion } from "@/components/chinese/ko-polish";
 import { VocabPanel } from "@/components/chinese/vocab-panel";
 import { HskPanel } from "@/components/hsk/hsk-panel";
 import { HskWritingPanel } from "@/components/hsk/hsk-writing";
 import { HskSpeakingPanel } from "@/components/hsk/hsk-speaking";
 import type { ZhView } from "@/components/chinese/zh-study";
-import type { ZhPhraseWithTranslations } from "@/lib/types";
+import type { KoPolish, ZhPhraseWithTranslations } from "@/lib/types";
 
 /*
  * 중국어 공간: 단어장(/chinese/vocab) · 번역(/chinese/translate) · HSK(/chinese/hsk, 영역별 틀은 HskShell).
@@ -166,6 +167,7 @@ function TranslatePanel({
 }) {
   const toast = useToast();
   const translate = useTranslateZh();
+  const polish = usePolishKo();
 
   const [level, changeLevel] = useLocalPref<ZhLevel>(LEVEL_KEY, "conversation", ZH_LEVELS);
   const [text, setText] = React.useState("");
@@ -174,13 +176,34 @@ function TranslatePanel({
   const [onlyFav, setOnlyFav] = React.useState(false);
 
   const trimmed = text.trim();
+  // 다듬기 제안은 그때 입력한 글에만 (그 뒤에 글을 고치면 숨긴다)
+  const [suggest, setSuggest] = React.useState<{ for: string; result: KoPolish } | null>(null);
+  const shownSuggest = suggest && suggest.for === text ? suggest.result : null;
 
-  function submit() {
-    if (!trimmed || translate.isPending) return;
+  function runPolish() {
+    if (!trimmed || polish.isPending || translate.isPending) return;
+    const asked = text;
+    polish.mutate(trimmed, {
+      onSuccess: (result) => setSuggest({ for: asked, result }),
+      onError: (e) => toast.push({ tone: "error", title: "문장을 다듬지 못했습니다", description: e.message }),
+    });
+  }
+
+  function applyPolish(andTranslate: boolean) {
+    if (!shownSuggest) return;
+    const next = shownSuggest.polished;
+    setText(next);
+    setSuggest(null);
+    if (andTranslate) submit(next);
+  }
+
+  function submit(source = trimmed) {
+    if (!source || translate.isPending) return;
     translate.mutate(
-      { source_ko: trimmed, level },
+      { source_ko: source, level },
       {
         onSuccess: (p) => {
+          setSuggest(null);
           setText("");
           setLastId(p.id);
           setQ("");
@@ -229,18 +252,37 @@ function TranslatePanel({
               }
             }}
             maxLength={ZH_MAX_INPUT}
-            disabled={translate.isPending}
+            disabled={translate.isPending || polish.isPending}
             placeholder="예: 오늘 회사에서 너무 바빠서 점심도 못 먹었어."
             className="min-h-[96px] text-[1.0625rem]"
           />
 
+          {shownSuggest && (
+            <PolishSuggestion
+              original={text}
+              result={shownSuggest}
+              onApply={() => applyPolish(false)}
+              onApplyAndTranslate={() => applyPolish(true)}
+              onDismiss={() => setSuggest(null)}
+            />
+          )}
+
           <div className="flex items-center justify-between gap-3">
             <span className="text-micro text-subtle">
-              {text.length > 0 ? `${text.length}/${ZH_MAX_INPUT}자 · ` : ""}⌘/Ctrl + Enter
+              {text.length > 0 ? `${text.length}/${ZH_MAX_INPUT}자` : ""}
+              {/* 좁은 화면은 버튼이 둘이라 단축키 안내는 넓은 화면에서만 */}
+              <span className="hidden sm:inline">{text.length > 0 ? " · " : ""}⌘/Ctrl + Enter</span>
             </span>
-            <Button onClick={submit} disabled={!trimmed || !aiAvailable} loading={translate.isPending}>
-              <Sparkles className="size-4" /> 번역
-            </Button>
+            <div className="flex items-center gap-2">
+              <PolishButton
+                onClick={runPolish}
+                loading={polish.isPending}
+                disabled={!trimmed || !aiAvailable || translate.isPending}
+              />
+              <Button onClick={() => submit()} disabled={!trimmed || !aiAvailable || polish.isPending} loading={translate.isPending}>
+                <Sparkles className="size-4" /> 번역
+              </Button>
+            </div>
           </div>
           {!aiAvailable && (
             <p className="text-caption text-warning">OPENAI_API_KEY 가 설정되지 않아 번역할 수 없습니다.</p>
