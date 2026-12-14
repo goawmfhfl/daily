@@ -4,6 +4,7 @@ import { TIME_SLOTS, WEEKDAY_KO, seoulHour, slotOf, type TimeSlot } from "@/lib/
 import { isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import { formatDateKo, habitDaysBetween, isHabitDay } from "@/lib/utils";
 import { doneDates, entriesByDate, habitMood } from "@/lib/habit-stats";
+import { eventCountsText, eventStatsLines } from "@/lib/event-stats";
 import type { EntryFactorRow, EntryWithTags, FactorEntityRow, HabitCheckRow, HabitRow } from "@/lib/types";
 
 /**
@@ -136,6 +137,8 @@ export function buildTodayInput(input: {
       return `${slotLabel(key)} ${a.n}건 (스트레스 ${fmt(a.stress)} · 다른 요일 ${slotLabel(key)} ${fmt(b.stress)}, 에너지 ${fmt(a.energy)}, 주로 ${a.emotions[0]?.[0] ?? "-"})`;
     }).filter(Boolean);
     lines.push(`- 시간대: ${slots.join(" | ")}`);
+    const ev = eventCountsText(same);
+    if (ev) lines.push(`- 사건 유형: ${ev}`);
     const stressors = topCounts(same.flatMap((e) => tagValues(e, "stressor")), 5);
     if (stressors.length) lines.push(`- 스트레스 원인 태그: ${stressors.map(([k, v]) => `${k}${v > 1 ? ` ${v}` : ""}`).join(", ")}`);
     const f = factorsText(same, byEntry);
@@ -159,8 +162,10 @@ export function buildTodayInput(input: {
       const a = summary(entries.filter((e) => slotOfEntry(e) === key));
       return `${slotLabel(key)} ${fmt(a.stress)}·${fmt(a.energy)} (${a.n})`;
     }).join(" | "),
-    "",
   );
+  const evLines = eventStatsLines(entries, 3);
+  if (evLines.length) lines.push(`[사건 유형별 (최근 ${TODAY_WINDOW_DAYS / 7}주, 3건 이상)]`, evLines.join(" | "));
+  lines.push("");
 
   // 3) 최근 7일 흐름
   const recent = entries.filter((e) => e.entry_date >= from7);
@@ -174,6 +179,8 @@ export function buildTodayInput(input: {
     const a = summary(recent.filter((e) => e.entry_date === d));
     lines.push(`- ${dayKo(d)} ${a.n}건 · 스트레스 ${fmt(a.stress)} · 에너지 ${fmt(a.energy)} · ${a.emotions.map(([k]) => k).join(", ") || "-"}`);
   }
+  const rev = eventCountsText(recent);
+  if (rev) lines.push(`- 최근 7일 사건 유형: ${rev}`);
   const rf = factorsText(recent, byEntry);
   if (rf) lines.push(`- 최근 7일 감정 요인: ${rf}`);
   lines.push("");
@@ -231,6 +238,7 @@ export function buildTodayInput(input: {
     const hhmm = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
     const meta = [
       tagValues(e, "emotion").join(",") || "-",
+      tagValues(e, "event").join(",") || "-",
       `스트레스 ${fmt(num(e, "stress_level"))} · 에너지 ${fmt(num(e, "energy"))}`,
       tagValues(e, "stressor")[0] ? `원인: ${tagValues(e, "stressor")[0]}` : "",
     ]

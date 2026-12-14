@@ -8,7 +8,6 @@ import type { EntryWithTags, EntryTagRow } from "@/lib/types";
 import {
   EMOTIONS,
   EMOTION_META,
-  EVENT_TYPES,
   TAG_KIND_LABEL,
   type Emotion,
 } from "@/lib/constants";
@@ -16,7 +15,8 @@ import { useDeleteEntry, useEntryFolders, useSaveTags, useUpdateEntry } from "@/
 import { clockOf, entryTime, formatDateKo, formatDateTimeKo } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Chip, EmotionChip } from "@/components/ui/chip";
+import { EmotionChip } from "@/components/ui/chip";
+import { EventPicker } from "./event-picker";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
@@ -289,11 +289,7 @@ function TagEditor({ entry }: { entry: EntryWithTags }) {
         />
         <div className="space-y-2">
           <p className="text-caption font-medium text-muted">{TAG_KIND_LABEL.event}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {EVENT_TYPES.map((ev) => (
-              <Chip key={ev} size="sm" selected={events.includes(ev)} ai={events.includes(ev) && srcOf("event", ev) === "ai"} onClick={() => toggle(events, setEvents, ev)}>{ev}</Chip>
-            ))}
-          </div>
+          <EventPicker value={events} isAi={(v) => srcOf("event", v) === "ai"} onToggle={(v) => toggle(events, setEvents, v)} />
         </div>
         <div className="space-y-1.5">
           <p className="text-caption font-medium text-muted">{TAG_KIND_LABEL.stressor}</p>

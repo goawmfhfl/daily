@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Sparkles, X } from "lucide-react";
-import { EMOTIONS, EVENT_TYPES } from "@/lib/constants";
+import { EMOTIONS, EVENT_HINT, EVENT_TYPES } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Chip, EmotionChip } from "@/components/ui/chip";
@@ -109,11 +109,13 @@ export function EntryFilters({
             onClick={() => apply({ ...f, emotion: f.emotion === m ? "" : m })}
           />
         ))}
-        <span className="mx-1 w-px self-stretch bg-border" aria-hidden />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
         {EVENT_TYPES.map((ev) => (
           <Chip
             key={ev}
             size="sm"
+            title={`${ev}: ${EVENT_HINT[ev]}`}
             selected={f.event === ev}
             onClick={() => apply({ ...f, event: f.event === ev ? "" : ev })}
           >

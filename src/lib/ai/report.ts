@@ -2,6 +2,7 @@ import { habitDaysBetween } from "@/lib/utils";
 import { countBetween, habitTally, isCountHabit, scheduleLabel } from "@/lib/habit-goal";
 import { parseISO } from "date-fns";
 import { metricsSummary, seoulHour, WEEKDAY_KO, type ReportMetrics } from "@/lib/report-metrics";
+import { eventStatsLines } from "@/lib/event-stats";
 import { zodTextFormat } from "openai/helpers/zod";
 import { openai, MODELS, reasoning } from "@/lib/openai";
 import type { UserSettings } from "@/lib/constants";
@@ -212,6 +213,9 @@ export async function startReport(input: {
     "",
     "===== 요일·시간대별 지표 (태그 기준) =====",
     metricsSummary(input.metrics),
+    "",
+    "===== 사건 유형별 지표 (태그 기준, 2건 이상) =====",
+    eventStatsLines(input.entries).map((l) => `- ${l}`).join("\n") || "- 사건 유형 태그가 거의 없음",
     "",
     prev ? `===== 같은 기간의 이전 리포트 =====\n${prev}\n` : "",
     guide ? `===== 지금까지 쌓인 행동 지침 (지난 리포트 ${reportCount}개로 다듬어 옴) =====\n${guide.text}\n` : "",

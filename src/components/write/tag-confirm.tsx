@@ -5,13 +5,13 @@ import { X } from "lucide-react";
 import {
   EMOTIONS,
   EMOTION_META,
-  EVENT_TYPES,
   type TagKind,
 } from "@/lib/constants";
 import type { TagSuggestion } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Chip, EmotionChip } from "@/components/ui/chip";
+import { EmotionChip } from "@/components/ui/chip";
+import { EventPicker } from "@/components/entries/event-picker";
 import { IntensityPicker } from "@/components/ui/intensity-picker";
 import { Input } from "@/components/ui/input";
 import { OccurredTimePicker } from "./occurred-time";
@@ -115,19 +115,11 @@ export function TagConfirm({
 
         <div className="space-y-2">
           <p className="text-caption font-medium text-muted">사건 유형</p>
-          <div className="flex flex-wrap gap-1.5">
-            {EVENT_TYPES.map((ev) => (
-              <Chip
-                key={ev}
-                size="sm"
-                selected={events.includes(ev)}
-                ai={suggestion.events.includes(ev) && events.includes(ev)}
-                onClick={() => toggle(events, setEvents, ev)}
-              >
-                {ev}
-              </Chip>
-            ))}
-          </div>
+          <EventPicker
+            value={events}
+            isAi={(v) => (suggestion.events as string[]).includes(v)}
+            onToggle={(v) => toggle(events, setEvents, v)}
+          />
         </div>
 
         <div className="space-y-1.5">

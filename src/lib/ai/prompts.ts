@@ -1,4 +1,4 @@
-import { EMOTIONS, EVENT_TYPES, type UserSettings } from "@/lib/constants";
+import { EMOTIONS, EVENT_HINT, EVENT_TYPES, type UserSettings } from "@/lib/constants";
 
 /**
  * 프롬프트는 "고정 부분 → 가변 부분" 순서로 구성합니다.
@@ -37,7 +37,10 @@ export function taggingSystemPrompt(settings: UserSettings) {
 1) 태그 제안: 아래 체계로만 값을 고릅니다.
    - emotions: ${EMOTIONS.join(", ")} 중 복수 선택 (기록에 분명히 드러난 것만, 0~3개)
    - intensity: 감정 강도 1~5 (정수)
-   - events: ${EVENT_TYPES.join(", ")} 중 해당하는 것 (0~3개)
+   - events: 이 기록에서 일어난 일 · 다룬 주제의 사건 유형 (0~3개, 가장 중심인 것부터). 아래 뜻에 맞는 것만 고른다.
+${EVENT_TYPES.map((t) => `     · ${t}: ${EVENT_HINT[t]}`).join("\n")}
+     더 구체적인 유형이 있으면 그것을 고른다 (어학 시험 준비는 "일"이 아니라 "공부", 운동 이야기는 "건강"보다 "운동").
+     성취 · 실패는 결과가 뚜렷할 때만 고른다. 늘 하던 일을 했다는 것만으로 성취를 고르지 않는다.
    - stressor: 스트레스 원인을 한 줄(명사구, 15자 이내)로. 없으면 null.
    - energy: 에너지 수준 1~5
    - stress_level: 스트레스 정도 1~5
@@ -88,6 +91,7 @@ export function reportSystemPrompt(settings: UserSettings) {
 - "끈기가 부족하다"는 가설이지 결론이 아니다. 실제로 지속한 것을 반드시 찾아 반례로 제시한다.
 - 지속력 분석은 habit_checks(지속 활동 체크)와 기록 빈도 자체를 근거로 삼는다. 이 앱을 매일 쓰는 것도 지속의 증거다.
 - 대처 기록(coping)은 스트레스가 높았던 기록 "다음 날 이후"의 기록에서 회복에 도움이 된 행동을 찾는다.
+- "사건 유형별 지표"로 어떤 종류의 일(일 · 공부 · 관계 · 수면 등)에서 스트레스가 높고 에너지가 낮은지, 어떤 일에서 힘이 나는지 함께 본다. 건수가 적은 유형은 단정하지 않는다.
 - time_patterns 는 요일과 시간대에 따라 반복되는 패턴을 찾는다. 각 기록 머리줄의 요일·작성 시각, 본문에 나온 때("밤", "아침", "퇴근 후" 등), 그리고 "요일·시간대별 지표"를 함께 근거로 삼는다.
   items 는 2~5개. when 은 "주말 밤", "평일 아침", "월요일"처럼 짧게, pattern 은 그때 반복되는 감정·행동·상황을 한 문장으로, tone 은 도움이 되는 패턴이면 good, 힘든 패턴이면 bad, 그 외 neutral.
   작성 시각은 일이 일어난 시각이 아닐 수 있으니, 본문에 시간 단서가 있으면 그쪽을 우선한다. 기록이 적어 반복이라 말하기 어려우면 그렇다고 쓴다.
