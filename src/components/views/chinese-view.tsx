@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlignLeft, EyeOff, Languages, ListOrdered, Search, Sparkles } from "lucide-react";
+import { AlignLeft, EyeOff, Languages, ListOrdered, PenLine, Search, Sparkles } from "lucide-react";
 import { ZH_LEVELS, ZH_LEVEL_META, ZH_MAX_INPUT, type ZhLevel } from "@/lib/constants";
 import { useMe, usePolishKo, useTranslateZh, useZhPhrases, useZhVocab } from "@/lib/query/hooks";
 import { useLocalFlag, useLocalPref } from "@/lib/local-pref";
@@ -15,7 +15,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
 import { PhraseCard } from "@/components/chinese/phrase-card";
-import { PolishButton, PolishSuggestion } from "@/components/chinese/ko-polish";
+import { PolishButton, PolishResult } from "@/components/chinese/ko-polish";
+import { WritingPanel } from "@/components/chinese/writing-panel";
 import { VocabPanel } from "@/components/chinese/vocab-panel";
 import { HskPanel } from "@/components/hsk/hsk-panel";
 import { HskWritingPanel } from "@/components/hsk/hsk-writing";
@@ -33,6 +34,9 @@ const PINYIN_KEY = "daily:zh-pinyin";
 const VIEW_KEY = "daily:zh-view";
 const HIDE_KEY = "daily:zh-hide";
 const VIEWS = ["paragraph", "sentences"] as const;
+const MODE_KEY = "daily:zh-translate-mode";
+const MODES = ["translate", "write"] as const;
+type TranslateMode = (typeof MODES)[number];
 
 function useZhPrefs() {
   const [showPinyin, togglePinyin] = useLocalFlag(PINYIN_KEY, true);
@@ -62,35 +66,65 @@ function PrefChips({ prefs }: { prefs: ReturnType<typeof useZhPrefs> }) {
 
 const PAGE = "space-y-8";
 
-/** 번역 */
+/** 번역: 한국어 → 중국어 / 내가 쓴 중국어 첨삭 */
 export function ZhTranslateView() {
   const me = useMe();
   const phrases = useZhPhrases();
   // 문장 저장 여부 표시용. 함께 받아 두되 기다리지는 않는다
   useZhVocab();
   const prefs = useZhPrefs();
+  const [mode, setMode] = useLocalPref<TranslateMode>(MODE_KEY, "translate", MODES);
+  const writing = mode === "write";
 
   return (
     <div className={PAGE}>
-      <PageHeader
-        title="말하고 싶은 문장을 중국어로"
-        description="한국어로 쓰면 원하는 난이도의 중국어로 바꿔 줍니다. 번역한 문장은 아래에 쌓입니다."
-      />
-      {phrases.isError ? (
-        <QueryError error={phrases.error} onRetry={() => void phrases.refetch()} />
-      ) : !phrases.data ? (
-        <PageSkeleton />
-      ) : (
-        <TranslatePanel
-          phrases={phrases.data}
+      <div className="space-y-5">
+        <PageHeader
+          title={writing ? "내가 쓴 중국어를 첨삭받기" : "말하고 싶은 문장을 중국어로"}
+          description={
+            writing
+              ? "떠오르는 생각을 중국어로 자유롭게 써 보세요. 틀린 곳과 이유, 더 자연스러운 표현을 알려 줍니다."
+              : "한국어로 쓰면 원하는 난이도의 중국어로 바꿔 줍니다. 번역한 문장은 아래에 쌓입니다."
+          }
+        />
+        <Segmented<TranslateMode>
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "translate", label: "한국어 → 중국어", icon: <Languages className="size-3.5" /> },
+            { value: "write", label: "내 중국어 첨삭", icon: <PenLine className="size-3.5" /> },
+          ]}
+        />
+      </div>
+      {/* 오가도 쓰던 글이 남도록 둘 다 띄워 두고 하나만 보인다 */}
+      <div hidden={!writing}>
+        <WritingPanel
           showPinyin={prefs.showPinyin}
-          view={prefs.view}
-          onViewChange={prefs.setView}
-          hide={prefs.hide}
-          pinyinToggle={<PrefChips prefs={prefs} />}
+          pinyinToggle={
+            <Chip size="sm" selected={prefs.showPinyin} onClick={prefs.togglePinyin}>
+              병음 보기
+            </Chip>
+          }
           aiAvailable={me.data?.aiAvailable ?? true}
         />
-      )}
+      </div>
+      <div hidden={writing}>
+        {phrases.isError ? (
+          <QueryError error={phrases.error} onRetry={() => void phrases.refetch()} />
+        ) : !phrases.data ? (
+          <PageSkeleton />
+        ) : (
+          <TranslatePanel
+            phrases={phrases.data}
+            showPinyin={prefs.showPinyin}
+            view={prefs.view}
+            onViewChange={prefs.setView}
+            hide={prefs.hide}
+            pinyinToggle={<PrefChips prefs={prefs} />}
+            aiAvailable={me.data?.aiAvailable ?? true}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -176,34 +210,35 @@ function TranslatePanel({
   const [onlyFav, setOnlyFav] = React.useState(false);
 
   const trimmed = text.trim();
-  // 다듬기 제안은 그때 입력한 글에만 (그 뒤에 글을 고치면 숨긴다)
-  const [suggest, setSuggest] = React.useState<{ for: string; result: KoPolish } | null>(null);
-  const shownSuggest = suggest && suggest.for === text ? suggest.result : null;
+  // 다듬기는 입력칸의 글을 업그레이드한 글로 바로 바꾼다. 그 뒤에 직접 고치면 되돌리기는 사라진다
+  const [upgrade, setUpgrade] = React.useState<{ original: string; result: KoPolish } | null>(null);
+  const shownUpgrade = upgrade && upgrade.result.polished === text ? upgrade : null;
 
   function runPolish() {
     if (!trimmed || polish.isPending || translate.isPending) return;
-    const asked = text;
+    const original = text;
     polish.mutate(trimmed, {
-      onSuccess: (result) => setSuggest({ for: asked, result }),
-      onError: (e) => toast.push({ tone: "error", title: "문장을 다듬지 못했습니다", description: e.message }),
+      onSuccess: (result) => {
+        setText(result.polished);
+        setUpgrade({ original, result });
+      },
+      onError: (e) => toast.push({ tone: "error", title: "글을 다듬지 못했습니다", description: e.message }),
     });
   }
 
-  function applyPolish(andTranslate: boolean) {
-    if (!shownSuggest) return;
-    const next = shownSuggest.polished;
-    setText(next);
-    setSuggest(null);
-    if (andTranslate) submit(next);
+  function undoPolish() {
+    if (!shownUpgrade) return;
+    setText(shownUpgrade.original);
+    setUpgrade(null);
   }
 
-  function submit(source = trimmed) {
-    if (!source || translate.isPending) return;
+  function submit() {
+    if (!trimmed || translate.isPending) return;
     translate.mutate(
-      { source_ko: source, level },
+      { source_ko: trimmed, level },
       {
         onSuccess: (p) => {
-          setSuggest(null);
+          setUpgrade(null);
           setText("");
           setLastId(p.id);
           setQ("");
@@ -257,14 +292,8 @@ function TranslatePanel({
             className="min-h-[96px] text-[1.0625rem]"
           />
 
-          {shownSuggest && (
-            <PolishSuggestion
-              original={text}
-              result={shownSuggest}
-              onApply={() => applyPolish(false)}
-              onApplyAndTranslate={() => applyPolish(true)}
-              onDismiss={() => setSuggest(null)}
-            />
+          {shownUpgrade && (
+            <PolishResult original={shownUpgrade.original} result={shownUpgrade.result} onUndo={undoPolish} />
           )}
 
           <div className="flex items-center justify-between gap-3">

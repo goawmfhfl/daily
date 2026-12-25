@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { handler, requireUser, json, fail } from "@/lib/api-server";
+import { ZH_MAX_INPUT } from "@/lib/constants";
+import { correctChinese } from "@/lib/ai/zh-writing";
+import { hasOpenAI } from "@/lib/openai";
+import type { ZhWritingRow } from "@/lib/types";
+
+/** 긴 글은 첨삭과 단어 분절까지 수십 초 걸릴 수 있다 */
+export const maxDuration = 120;
+
+/** GET /api/zh-writings — 내가 쓴 중국어와 첨삭 목록, 최신순 */
+export const GET = handler(async () => {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("zh_writings")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) return fail(error.message, 500);
+  return json({ writings: (data ?? []) as ZhWritingRow[] });
+});
+
+const Body = z.object({
+  body: z.string().trim().min(1).max(ZH_MAX_INPUT),
+  /** 하고 싶었던 말 (한국어, 선택) */
+  intent_ko: z.string().trim().max(ZH_MAX_INPUT).nullable().optional(),
+});
+
+/** POST /api/zh-writings — 내가 쓴 중국어를 첨삭하고 저장 (첨삭이 실패하면 저장하지 않는다) */
+export const POST = handler(async (req) => {
+  const { supabase, user } = await requireUser();
+  const parsed = Body.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return fail(`중국어를 1~${ZH_MAX_INPUT}자로 써 주세요.`);
+  const { body } = parsed.data;
+  const intent_ko = parsed.data.intent_ko || null;
+  // 한국어 · 병음을 섞어 써도 되지만, 한국어뿐이면 번역이 맞다
+  if (!/[\p{Script=Han}A-Za-z]/u.test(body)) {
+    return fail("중국어가 한 글자도 없어요. 아는 단어만이라도 중국어나 병음으로 써 보세요.");
+  }
+  if (!hasOpenAI()) return fail("OPENAI_API_KEY 가 설정되지 않았습니다.", 503);
+
+  const { feedback, model } = await correctChinese(body, intent_ko);
+  const { data, error } = await supabase
+    .from("zh_writings")
+    .insert({ user_id: user.id, body, intent_ko, feedback, model })
+    .select("*")
+    .single<ZhWritingRow>();
+  if (error || !data) return fail(error?.message ?? "저장 실패", 500);
+  return json({ writing: data });
+});

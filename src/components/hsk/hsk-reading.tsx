@@ -1,16 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Check, Clock, Flag, Languages, LocateFixed, NotebookPen, Quote, X } from "lucide-react";
+import { ArrowRight, Check, Clock, Flag, Languages, Home, LocateFixed, Quote, RotateCcw, X } from "lucide-react";
 import type { HskBlank, HskGraded, HskSetRow } from "@/lib/types";
 import { HSK_KIND_LABEL, OPTION_LETTERS, UNDERLINE } from "@/lib/hsk";
 import { cn } from "@/lib/utils";
 import { useHskStudy, useSubmitHsk } from "@/lib/query/hooks";
+import { ZhButton } from "@/components/chinese/zh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
-import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { ReportDialog, ScoreCard, SelectHint, SetHeader, mmss } from "./hsk-solve";
 import { HskStudy } from "./hsk-study";
 
@@ -88,23 +88,17 @@ function PassageCard({ children, scrollRef }: { children: React.ReactNode; scrol
 export function ReadingSolve({
   set,
   mode,
-  retryNos,
   onDone,
   onQuit,
 }: {
   set: HskSetRow;
   mode: "first" | "retry";
-  retryNos?: number[];
   onDone: (r: { selected: Record<string, number>; graded: HskGraded[]; duration: number }) => void;
   onQuit: () => void;
 }) {
   const toast = useToast();
   const submit = useSubmitHsk();
-  // 다시 풀기는 틀렸던 문항만 보여 준다
-  const targets = React.useMemo(
-    () => set.blanks.filter((b) => mode === "first" || retryNos?.includes(b.no)),
-    [set.blanks, mode, retryNos],
-  );
+  const targets = set.blanks;
   const [picked, setPicked] = React.useState<Record<number, number>>({});
   const [active, setActive] = React.useState(targets[0]?.no ?? 1);
   const [startedAt] = React.useState(() => Date.now());
@@ -172,10 +166,10 @@ export function ReadingSolve({
             <Button variant="ghost" size="sm" onClick={onQuit}>그만두기</Button>
           </div>
         }
-        badge={mode === "retry" ? <Badge tone="warning">다시 풀기 · {targets.length}문항</Badge> : null}
+        badge={mode === "retry" ? <Badge tone="warning">다시 풀기</Badge> : null}
       />
 
-      <SelectToVocab className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
         <PassageCard>
           <ReadingText passage={set.passage} />
           <SelectHint />
@@ -213,9 +207,8 @@ export function ReadingSolve({
                 {b.options.map((o, i) => {
                   const on = picked[b.no] === i;
                   return (
-                    <button
+                    <ZhButton
                       key={i}
-                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setActive(b.no);
@@ -233,14 +226,14 @@ export function ReadingSolve({
                         {OPTION_LETTERS[i]}
                       </span>
                       <span lang="zh-CN" className="text-body leading-relaxed">{o}</span>
-                    </button>
+                    </ZhButton>
                   );
                 })}
               </div>
             </li>
           ))}
         </ol>
-      </SelectToVocab>
+      </div>
 
       <div className="sticky bottom-20 z-20 md:bottom-6">
         <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-border bg-surface/95 p-2 pl-4 shadow-lg backdrop-blur">
@@ -267,6 +260,7 @@ export function ReadingResult({
   mode,
   onNext,
   onHome,
+  onRetry,
 }: {
   set: HskSetRow;
   selected: Record<string, number>;
@@ -275,6 +269,8 @@ export function ReadingResult({
   mode: "first" | "retry";
   onNext?: () => void;
   onHome: () => void;
+  /** 이 세트를 처음부터 다시 */
+  onRetry: () => void;
 }) {
   const correct = graded.filter((g) => g.correct).length;
   const gradedNos = new Set(graded.map((g) => g.no));
@@ -302,9 +298,9 @@ export function ReadingResult({
   return (
     <div className="space-y-5">
       <SetHeader set={set} right={<Button variant="ghost" size="sm" onClick={onHome}>독해 홈</Button>} />
-      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} unit="문항" />
+      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} />
 
-      <SelectToVocab className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
         <PassageCard scrollRef={scrollRef}>
           {highlight && (
             <p className="flex items-center gap-1.5 text-micro font-medium text-warning">
@@ -340,7 +336,10 @@ export function ReadingResult({
           ))}
           <li className="flex justify-center gap-2 pt-2">
             <Button variant="secondary" onClick={onHome}>
-              <NotebookPen className="size-4" /> 오답노트 보기
+              <Home className="size-4" /> 독해 홈
+            </Button>
+            <Button variant="secondary" onClick={onRetry}>
+              <RotateCcw className="size-4" /> 다시 풀기
             </Button>
             {onNext && (
               <Button onClick={onNext}>
@@ -349,7 +348,7 @@ export function ReadingResult({
             )}
           </li>
         </ol>
-      </SelectToVocab>
+      </div>
 
       <ReportDialog open={confirm} onClose={() => setConfirm(false)} set={set} onDone={onHome} />
     </div>

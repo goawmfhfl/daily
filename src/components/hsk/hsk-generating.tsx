@@ -56,14 +56,12 @@ const TOPIC_STEPS = [
 ] as const;
 
 export function HskGenerating({
-  similar,
   order,
   listening,
   writing,
   speaking,
   onCancel,
 }: {
-  similar: boolean;
   /** 5급 단락 배열 */
   order?: boolean;
   /** 듣기 (녹음 단계가 더 있다) */
@@ -102,7 +100,7 @@ export function HskGenerating({
         <div className="flex flex-col items-center text-center">
           <Spinner className="size-6 text-accent" />
           <p className="mt-4 text-heading font-semibold">
-            {similar ? "비슷한 문제를 만들고 있어요" : one ? "새 문제를 만들고 있어요" : "새 세트를 만들고 있어요"}
+            {one ? "새 문제를 만들고 있어요" : "새 세트를 만들고 있어요"}
           </p>
           <p className="mt-1 text-caption text-muted">
             {speaking

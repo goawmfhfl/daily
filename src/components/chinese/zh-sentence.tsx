@@ -5,6 +5,7 @@ import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import type { ZhSegment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useAddZhVocab, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
+import { ZhButton } from "./zh-button";
 import { Spinner } from "@/components/ui/spinner";
 
 const isPunct = (s: string) => !/\p{Script=Han}/u.test(s) && !/[A-Za-z0-9]/.test(s);
@@ -75,9 +76,8 @@ export function ZhSentence({
     const active = picked === i;
     const mark = marks?.(i);
     return (
-      <button
+      <ZhButton
         key={i}
-        type="button"
         onClick={() => setPicked(active ? null : i)}
         aria-pressed={active}
         title={s.ko || undefined}
@@ -98,13 +98,13 @@ export function ZhSentence({
             {s.pinyin}
           </rt>
         </ruby>
-      </button>
+      </ZhButton>
     );
   }
 
   return (
     <div className={className}>
-      <p lang="zh-CN" className="flex flex-wrap items-end gap-x-1.5 gap-y-2 leading-none">
+      <p data-zh-context lang="zh-CN" className="flex flex-wrap items-end gap-x-1.5 gap-y-2 leading-none">
         {groups.map((g) => (
           <span key={g[0]} className="flex items-end">
             {g.map(renderSegment)}

@@ -23,7 +23,7 @@ const Body = z.object({
   focus_words: z.array(z.string().max(12)).max(5).optional(),
   /** true 면 바로 풀 세트(꺼낸 것으로 표시), false 면 풀에 쌓기 */
   serve: z.boolean().default(false),
-  /** 오답노트의 "비슷한 문제" (2부분은 단어 대신 같은 주제·형식으로) */
+  /** 비슷한 문제로 만들기 (2부분은 단어 대신 같은 주제·형식으로). 지금 화면에서는 쓰지 않는다 */
   similar: z.boolean().optional(),
 });
 

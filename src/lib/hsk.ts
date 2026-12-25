@@ -1,4 +1,3 @@
-import { addDaysKey } from "@/lib/utils";
 import type { HskSetRow } from "@/lib/types";
 
 /** 2부분 형식: 6급은 문장 고르기(选句填空), 5급(HSK 3.0)은 단락 배열(排列顺序) */
@@ -307,22 +306,4 @@ export function splitHskSentences(text: string): Array<{ from: number; to: numbe
   }
   push(start, text.length);
   return out;
-}
-
-/* 오답노트 복습: 맞히면 내일 → 3일 → 1주, 세 번 맞히면 해결. 틀리면 처음부터 */
-export const WRONG_INTERVALS = [1, 3, 7] as const;
-
-export function nextWrongState(
-  cur: { stage: number; review_count: number },
-  correct: boolean,
-  today: string,
-): { stage: number; due_on: string | null; review_count: number; resolved_at: string | null } {
-  if (!correct) {
-    return { stage: 0, due_on: addDaysKey(today, 1), review_count: cur.review_count + 1, resolved_at: null };
-  }
-  const stage = cur.stage + 1;
-  if (stage >= WRONG_INTERVALS.length) {
-    return { stage, due_on: null, review_count: cur.review_count + 1, resolved_at: new Date().toISOString() };
-  }
-  return { stage, due_on: addDaysKey(today, WRONG_INTERVALS[stage]), review_count: cur.review_count + 1, resolved_at: null };
 }

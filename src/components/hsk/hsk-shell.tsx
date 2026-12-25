@@ -18,7 +18,7 @@ export function HskShell({ children }: { children: React.ReactNode }) {
       <div className="space-y-5">
         <PageHeader
           title="HSK 시험 대비"
-          description="영역별로 AI가 만든 HSK 문제를 풀고, 틀린 문제는 오답노트로 다시 풉니다."
+          description="영역별로 AI가 만든 HSK 문제를 풀고, 푼 세트는 언제든 처음부터 다시 풉니다."
         />
         <nav aria-label="HSK 영역" className="flex flex-wrap gap-1.5">
           {HSK_SECTIONS.map((s) => {

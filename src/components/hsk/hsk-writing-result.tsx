@@ -13,13 +13,13 @@ import {
 } from "@/lib/hsk-writing";
 import { cn } from "@/lib/utils";
 import { useReportHsk } from "@/lib/query/hooks";
+import { ZhButton } from "@/components/chinese/zh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
-import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { PlayButtons } from "@/components/talk/talk-bits";
 import { AddWord, SelectHint, mmss } from "./hsk-solve";
 import { HskStudy } from "./hsk-study";
@@ -52,7 +52,7 @@ export function WritingResult({
   const [report, setReport] = React.useState(false);
 
   return (
-    <SelectToVocab className="space-y-5 pb-10">
+    <div className="space-y-5 pb-10">
       <WritingHeader
         set={set}
         showType
@@ -136,7 +136,7 @@ export function WritingResult({
         </Button>
       </div>
       <ReportWriting open={report} onClose={() => setReport(false)} set={set} onDone={onHome} />
-    </SelectToVocab>
+    </div>
   );
 }
 
@@ -247,7 +247,7 @@ export function PointRow({
 
 /* ───────── 내 글 ───────── */
 
-interface Located {
+export interface Located {
   /** 화면 번호 (글 순서) */
   n: number;
   from: number;
@@ -256,7 +256,7 @@ interface Located {
 }
 
 /** 고친 곳을 글 속 위치로 (겹치면 다음 자리를 찾는다), 글 순서대로 번호 */
-function locate(body: string, corrections: HskEssayGrading["corrections"]): Located[] {
+export function locate(body: string, corrections: HskEssayGrading["corrections"]): Located[] {
   const used: Array<[number, number]> = [];
   const out: Omit<Located, "n">[] = [];
   for (const c of corrections) {
@@ -313,8 +313,7 @@ export function MyEssay({
               <ol className="space-y-2">
                 {marks.map((m) => (
                   <li key={m.n}>
-                    <button
-                      type="button"
+                    <ZhButton
                       onClick={() => setActive(active === m.n ? null : m.n)}
                       className={cn(
                         "flex w-full gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
@@ -333,7 +332,7 @@ export function MyEssay({
                         </p>
                         <p className="text-caption leading-relaxed text-muted">{m.c.reason_ko}</p>
                       </div>
-                    </button>
+                    </ZhButton>
                   </li>
                 ))}
               </ol>
@@ -375,7 +374,7 @@ export function MyEssay({
 }
 
 /** 내 글 위에 고친 곳: 틀린 말은 빨간 취소선, 바로 뒤에 고친 말 초록, 번호 */
-function MarkedEssay({
+export function MarkedEssay({
   body,
   marks,
   active,
@@ -391,16 +390,15 @@ function MarkedEssay({
   for (const m of marks) {
     if (m.from > at) parts.push(body.slice(at, m.from));
     parts.push(
-      <button
+      <ZhButton
         key={m.n}
-        type="button"
         onClick={() => onPick(active === m.n ? null : m.n)}
         className={cn("inline rounded px-0.5 text-left transition-colors", active === m.n ? "bg-accent-soft" : "hover:bg-surface-2")}
       >
         <del className="text-danger decoration-danger/70">{m.c.original}</del>
         <ins className="font-semibold text-success no-underline">{m.c.corrected}</ins>
         <sup className="ml-0.5 text-[0.625rem] font-bold text-danger">{m.n}</sup>
-      </button>,
+      </ZhButton>,
     );
     at = m.to;
   }

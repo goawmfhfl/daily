@@ -2,7 +2,7 @@ import { z } from "zod";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
 
 const Patch = z.union([
-  /** "정답이 이상해요": 풀·오답노트·기록에서 뺀다 */
+  /** "정답이 이상해요": 풀·기록에서 뺀다 */
   z.object({ status: z.literal("reported") }),
   /** 만드는 동안 기다리지 않고 돌아갔으면, 완성된 세트를 풀로 돌려놓는다 */
   z.object({ return_to_pool: z.literal(true) }),

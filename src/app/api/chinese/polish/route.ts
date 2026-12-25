@@ -5,9 +5,12 @@ import { polishKorean } from "@/lib/ai/ko-polish";
 import { hasOpenAI } from "@/lib/openai";
 import type { KoPolish } from "@/lib/types";
 
+/** 긴 글은 두 번 부를 수 있다 */
+export const maxDuration = 60;
+
 const Body = z.object({ text: z.string().trim().min(1).max(ZH_MAX_INPUT) });
 
-/** POST /api/chinese/polish { text } — 번역 전에 한국어를 말투 그대로 다듬은 제안 (저장하지 않음) */
+/** POST /api/chinese/polish { text } — 내가 쓴 한국어를 뜻과 말투는 그대로 두고 업그레이드한 글 (저장은 번역할 때) */
 export const POST = handler(async (req) => {
   await requireUser();
   const parsed = Body.safeParse(await req.json().catch(() => ({})));

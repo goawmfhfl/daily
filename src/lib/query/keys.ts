@@ -35,6 +35,8 @@ export const qk = {
   chinese: ["chinese"] as const,
   /** 번역 하나의 문장별 짝 (다시 번역하면 같은 id 라 만든 시각까지 키에 넣는다) */
   zhPairs: (translationId: string, version: string) => ["chinese", "pairs", translationId, version] as const,
+  /** 내가 쓴 중국어 첨삭 */
+  zhWritings: ["zh-writings"] as const,
   /** 중국어 단어장 */
   zhVocab: ["zh-vocab"] as const,
   /** 드래그한 중국어 바로 풀기 (글 + 문맥마다) */
@@ -43,7 +45,7 @@ export const qk = {
   talk: ["talk"] as const,
   /** 연습 하나 (대화 포함) */
   talkSession: (id: string) => ["talk", "session", id] as const,
-  /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·오답노트·최근 세트) */
+  /** HSK 독해: 급수별 첫 화면 요약 (풀·정답률·최근 세트) */
   /** 독해는 예전 키 그대로, 듣기는 영역을 붙인다 */
   hsk: (level: number, section: "reading" | "listening" | "writing" | "speaking" = "reading") =>
     section === "reading" ? (["hsk", level] as const) : (["hsk", section, level] as const),

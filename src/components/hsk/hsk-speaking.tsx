@@ -159,7 +159,6 @@ export function HskSpeakingPanel({ aiAvailable }: { aiAvailable: boolean }) {
     <div ref={topRef} className="scroll-mt-6">
       {view.kind === "generating" ? (
         <HskGenerating
-          similar={false}
           speaking={view.part}
           onCancel={() => {
             waiting.current++;

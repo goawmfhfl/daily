@@ -140,7 +140,6 @@ export function HskWritingPanel({ aiAvailable }: { aiAvailable: boolean }) {
     <div ref={topRef} className="scroll-mt-6">
       {view.kind === "generating" ? (
         <HskGenerating
-          similar={false}
           writing={view.picture ? "picture" : "topic"}
           onCancel={() => {
             waiting.current++;

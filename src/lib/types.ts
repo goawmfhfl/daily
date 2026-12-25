@@ -308,12 +308,39 @@ export interface ZhPair {
   to: number;
 }
 
-/** 번역 전 한국어 다듬기 제안 (저장하지 않음) */
+/** 다듬기: 업그레이드한 한국어 글 */
 export interface KoPolish {
   polished: string;
   changed: boolean;
-  /** 무엇을 고쳤는지 짧게 (최대 3) */
+  /** 무엇이 좋아졌는지 짧게 (최대 3) */
   notes: string[];
+}
+
+/** 내가 쓴 중국어 첨삭 결과 */
+export interface ZhFeedback {
+  /** 선생님이 이해한 뜻 */
+  meaning_ko: string;
+  /** 내 글에 그대로 있는 구절만 (화면에서 그 자리를 칠한다) */
+  corrections: HskEssayCorrection[];
+  /** 내 문장을 살려 최소한으로 고친 글 */
+  corrected: string;
+  pinyin: string;
+  segments: ZhSegment[];
+  /** 같은 뜻을 중국 사람이 말한다면. corrected 로 충분하면 null */
+  natural: { hanzi: string; pinyin: string; note_ko: string } | null;
+  good: Array<{ quote: string; note_ko: string }>;
+  comment_ko: string;
+}
+
+export interface ZhWritingRow {
+  id: string;
+  user_id: string;
+  body: string;
+  /** 하고 싶었던 말 (한국어, 선택) */
+  intent_ko: string | null;
+  feedback: ZhFeedback;
+  model: string;
+  created_at: string;
 }
 
 export interface ZhPhraseRow {
@@ -343,6 +370,8 @@ export interface ZhLookup {
   part_of_speech: string;
   /** 문맥 속 뜻 (구 · 문장이면 해석) */
   meaning: string;
+  /** 그 말이 들어 있는 문장의 해석. 문맥이 없으면 "" */
+  sentence_ko: string;
 }
 
 export interface ZhVocabRow {
@@ -764,29 +793,14 @@ export interface HskAttemptRow {
   created_at: string;
 }
 
-export interface HskWrongRow {
-  id: string;
-  set_id: string;
-  blank_no: number;
-  selected: number;
-  answer: number;
-  /** 0~3, 3번 연속 맞히면 resolved */
-  stage: number;
-  due_on: string | null;
-  review_count: number;
-  resolved_at: string | null;
-  created_at: string;
-}
-
-export type HskWrongWithSet = HskWrongRow & { hsk_sets: HskSetRow };
-export type HskAttemptWithSet = HskAttemptRow & { hsk_sets: HskSetRow };
+/** 최근 푼 세트: 그 세트를 마지막으로 푼 기록 + 모두 몇 번 풀었는지 */
+export type HskRecentSet = HskAttemptRow & { hsk_sets: HskSetRow; tries: number };
 
 export interface HskSummary {
   /** 부분별로 아직 안 꺼낸 세트 수 */
   pools: Record<string, number>;
   stats: { sets: number; correct: number; total: number };
-  wrong: HskWrongWithSet[];
-  recent: HskAttemptWithSet[];
+  recent: HskRecentSet[];
 }
 
 export interface HskGraded {

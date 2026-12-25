@@ -6,11 +6,11 @@ import type { HskEssayGrading, HskEssayRow, HskSetRow, HskSpeakingTask } from "@
 import { HSK_SPEAK_TYPES, SPEAK_CRITERIA, hskSpeakPartMeta, spokenSec } from "@/lib/hsk-speaking";
 import { groupSequence, lineClip } from "@/lib/hsk-listening";
 import { cn } from "@/lib/utils";
+import { ZhButton } from "@/components/chinese/zh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
-import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { PlayerBar, Wave, useListenPlayer, type Player } from "./hsk-listening";
 import { SelectHint, mmss } from "./hsk-solve";
 import { PhotoPanels, SpeakingHeader } from "./hsk-speaking-bits";
@@ -42,7 +42,7 @@ export function SpeakingResult({
   const sec = spokenSec(essay.chars);
 
   return (
-    <SelectToVocab className="space-y-5 pb-10">
+    <div className="space-y-5 pb-10">
       <SpeakingHeader
         set={set}
         showType
@@ -129,7 +129,7 @@ export function SpeakingResult({
           set.part === 1 ? "음성 · 지문이 이상하거나 " : set.part === 2 ? "사진이 이야기와 맞지 않거나 " : "질문이 이상하거나 "
         }모범답변이 이상한 문제는 빼 둡니다. ${meta.short} 기록에서도 이 문제로 답한 것이 사라집니다.`}
       />
-    </SelectToVocab>
+    </div>
   );
 }
 
@@ -236,8 +236,7 @@ function RetellReview({ set, grading: g }: { set: HskSetRow; grading: HskEssayGr
                     <Icon className="size-3.5" /> {s.label}
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <button
-                      type="button"
+                    <ZhButton
                       disabled={!group}
                       onClick={() => play(key, [{ clip: lineClip(0, i), gap: 0 }])}
                       className="group inline text-left"
@@ -251,7 +250,7 @@ function RetellReview({ set, grading: g }: { set: HskSetRow; grading: HskEssayGr
                       ) : (
                         <Play className="ml-1 inline size-3 text-subtle opacity-60 group-hover:opacity-100" />
                       )}
-                    </button>
+                    </ZhButton>
                     {showKo && group?.ko?.[i] && <p className="text-caption leading-relaxed text-muted">{group.ko[i]}</p>}
                     <p className="text-caption">
                       <Badge className="mr-1.5">핵심</Badge>

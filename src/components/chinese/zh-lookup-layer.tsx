@@ -4,42 +4,62 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { useAddZhVocab, useZhLookup, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
+import { ZH_VOCAB_MAX_INPUT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 
-/** 풀어 줄 만한 선택인지: 한자가 있고, 너무 길지 않게 (문장까지 20자) */
-const MAX_LEN = 20;
+/** 한 번에 풀어 줄 최대 글자 수 (단어장에 넣을 수 있는 길이와 같다) */
+const MAX_LEN = ZH_VOCAB_MAX_INPUT;
 const EDGE = /^[\s\p{P}\p{S}\d]+|[\s\p{P}\p{S}\d]+$/gu;
 
+const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
+
+/** 한자가 있고 한국어 문장이 아닌 선택만 (한국어 설명을 드래그할 때는 뜨지 않게) */
 function cleanSelection(raw: string) {
   const t = raw.replace(/\s+/g, "").replace(EDGE, "");
-  if (!t || [...t].length > MAX_LEN || !/\p{Script=Han}/u.test(t)) return null;
+  const han = count(t, /\p{Script=Han}/gu);
+  if (!han || [...t].length > MAX_LEN || count(t, /[가-힣]/g) > han) return null;
   return t;
 }
 
-/** 선택한 글이 들어 있는 문장 (AI가 문맥에 맞는 뜻을 고르게) */
-function sentenceAround(container: Element | null, text: string) {
-  const all = (container?.textContent ?? "").replace(/\s+/g, "");
-  const sentence = all.split(/(?<=[。！？；!?])/).find((s) => s.includes(text));
-  return (sentence ?? all.slice(0, 120)).trim() || null;
+/** 요소의 글 (한자 아래 붙은 병음은 빼고) */
+function plainText(el: Element) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let out = "";
+  while (walker.nextNode()) {
+    if (!walker.currentNode.parentElement?.closest("rt, del, sup")) out += walker.currentNode.textContent ?? "";
+  }
+  return out.replace(/\s+/g, "");
 }
+
+/** 선택한 글이 들어 있는 문장 (AI가 문맥에 맞는 뜻을 고르고, 그 문장도 해석하게). 선택이 문장 전체면 null */
+function sentenceAround(container: Element | null, text: string) {
+  if (!container) return null;
+  const all = plainText(container);
+  const sentence = all.split(/(?<=[。！？；!?][”’」』）]*)(?![”’」』）。！？!?])/).find((s) => s.includes(text));
+  if (!sentence || sentence.length > 400 || sentence.replace(EDGE, "") === text) return null;
+  return sentence;
+}
+
+const BLOCK = "p, li, blockquote, td, h1, h2, h3, dd, dt, div";
 
 interface Picked {
   text: string;
   context: string | null;
+  /** 카드를 띄울 곳: 창(dialog) 안의 글이면 그 창 안에 (바깥에 두면 창에 가린다) */
+  host: Element;
   /** 선택 영역 (화면 기준) */
   rect: { top: number; bottom: number; left: number; width: number };
 }
 
 /**
- * 안쪽 글에서 중국어를 드래그(모바일은 길게 눌러 선택)하면
- * 선택 옆에 작은 카드가 떠서 병음 · 품사 · 문맥 속 뜻을 바로 보여 준다 (단어장에 있으면 저장된 뜻).
+ * 어느 화면이든 중국어를 드래그(모바일은 길게 눌러 선택)하면 선택 옆에 작은 카드가 떠서
+ * 병음 · 품사 · 문맥 속 뜻과 그 문장의 해석을 보여 준다 (단어장에 있으면 저장된 뜻을 먼저).
  * 카드의 "단어장에 추가"를 누르면 그때 단어장 AI가 뜻 · 예문 카드를 만든다.
- * 문맥은 가장 가까운 [data-zh-context] 요소의 글에서 그 문장을 찾아 쓴다.
+ * 앱 레이아웃에 하나만 둔다. 문맥은 가장 가까운 [data-zh-context] 요소(없으면 문단)의 글에서 찾는다.
  */
-export function SelectToVocab({ children, className }: { children: React.ReactNode; className?: string }) {
-  const ref = React.useRef<HTMLDivElement>(null);
+export function ZhLookupLayer() {
   const cardRef = React.useRef<HTMLDivElement>(null);
   /** 마지막으로 누른 곳이 카드 안인지 (모바일은 카드를 누르면 선택이 풀리므로 그때는 카드를 둔다) */
   const insideRef = React.useRef(false);
@@ -47,13 +67,11 @@ export function SelectToVocab({ children, className }: { children: React.ReactNo
 
   const read = React.useCallback(() => {
     const sel = window.getSelection();
-    const root = ref.current;
-    if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !root) {
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
       if (insideRef.current) return;
       return setPicked(null);
     }
     const range = sel.getRangeAt(0);
-    if (!root.contains(range.commonAncestorContainer)) return setPicked(null);
     const text = cleanSelection(sel.toString());
     if (!text) return setPicked(null);
     const r = range.getBoundingClientRect();
@@ -63,7 +81,8 @@ export function SelectToVocab({ children, className }: { children: React.ReactNo
     const node = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
     setPicked({
       text,
-      context: sentenceAround(node?.closest("[data-zh-context]") ?? null, text),
+      context: sentenceAround(node?.closest("[data-zh-context]") ?? node?.closest(BLOCK) ?? null, text),
+      host: node?.closest("dialog[open]") ?? document.body,
       rect: { top: r.top, bottom: r.bottom, left: r.left, width: r.width },
     });
   }, []);
@@ -116,25 +135,20 @@ export function SelectToVocab({ children, className }: { children: React.ReactNo
     };
   }, [read]);
 
-  return (
-    <div ref={ref} className={className}>
-      {children}
-      {picked && createPortal(<LookupCard ref={cardRef} picked={picked} />, document.body)}
-    </div>
-  );
+  return picked && createPortal(<LookupCard ref={cardRef} picked={picked} />, picked.host);
 }
 
-const CARD_W = 300;
+const CARD_W = 320;
 /** 카드 높이 어림 (위 · 아래 어디에 둘지 고를 때만) */
-const CARD_H = 160;
+const CARD_H = 220;
 
 function LookupCard({ picked, ref }: { picked: Picked; ref: React.Ref<HTMLDivElement> }) {
   const vocab = useZhVocab();
   const add = useAddZhVocab();
   const jobs = useZhVocabJobs();
   const savedItem = vocab.data?.find((v) => v.hanzi === picked.text || v.input === picked.text);
-  // 단어장에 있으면 저장된 뜻을 바로 보여 주고 AI 에 묻지 않는다
-  const lookup = useZhLookup(picked.text, picked.context, !savedItem);
+  // 단어장에 있으면 저장된 뜻을 바로 보여 준다. 문장이 따로 있으면 그 해석은 AI 에 묻는다
+  const lookup = useZhLookup(picked.text, picked.context, !savedItem || !!picked.context);
   const pending = jobs.some((j) => j.status === "pending" && j.text === picked.text);
 
   const pinyin = savedItem?.pinyin ?? lookup.data?.pinyin;
@@ -172,7 +186,7 @@ function LookupCard({ picked, ref }: { picked: Picked; ref: React.Ref<HTMLDivEle
       )}
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span lang="zh-CN" className="text-[1.25rem] font-semibold leading-snug">{picked.text}</span>
+        <span lang="zh-CN" className="line-clamp-3 text-[1.25rem] font-semibold leading-snug">{picked.text}</span>
         {pinyin ? (
           <span className="text-caption text-muted">{pinyin}</span>
         ) : (
@@ -201,6 +215,17 @@ function LookupCard({ picked, ref }: { picked: Picked; ref: React.Ref<HTMLDivEle
           <p className="text-subtle">뜻을 찾지 못했어요</p>
         )}
       </div>
+
+      {picked.context && (lookup.isPending || lookup.data?.sentence_ko) && (
+        <div className="mt-2.5 border-t border-border pt-2.5 text-caption leading-relaxed">
+          <p className="text-micro font-medium text-subtle">이 문장은</p>
+          {lookup.data?.sentence_ko ? (
+            <p className="mt-0.5 line-clamp-4 text-foreground/90">{lookup.data.sentence_ko}</p>
+          ) : (
+            <Skeleton className="mt-1 h-3.5 w-4/5" />
+          )}
+        </div>
+      )}
 
       <div className="mt-3 flex justify-end">
         <button

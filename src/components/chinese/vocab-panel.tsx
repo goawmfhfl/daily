@@ -30,7 +30,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/ui/pagination";
 import { useToast } from "@/components/ui/toast";
 import { VocabCard } from "./vocab-card";
-import { SelectToVocab } from "./select-to-vocab";
 import { VocabTestSetup, shuffle } from "./vocab-test-setup";
 import { VocabTest } from "./vocab-test";
 import { STATUS_META, vocabStatus, wrongCount, type VocabStatus } from "@/lib/zh-review";
@@ -358,7 +357,7 @@ export function VocabPanel({
         ) : (
           <div ref={listTopRef} className="scroll-mt-16 space-y-4 md:scroll-mt-6">
           {/* 예문·해석 속 모르는 단어도 드래그하면 뜻 · 병음, 원하면 단어장에 추가 */}
-          <SelectToVocab>
+          <div>
           <ul className="space-y-3">
             {paged.map((v) => (
               <li key={v.id}>
@@ -377,7 +376,7 @@ export function VocabPanel({
               </li>
             ))}
           </ul>
-          </SelectToVocab>
+          </div>
           {pickMode && (
             <StartBar
               total={filtered.length}

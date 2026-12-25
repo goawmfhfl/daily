@@ -1,3 +1,4 @@
+import { ZhLookupLayer } from "@/components/chinese/zh-lookup-layer";
 import { AppShell } from "@/components/layout/app-shell";
 
 /**
@@ -6,5 +7,11 @@ import { AppShell } from "@/components/layout/app-shell";
  * 탭을 누를 때 서버 왕복 없이 바로 전환된다. 데이터는 React Query 캐시에서 온다.
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
-  return <AppShell wide>{children}</AppShell>;
+  return (
+    <AppShell wide>
+      {children}
+      {/* 어느 화면이든 중국어를 드래그하면 뜻 · 문장 해석 · 단어장 추가 */}
+      <ZhLookupLayer />
+    </AppShell>
+  );
 }

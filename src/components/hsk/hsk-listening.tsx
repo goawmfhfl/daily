@@ -9,7 +9,7 @@ import {
   Flag,
   Headphones,
   Languages,
-  NotebookPen,
+  Home,
   Play,
   RotateCcw,
   Square,
@@ -22,12 +22,12 @@ import { stopSpeech, usePlayState } from "@/lib/talk-audio";
 import { useHskStudy, useSubmitHsk } from "@/lib/query/hooks";
 import { useLocalFlag } from "@/lib/local-pref";
 import { cn } from "@/lib/utils";
+import { ZhButton } from "@/components/chinese/zh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
-import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { ReportDialog, ScoreCard, SelectHint, SetHeader, mmss } from "./hsk-solve";
 import { QuestionReview } from "./hsk-reading";
 import { HskStudy } from "./hsk-study";
@@ -246,24 +246,18 @@ function groupTitle(g: HskListenGroup) {
 export function ListeningSolve({
   set,
   mode,
-  retryNos,
   onDone,
   onQuit,
 }: {
   set: HskSetRow;
   mode: "first" | "retry";
-  retryNos?: number[];
   onDone: (r: { selected: Record<string, number>; graded: HskGraded[]; duration: number }) => void;
   onQuit: () => void;
 }) {
   const toast = useToast();
   const submit = useSubmitHsk();
   const script = set.script!;
-  const targets = React.useMemo(
-    () => set.blanks.filter((b) => mode === "first" || retryNos?.includes(b.no)),
-    [set.blanks, mode, retryNos],
-  );
-  const only = mode === "retry" ? retryNos : undefined;
+  const targets = set.blanks;
   const groups = React.useMemo(
     () =>
       script.groups
@@ -304,15 +298,15 @@ export function ListeningSolve({
     (gi: number) => {
       if (player.playing?.key === `g${gi}`) return player.stop();
       setPlays((p) => ({ ...p, [gi]: (p[gi] ?? 0) + 1 }));
-      void player.play(`g${gi}`, groupSequence(script.groups[gi], gi, only)).then(failToast);
+      void player.play(`g${gi}`, groupSequence(script.groups[gi], gi)).then(failToast);
     },
-    [player, script.groups, only, failToast],
+    [player, script.groups, failToast],
   );
 
   function playAll() {
     if (allMode) return player.stop();
     const steps = groups.flatMap(({ g, gi, qs }, i) => {
-      const seq = groupSequence(g, gi, only);
+      const seq = groupSequence(g, gi);
       const last = seq[seq.length - 1];
       seq[seq.length - 1] = { ...last, gap: i === groups.length - 1 ? 0 : ANSWER_PAUSE_MS * qs.length };
       return seq;
@@ -390,7 +384,7 @@ export function ListeningSolve({
             <Button variant="ghost" size="sm" onClick={onQuit}>그만두기</Button>
           </div>
         }
-        badge={mode === "retry" ? <Badge tone="warning">다시 풀기 · {targets.length}문항</Badge> : null}
+        badge={mode === "retry" ? <Badge tone="warning">다시 풀기</Badge> : null}
       />
 
       <Card>
@@ -515,9 +509,8 @@ function OptionsRow({
         {b.options.map((o, i) => {
           const on = picked === i;
           return (
-            <button
+            <ZhButton
               key={i}
-              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onPick(i);
@@ -532,7 +525,7 @@ function OptionsRow({
             >
               <span className={cn("w-4 shrink-0 text-caption font-bold", on ? "opacity-80" : "text-subtle")}>{OPTION_LETTERS[i]}</span>
               <span lang="zh-CN" className="text-body leading-snug">{o}</span>
-            </button>
+            </ZhButton>
           );
         })}
       </div>
@@ -551,6 +544,7 @@ export function ListeningResult({
   mode,
   onNext,
   onHome,
+  onRetry,
 }: {
   set: HskSetRow;
   selected: Record<string, number>;
@@ -559,6 +553,8 @@ export function ListeningResult({
   mode: "first" | "retry";
   onNext?: () => void;
   onHome: () => void;
+  /** 이 세트를 처음부터 다시 */
+  onRetry: () => void;
 }) {
   const script = set.script!;
   const player = useListenPlayer(set);
@@ -585,9 +581,9 @@ export function ListeningResult({
     b.evidence ? g.lines.findIndex((l) => l.text.includes(b.evidence!)) : -1;
 
   return (
-    <SelectToVocab className="space-y-5">
+    <div className="space-y-5">
       <SetHeader set={set} right={<Button variant="ghost" size="sm" onClick={onHome}>듣기 홈</Button>} />
-      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} unit="문항" />
+      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} />
 
       <Card>
         <CardBody className="space-y-3">
@@ -674,7 +670,10 @@ export function ListeningResult({
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
         <Button variant="secondary" onClick={onHome}>
-          <NotebookPen className="size-4" /> 오답노트 보기
+          <Home className="size-4" /> 듣기 홈
+        </Button>
+        <Button variant="secondary" onClick={onRetry}>
+          <RotateCcw className="size-4" /> 다시 풀기
         </Button>
         {onNext && (
           <Button onClick={onNext}>
@@ -687,7 +686,7 @@ export function ListeningResult({
       </div>
 
       <ReportDialog open={confirm} onClose={() => setConfirm(false)} set={set} onDone={onHome} />
-    </SelectToVocab>
+    </div>
   );
 }
 
@@ -725,15 +724,12 @@ function Transcript({
           {g.lines.map((l, li) => {
             const t = tone(li);
             return (
-              <span
+              <ZhButton
                 key={li}
-                role="button"
-                tabIndex={0}
                 onClick={() => onLine(li)}
-                onKeyDown={(e) => e.key === "Enter" && onLine(li)}
                 title="이 문장 듣기"
                 className={cn(
-                  "cursor-pointer rounded-sm transition-colors hover:bg-surface-2",
+                  "inline rounded-sm transition-colors hover:bg-surface-2",
                   t.nos && "bg-warning-soft/60",
                   t.hot && "bg-warning-soft ring-1 ring-warning/30",
                   t.playing && "bg-accent-soft text-accent",
@@ -741,7 +737,7 @@ function Transcript({
               >
                 {l.text}
                 {tag(t.nos)}
-              </span>
+              </ZhButton>
             );
           })}
         </p>
@@ -756,8 +752,7 @@ function Transcript({
         const t = tone(li);
         return (
           <li key={li}>
-            <button
-              type="button"
+            <ZhButton
               onClick={() => onLine(li)}
               title="이 문장 듣기"
               className={cn(
@@ -782,7 +777,7 @@ function Transcript({
                 </span>
                 {showKo && <span className="mt-0.5 block text-caption leading-relaxed text-muted">{g.ko[li]}</span>}
               </span>
-            </button>
+            </ZhButton>
           </li>
         );
       })}

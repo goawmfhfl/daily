@@ -102,14 +102,13 @@ export function allClips(script: HskListenScript, blanks: HskBlank[]): ClipInfo[
 }
 
 /** 한 묶음을 틀 때의 순서와 클립 뒤 쉬는 시간(ms): 안내 → 대본 → 질문 */
-export function groupSequence(g: HskListenGroup, gi: number, only?: number[]): Array<{ clip: ClipId; gap: number }> {
+export function groupSequence(g: HskListenGroup, gi: number): Array<{ clip: ClipId; gap: number }> {
   const seq: Array<{ clip: ClipId; gap: number }> = [];
   if (g.intro) seq.push({ clip: introClip(gi), gap: 700 });
   // 단문은 한 사람이 이어 읽으니 문장 사이를 짧게, 대화는 말을 주고받는 틈을 조금
   const between = g.genre ? 250 : 450;
   g.lines.forEach((_, li) => seq.push({ clip: lineClip(gi, li), gap: li === g.lines.length - 1 ? 1000 : between }));
-  const nos = only ? g.nos.filter((n) => only.includes(n)) : g.nos;
-  nos.forEach((no, i) => seq.push({ clip: questionClip(no), gap: i === nos.length - 1 ? 0 : 1500 }));
+  g.nos.forEach((no, i) => seq.push({ clip: questionClip(no), gap: i === g.nos.length - 1 ? 0 : 1500 }));
   return seq;
 }
 

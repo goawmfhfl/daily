@@ -39,6 +39,7 @@ import type {
   HskWritingSummary,
   ZhTranslationRow,
   ZhVocabRow,
+  ZhWritingRow,
   BookNoteRow,
   BookRow,
   BookStatus,
@@ -108,6 +109,7 @@ export const fetchers = {
   report: (id: string) => api<{ report: ReportRow }>(`/api/reports/${id}`).then((r) => r.report),
   guidelines: () => api<GuidelinesData>("/api/guidelines"),
   zhPhrases: () => api<{ phrases: ZhPhraseWithTranslations[] }>("/api/chinese").then((r) => r.phrases),
+  zhWritings: () => api<{ writings: ZhWritingRow[] }>("/api/zh-writings").then((r) => r.writings),
   zhVocab: () => api<{ items: ZhVocabRow[] }>("/api/zh-vocab").then((r) => r.items),
   hsk: (level: number, section: HskSection = "reading") =>
     api<HskSummary>(`/api/hsk?level=${level}${section === "reading" ? "" : `&section=${section}`}`),
@@ -449,6 +451,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.me, fetchers.me);
   } else if (under("/chinese/translate")) {
     p(qk.chinese, fetchers.zhPhrases);
+    p(qk.zhWritings, fetchers.zhWritings);
     p(qk.zhVocab, fetchers.zhVocab);
     p(qk.me, fetchers.me);
   } else if (under("/chinese/talk")) {
@@ -1092,7 +1095,7 @@ export function useTranslateZh() {
   });
 }
 
-/** 번역 전에 한국어를 말투 그대로 다듬은 제안 (저장하지 않음) */
+/** 내가 쓴 한국어를 뜻과 말투는 그대로 두고 더 좋은 글로 (번역할 때 저장된다) */
 export function usePolishKo() {
   return useMutation({
     mutationFn: (text: string) => api<KoPolish>("/api/chinese/polish", { method: "POST", body: { text } }),
@@ -1154,6 +1157,34 @@ export function useDeleteZhPhrase() {
     mutationFn: (id: string) => api(`/api/chinese/${id}`, { method: "DELETE" }),
     onSuccess: (_r, id) =>
       qc.setQueryData<ZhPhraseWithTranslations[]>(qk.chinese, (list) => list?.filter((p) => p.id !== id)),
+  });
+}
+
+/* ───────────────────────── 내 중국어 첨삭 ───────────────────────── */
+
+export function useZhWritings() {
+  return useQuery({ queryKey: qk.zhWritings, queryFn: fetchers.zhWritings });
+}
+
+/** 내가 쓴 중국어를 첨삭받고 저장 */
+export function useCorrectZh() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { body: string; intent_ko: string | null }) =>
+      api<{ writing: ZhWritingRow }>("/api/zh-writings", { method: "POST", body }).then((r) => r.writing),
+    onSuccess: (w) =>
+      qc.setQueryData<ZhWritingRow[]>(qk.zhWritings, (list) =>
+        list ? [w, ...list.filter((x) => x.id !== w.id)] : [w],
+      ),
+  });
+}
+
+export function useDeleteZhWriting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/zh-writings/${id}`, { method: "DELETE" }),
+    onSuccess: (_r, id) =>
+      qc.setQueryData<ZhWritingRow[]>(qk.zhWritings, (list) => list?.filter((w) => w.id !== id)),
   });
 }
 
@@ -1407,8 +1438,6 @@ type HskGenVars = {
   level: number;
   part: number;
   topic?: string | null;
-  focus_words?: string[];
-  similar?: boolean;
   serve: boolean;
 };
 
@@ -1452,7 +1481,7 @@ export function useSubmitHsk() {
     }) =>
       api<{ attempt: HskAttemptRow; graded: HskGraded[] }>("/api/hsk/attempts", {
         method: "POST",
-        body: { set_id: body.set_id, mode: body.mode, selected: body.selected, duration_sec: body.duration_sec, today: todayKey() },
+        body: { set_id: body.set_id, mode: body.mode, selected: body.selected, duration_sec: body.duration_sec },
       }),
     onSuccess: (_r, { level, section }) => void qc.invalidateQueries({ queryKey: qk.hsk(level, section) }),
   });

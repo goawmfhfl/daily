@@ -10,7 +10,8 @@ import {
   Flag,
   Highlighter,
   Languages,
-  NotebookPen,
+  Home,
+  RotateCcw,
   X,
 } from "lucide-react";
 import type { HskBlank, HskChoice, HskGraded, HskSetRow } from "@/lib/types";
@@ -18,12 +19,12 @@ import { HSK_KIND_LABEL, OPTION_LETTERS, hskPartMeta, isOrderSet, sentenceWithBl
 import { hskListenPartMeta } from "@/lib/hsk-listening";
 import { cn } from "@/lib/utils";
 import { useAddZhVocab, useHskStudy, useReportHsk, useSubmitHsk, useZhVocab, useZhVocabJobs } from "@/lib/query/hooks";
+import { ZhButton } from "@/components/chinese/zh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { SelectToVocab } from "@/components/chinese/select-to-vocab";
 import { useToast } from "@/components/ui/toast";
 import { HskStudy } from "./hsk-study";
 
@@ -32,29 +33,23 @@ export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60)
 /* ───────── 풀이 ───────── */
 
 /**
- * 지문 + 빈칸별 보기. 다시 풀기면 틀렸던 빈칸만 풀고 나머지는 정답으로 채워 둔다.
+ * 지문 + 빈칸별 보기. 다시 풀기도 처음처럼 모든 빈칸을 푼다.
  * 보기를 고르면 다음 안 푼 빈칸으로 넘어가고, A~D·1~4 키로도 고를 수 있다.
  */
 export function HskSolve({
   set,
   mode,
-  retryNos,
   onDone,
   onQuit,
 }: {
   set: HskSetRow;
   mode: "first" | "retry";
-  /** 다시 풀기에서 풀 빈칸 번호 */
-  retryNos?: number[];
   onDone: (r: { selected: Record<string, number>; graded: HskGraded[]; duration: number }) => void;
   onQuit: () => void;
 }) {
   const toast = useToast();
   const submit = useSubmitHsk();
-  const targets = React.useMemo(
-    () => set.blanks.filter((b) => mode === "first" || retryNos?.includes(b.no)),
-    [set.blanks, mode, retryNos],
-  );
+  const targets = set.blanks;
   const [picked, setPicked] = React.useState<Record<number, number>>({});
   const [active, setActive] = React.useState(targets[0]?.no ?? 1);
   const [startedAt] = React.useState(() => Date.now());
@@ -66,7 +61,6 @@ export function HskSolve({
     return () => clearInterval(t);
   }, [startedAt]);
 
-  const isTarget = (no: number) => targets.some((b) => b.no === no);
   /** 2부분: 빈칸들이 보기 6개(A~F)를 함께 쓴다. 5급 단락 배열은 자리들이 단락 5개(A~E)를 함께 쓴다 */
   const isSentence = set.part === 2;
   const isOrder = isOrderSet(set);
@@ -97,18 +91,16 @@ export function HskSolve({
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       const k = e.key.toLowerCase();
       const idx = keys.indexOf(k) >= 0 ? keys.indexOf(k) : "123456".slice(0, keys.length).indexOf(k);
-      if (idx >= 0 && isTarget(active)) {
+      if (idx >= 0) {
         e.preventDefault();
         choose(active, idx);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, choose, targets, keys]);
 
   function focusBlank(no: number) {
-    if (!isTarget(no)) return;
     setActive(no);
     refs.current.get(no)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
@@ -125,11 +117,7 @@ export function HskSolve({
   }
 
   const fill = (b: HskBlank) =>
-    !isTarget(b.no)
-      ? { idx: b.answer, tone: "given" as const }
-      : picked[b.no] !== undefined
-        ? { idx: picked[b.no], tone: "picked" as const }
-        : null;
+    picked[b.no] !== undefined ? { idx: picked[b.no] } : null;
 
   return (
     <div className="space-y-5 pb-24">
@@ -140,9 +128,9 @@ export function HskSolve({
           </span>
           <Button variant="ghost" size="sm" onClick={onQuit}>그만두기</Button>
         </div>
-      } badge={mode === "retry" ? <Badge tone="warning">다시 풀기 · {targets.length}문항</Badge> : null} />
+      } badge={mode === "retry" ? <Badge tone="warning">다시 풀기</Badge> : null} />
 
-      <SelectToVocab>
+      <div>
       <Card>
         <CardBody>
           {isOrder ? (
@@ -157,8 +145,8 @@ export function HskSolve({
                         no={b.no}
                         letter={f ? OPTION_LETTERS[f.idx] : undefined}
                         text={f ? optionText(b, f.idx) : undefined}
-                        tone={f?.tone === "given" ? "given" : active === b.no ? "active" : f ? "picked" : "empty"}
-                        onClick={isTarget(b.no) ? () => focusBlank(b.no) : undefined}
+                        tone={active === b.no ? "active" : f ? "picked" : "empty"}
+                        onClick={() => focusBlank(b.no)}
                       />
                     </li>
                   );
@@ -177,7 +165,7 @@ export function HskSolve({
                   word={f ? optionText(b, f.idx) : undefined}
                   letter={isSentence && f ? OPTION_LETTERS[f.idx] : undefined}
                   wide={isSentence || b.kind === "sentence"}
-                  tone={f?.tone === "given" ? "given" : active === no ? "active" : f ? "picked" : "empty"}
+                  tone={active === no ? "active" : f ? "picked" : "empty"}
                   onClick={() => focusBlank(no)}
                 />
               );
@@ -187,7 +175,7 @@ export function HskSolve({
           <SelectHint />
         </CardBody>
       </Card>
-      </SelectToVocab>
+      </div>
 
       {isSentence ? (
         <SentenceBoard
@@ -196,8 +184,7 @@ export function HskSolve({
           active={active}
           picked={picked}
           targets={targets.map((b) => b.no)}
-          given={set.blanks.filter((b) => !isTarget(b.no)).map((b) => ({ no: b.no, idx: b.answer }))}
-          onChoose={(i) => isTarget(active) && choose(active, i)}
+          onChoose={(i) => choose(active, i)}
         />
       ) : (
       <ol className="space-y-3">
@@ -228,9 +215,8 @@ export function HskSolve({
               {b.options.map((o, i) => {
                 const on = picked[b.no] === i;
                 return (
-                  <button
+                  <ZhButton
                     key={i}
-                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       choose(b.no, i);
@@ -246,7 +232,7 @@ export function HskSolve({
                   >
                     <span className={cn("text-micro font-bold", on ? "opacity-80" : "text-subtle")}>{OPTION_LETTERS[i]}</span>
                     <span lang="zh-CN" className="text-[1.0625rem] font-medium">{o}</span>
-                  </button>
+                  </ZhButton>
                 );
               })}
             </div>
@@ -283,6 +269,7 @@ export function HskResult({
   mode,
   onNext,
   onHome,
+  onRetry,
 }: {
   set: HskSetRow;
   selected: Record<string, number>;
@@ -291,6 +278,8 @@ export function HskResult({
   mode: "first" | "retry";
   onNext?: () => void;
   onHome: () => void;
+  /** 이 세트를 처음부터 다시 */
+  onRetry: () => void;
 }) {
   const [showKo, setShowKo] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
@@ -309,10 +298,10 @@ export function HskResult({
   const leftover = isSentence ? choices.findIndex((_, i) => !set.blanks.some((b) => b.answer === i)) : -1;
 
   return (
-    <SelectToVocab className="space-y-5">
+    <div className="space-y-5">
       <SetHeader set={set} right={<Button variant="ghost" size="sm" onClick={onHome}>독해 홈</Button>} />
 
-      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} unit={isOrder ? "자리" : "빈칸"} />
+      <ScoreCard correct={correct} total={graded.length} duration={duration} mode={mode} onNext={onNext} />
 
       {/* 정답을 채운 지문 · 문장별로 공부하기 */}
       <Card>
@@ -393,7 +382,10 @@ export function HskResult({
 
       <div className="flex justify-center gap-2 pt-2">
         <Button variant="secondary" onClick={onHome}>
-          <NotebookPen className="size-4" /> 오답노트 보기
+          <Home className="size-4" /> 독해 홈
+        </Button>
+        <Button variant="secondary" onClick={onRetry}>
+          <RotateCcw className="size-4" /> 다시 풀기
         </Button>
         {onNext && (
           <Button onClick={onNext}>
@@ -403,7 +395,7 @@ export function HskResult({
       </div>
 
       <ReportDialog open={confirm} onClose={() => setConfirm(false)} set={set} onDone={onHome} />
-    </SelectToVocab>
+    </div>
   );
 }
 
@@ -488,7 +480,6 @@ function SentenceBoard({
   active,
   picked,
   targets,
-  given,
   onChoose,
 }: {
   /** 5급 단락 배열: 자리마다 올 단락을 고른다 (남는 보기 없음) */
@@ -497,8 +488,6 @@ function SentenceBoard({
   active: number;
   picked: Record<number, number>;
   targets: number[];
-  /** 다시 풀기에서 정답으로 채워 둔 빈칸 */
-  given: Array<{ no: number; idx: number }>;
   onChoose: (i: number) => void;
 }) {
   return (
@@ -513,35 +502,31 @@ function SentenceBoard({
         <ul className="space-y-1.5">
           {choices.map((c, i) => {
             const usedBy = targets.find((no) => picked[no] === i);
-            const fixed = given.find((g) => g.idx === i);
             const on = usedBy === active;
             return (
               <li key={i}>
-                <button
-                  type="button"
+                <ZhButton
                   onClick={() => onChoose(i)}
-                  disabled={!!fixed}
                   aria-pressed={on}
                   className={cn(
                     "flex w-full items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors",
                     on
                       ? "border-transparent bg-primary text-primary-foreground"
-                      : usedBy !== undefined || fixed
+                      : usedBy !== undefined
                         ? "border-border bg-surface-2/60 text-muted"
                         : "border-border bg-surface hover:border-border-strong hover:bg-surface-2",
-                    fixed && "opacity-50",
                   )}
                 >
                   <span className={cn("mt-0.5 w-4 shrink-0 text-caption font-bold", on ? "opacity-80" : "text-subtle")}>
                     {OPTION_LETTERS[i]}
                   </span>
                   <span lang="zh-CN" className="flex-1 text-[1.0625rem] leading-relaxed">{c.text}</span>
-                  {(usedBy !== undefined || fixed) && !on && (
+                  {usedBy !== undefined && !on && (
                     <span className="mt-1 shrink-0 rounded-full bg-surface px-1.5 text-micro font-semibold tabular text-subtle">
-                      {usedBy ?? fixed!.no}번{order && "째"}
+                      {usedBy}번{order && "째"}
                     </span>
                   )}
-                </button>
+                </ZhButton>
               </li>
             );
           })}
@@ -597,20 +582,14 @@ export function ScoreCard({
   duration,
   mode,
   onNext,
-  unit,
 }: {
   correct: number;
   total: number;
   duration: number | null;
   mode: "first" | "retry";
   onNext?: () => void;
-  /** "빈칸" / "문항" / "자리" */
-  unit: string;
 }) {
   const perfect = correct === total;
-  // 받침이 있으면 "은", 없으면 "는" (빈칸은 · 자리는)
-  const last = unit.charCodeAt(unit.length - 1) - 0xac00;
-  const eun = last >= 0 && last < 11172 && last % 28 === 0 ? "는" : "은";
   return (
     <Card className={cn("overflow-hidden", perfect ? "border-success/40" : "")}>
       <CardBody className="flex flex-wrap items-center gap-5">
@@ -622,15 +601,12 @@ export function ScoreCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-heading font-semibold">
-            {perfect ? "모두 맞혔어요" : mode === "retry" ? `${correct}개를 다시 맞혔어요` : `${total - correct}개를 오답노트에 담았어요`}
+            {perfect ? "모두 맞혔어요" : `${total - correct}개 틀렸어요`}
           </p>
           <p className="text-caption text-muted">
             {duration != null && `${mmss(duration)} 걸림 · `}
-            {mode === "retry"
-              ? `맞힌 ${unit}${eun} 다음 복습이 뒤로 밀리고, 틀린 ${unit}${eun} 내일 다시 나와요.`
-              : perfect
-                ? "해설로 근거까지 한 번 더 확인해 보세요."
-                : `틀린 ${unit}${eun} 내일 오답노트에서 다시 풀 수 있어요.`}
+            {mode === "retry" && "다시 푼 점수예요. "}
+            {perfect ? "해설로 근거까지 한 번 더 확인해 보세요." : "해설을 보고 처음부터 다시 풀어 볼 수 있어요."}
           </p>
         </div>
         {onNext && (
@@ -662,7 +638,7 @@ export function ReportDialog({
       open={open}
       onClose={onClose}
       title="이 세트를 신고할까요?"
-      description="정답이 둘이거나 해설이 틀린 세트는 빼 둡니다. 오답노트와 기록에서도 사라집니다."
+      description="정답이 둘이거나 해설이 틀린 세트는 빼 둡니다. 기록에서도 사라집니다."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>취소</Button>
@@ -733,10 +709,10 @@ function OrderSlot({
   keywords?: string[];
   onClick?: () => void;
 }) {
-  const Tag = onClick ? "button" : "div";
+  const Tag = onClick ? ZhButton : "div";
   return (
     <Tag
-      {...(onClick ? { type: "button" as const, onClick } : {})}
+      {...(onClick ? { onClick } : {})}
       className={cn(
         "flex w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
         tone === "empty" && "border-dashed border-border-strong bg-surface-2/40",
@@ -847,10 +823,10 @@ function BlankChip({
   tone: "empty" | "active" | "picked" | "given" | "right" | "wrong";
   onClick?: () => void;
 }) {
-  const Tag = onClick ? "button" : "span";
+  const Tag = onClick ? ZhButton : "span";
   return (
     <Tag
-      {...(onClick ? { type: "button" as const, onClick } : {})}
+      {...(onClick ? { onClick } : {})}
       className={cn(
         "mx-0.5 rounded-md border-b-2 px-1.5 align-baseline transition-colors",
         wide && word ? "inline box-decoration-clone py-0.5 text-left" : "inline-flex items-baseline gap-1",
@@ -876,7 +852,7 @@ export function SelectHint() {
   return (
     <p className="mt-3 flex items-center gap-1.5 text-micro text-subtle">
       <Highlighter className="size-3.5" />
-      모르는 단어는 드래그하면 뜻과 병음이 바로 보여요 <span className="[@media(hover:hover)]:hidden">(길게 눌러 선택)</span>
+      모르는 단어나 문장은 드래그하면 뜻과 문장 해석이 바로 보여요 <span className="[@media(hover:hover)]:hidden">(길게 눌러 선택)</span>
     </p>
   );
 }

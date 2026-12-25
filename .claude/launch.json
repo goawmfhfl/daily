@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "daily-dev",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev", "--port", "3000"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "--port", "3000"],
       "port": 3000
     }
   ]
