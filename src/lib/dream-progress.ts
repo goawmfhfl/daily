@@ -529,12 +529,12 @@ export const SPLIT_MIN_DAYS = 5;
 
 /**
  * 반복 칸: 체크한 날 vs 해야 했는데 안 한 날의 감정.
- * 기록(감정 태그)이 있는 날만 센다. 위기 표시 기록은 뺀다. 원인이 아니라 "함께 나타났다"만 말한다.
+ * 기록(감정 태그)이 있는 날만 센다. 원인이 아니라 "함께 나타났다"만 말한다.
  */
 export function habitEmotionSplit(habit: HabitRow, checks: Set<string> | undefined, entries: EntryWithTags[], today: string, from: string) {
   const emotionsByDay = new Map<string, Set<string>>();
   for (const e of entries) {
-    if (e.risk_flag || e.entry_date < from || e.entry_date > today) continue;
+    if (e.entry_date < from || e.entry_date > today) continue;
     const ems = e.entry_tags.filter((t) => t.kind === "emotion").map((t) => t.value);
     if (!ems.length) continue;
     const set = emotionsByDay.get(e.entry_date) ?? new Set<string>();

@@ -95,7 +95,7 @@ export interface TodayInput {
   basis: { from: string; to: string; entries: number; same_weekday: number };
 }
 
-/** entries: 기간 안, 위기 표시 뺀 기록 (순서 무관) */
+/** entries: 기간 안의 기록 (순서 무관) */
 export function buildTodayInput(input: {
   today: string;
   entries: EntryWithTags[];

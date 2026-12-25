@@ -41,7 +41,6 @@ function Dashboard({ today, entries, reports }: { today: string; entries: EntryW
   const dates = entries.map((e) => e.entry_date);
   const recent30 = entries.filter((e) => e.entry_date >= from30 && e.entry_date <= today).reverse();
 
-  const analyzable = recent30.filter((e) => !e.risk_flag);
   const streak = computeStreak(dates, today);
   const total = dates.length;
   const weekCount = dates.filter((d) => d >= from7).length;
@@ -50,7 +49,7 @@ function Dashboard({ today, entries, reports }: { today: string; entries: EntryW
   const flow: DayPoint[] = [];
   for (let i = FLOW_DAYS - 1; i >= 0; i--) {
     const key = todayKey(subDays(parseISO(today), i));
-    const dayEntries = analyzable.filter((e) => e.entry_date === key);
+    const dayEntries = recent30.filter((e) => e.entry_date === key);
     let intensity = 0;
     const emotionCount = new Map<string, number>();
     for (const e of dayEntries) {

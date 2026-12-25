@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { CloudRain, HeartHandshake, Leaf, Lightbulb, Smile } from "lucide-react";
+import { CloudRain, Leaf, Lightbulb, Smile } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { formatDateKo } from "@/lib/utils";
 import { EMOTION_META, type Emotion } from "@/lib/constants";
@@ -81,22 +81,6 @@ export function DailyBriefDialog({
         <p className="text-body text-muted">
           OPENAI_API_KEY 가 설정되지 않아 요약을 만들 수 없어요. 그날 기록은 아래에서 볼 수 있어요.
         </p>
-      ) : data?.status === "care" ? (
-        <div className="space-y-4">
-          <div className="flex gap-3 rounded-lg bg-accent-soft/50 p-4">
-            <HeartHandshake className="mt-0.5 size-5 shrink-0 text-accent" />
-            <p className="text-body leading-relaxed">
-              그날은 마음이 많이 힘들었던 것 같아요. 오늘은 분석 대신 안부만 전할게요. 지금은 좀 어떠세요?
-            </p>
-          </div>
-          <Link
-            href={`/safety?entry=${data.entry_ids[0]}`}
-            onClick={onClose}
-            className="inline-block text-caption font-medium text-accent hover:underline"
-          >
-            이야기할 수 있는 곳 보기 →
-          </Link>
-        </div>
       ) : data?.status === "ok" ? (
         <BriefBody content={data.brief.content_json} onNavigate={onClose} />
       ) : null}

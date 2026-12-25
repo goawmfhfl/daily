@@ -12,7 +12,6 @@ import {
   ListChecks,
   MessageCircle,
   Pencil,
-  ShieldAlert,
   Trash2,
   X,
 } from "lucide-react";
@@ -576,7 +575,6 @@ function FileRow({
       <span className="flex items-center gap-1.5">
         <span className="truncate text-body font-medium text-foreground">{title}</span>
         {entry.mode === "dialogue" && <MessageCircle className="size-3.5 shrink-0 text-subtle" aria-label="대화형" />}
-        {entry.risk_flag && <ShieldAlert className="size-3.5 shrink-0 text-danger" aria-label="분석 제외" />}
       </span>
       <span className="mt-0.5 block truncate text-caption text-subtle">
         <span className="text-muted">{meta}</span>

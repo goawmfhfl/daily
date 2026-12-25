@@ -94,8 +94,6 @@ export function EntrySummaryPanel({ entry, refreshing }: { entry: EntryWithTags;
   const aiAvailable = me.data?.aiAvailable ?? true;
   const busy = summarize.isPending || !!refreshing;
 
-  // 분석에서 뺀 기록은 요약하지 않는다
-  if (entry.risk_flag) return null;
   if (!summary && !busy && !aiAvailable) return null;
 
   function run() {
@@ -158,7 +156,7 @@ export function SummaryBackfillBar({ entries }: { entries: EntryWithTags[] }) {
   const backfill = useBackfillSummaries();
   const state = useSummaryBackfillState();
   const hidden = usePrefRaw(HIDE_KEY) === "1";
-  const missing = React.useMemo(() => entries.filter((e) => !e.summary && !e.risk_flag).length, [entries]);
+  const missing = React.useMemo(() => entries.filter((e) => !e.summary).length, [entries]);
   const running = state?.status === "pending";
 
   if (!me.data?.aiAvailable) return null;

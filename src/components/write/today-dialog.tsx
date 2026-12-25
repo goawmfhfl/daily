@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, CornerDownRight, HeartHandshake, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarClock, CornerDownRight, RefreshCw, Sparkles } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { formatDateKo } from "@/lib/utils";
 import { WEEKDAY_KO } from "@/lib/report-metrics";
@@ -75,22 +75,6 @@ export function TodayDialog({
         </p>
       ) : data?.status === "no_ai" ? (
         <p className="text-body text-muted">OPENAI_API_KEY 가 설정되지 않아 오늘의 나를 만들 수 없어요.</p>
-      ) : data?.status === "care" ? (
-        <div className="space-y-4">
-          <div className="flex gap-3 rounded-lg bg-accent-soft/50 p-4">
-            <HeartHandshake className="mt-0.5 size-5 shrink-0 text-accent" />
-            <p className="text-body leading-relaxed">
-              최근에 마음이 많이 힘들었던 것 같아요. 오늘은 할 일 대신 안부만 전할게요. 지금은 좀 어떠세요?
-            </p>
-          </div>
-          <Link
-            href={`/safety?entry=${data.entry_id}`}
-            onClick={onClose}
-            className="inline-block text-caption font-medium text-accent hover:underline"
-          >
-            이야기할 수 있는 곳 보기 →
-          </Link>
-        </div>
       ) : data?.status === "ok" ? (
         <TodayBody content={data.message.content_json} onNavigate={onClose} />
       ) : null}

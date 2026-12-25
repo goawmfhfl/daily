@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { MessageCircle, PenLine, Sparkles, Sun, Sunrise } from "lucide-react";
 import type { UserSettings } from "@/lib/constants";
 import { formatDateKo } from "@/lib/utils";
@@ -25,7 +24,7 @@ import { SummaryView } from "@/components/entries/entry-summary";
 import { HabitChecklist } from "./habit-checklist";
 import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/write-draft";
+import { loadDraft, saveDraft } from "@/lib/write-draft";
 import { DailyBriefDialog } from "./daily-brief-dialog";
 import { TodayDialog } from "./today-dialog";
 
@@ -65,7 +64,6 @@ export function WriteScreen({
   settings: UserSettings;
   aiAvailable: boolean;
 }) {
-  const router = useRouter();
   const toast = useToast();
   const createEntry = useCreateEntry();
   const saveTags = useSaveTags();
@@ -91,7 +89,7 @@ export function WriteScreen({
   const [briefDismissed, setBriefDismissed] = React.useState(false);
   const brief = useDailyBrief(today, autoBrief || briefOpen);
   const briefStatus = brief.data?.status;
-  const showAuto = autoBrief && !briefDismissed && (briefStatus === "ok" || briefStatus === "care");
+  const showAuto = autoBrief && !briefDismissed && briefStatus === "ok";
   React.useEffect(() => {
     // 결과를 받았으면(보여줄 게 없어도) 오늘은 다시 자동으로 띄우지 않는다
     if (autoBrief && briefStatus) markSeen(BRIEF_SEEN, userId, today);
@@ -109,7 +107,7 @@ export function WriteScreen({
   const todayStatus = todayMsg.data?.status;
   const briefSettled = !autoBrief || briefDismissed || brief.isError || (briefStatus !== undefined && !showAuto);
   const showAutoToday =
-    autoToday && !todayDismissed && briefSettled && !briefOpen && (todayStatus === "ok" || todayStatus === "care");
+    autoToday && !todayDismissed && briefSettled && !briefOpen && todayStatus === "ok";
   React.useEffect(() => {
     // 띄웠거나 보여 줄 게 없으면 오늘은 다시 자동으로 띄우지 않는다 (만들다 실패했으면 다음 방문에 다시)
     if (autoToday && (showAutoToday || todayStatus === "few" || todayStatus === "no_ai")) markSeen(TODAY_SEEN, userId, today);
@@ -132,12 +130,6 @@ export function WriteScreen({
         mode: entryMode,
         entry_date: dateKey,
       });
-      if (res.crisis) {
-        // 기록은 이미 저장됐으므로 초안을 지우고 안전 화면으로
-        clearDraft(userId);
-        router.push(`/safety?entry=${res.entry.id}`);
-        return true;
-      }
       setSaved(res);
       setContent("");
       if (res.suggestion) {

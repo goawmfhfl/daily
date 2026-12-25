@@ -19,7 +19,6 @@ export const POST = handler(async () => {
     .from("entries")
     .select("id, content, mode")
     .is("summary", null)
-    .eq("risk_flag", false)
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(LIMIT);
@@ -36,7 +35,6 @@ export const POST = handler(async () => {
   const { count } = await supabase
     .from("entries")
     .select("id", { count: "exact", head: true })
-    .is("summary", null)
-    .eq("risk_flag", false);
+    .is("summary", null);
   return json<SummaryBackfillResponse>({ done, pending: count ?? 0 });
 });

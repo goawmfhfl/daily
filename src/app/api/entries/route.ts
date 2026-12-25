@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { after } from "next/server";
 import { handler, requireUser, json, fail } from "@/lib/api-server";
-import { detectCrisis } from "@/lib/crisis";
 import { getSettings, fetchHabits, fetchEntries, fetchEntry } from "@/lib/data";
 import { suggestTagsAndReply } from "@/lib/ai/tagging";
 import { summarizeEntry } from "@/lib/ai/summary";
@@ -30,8 +29,7 @@ export const GET = handler(async () => {
 
 /**
  * POST /api/entries
- * 1) 위기 표현 1차 감지 → 감지되면 태깅/응답 없이 저장만 하고 crisis=true 반환
- * 2) 저장 → AI 태그 제안 + 한 줄 응답, 핵심 요약(함께) → 임베딩
+ * 저장 → AI 태그 제안 + 한 줄 응답, 핵심 요약(함께) → 임베딩
  */
 export const POST = handler(async (req) => {
   const { supabase, user } = await requireUser();
@@ -40,7 +38,6 @@ export const POST = handler(async (req) => {
   const body = parsed.data;
 
   const settings = await getSettings(supabase, user.id);
-  const ruleCrisis = detectCrisis(body.content);
 
   const { data: entry, error } = await supabase
     .from("entries")
@@ -51,15 +48,10 @@ export const POST = handler(async (req) => {
       entry_date: body.entry_date,
       // AI 응답은 이제 공감 한 가지뿐 (예전 모드 값은 기존 기록에만 남아 있다)
       ai_mode: "comfort",
-      risk_flag: ruleCrisis,
     })
     .select("*")
     .single<EntryRow>();
   if (error || !entry) return fail(error?.message ?? "저장 실패", 500);
-
-  if (ruleCrisis) {
-    return json({ entry: { ...entry, entry_tags: [] }, crisis: true, suggestion: null });
-  }
 
   let suggestion: TagSuggestion | null = null;
   let summary: EntrySummary | null = null;
@@ -88,16 +80,6 @@ export const POST = handler(async (req) => {
     else console.error("[summary]", summarized.reason);
   } else {
     aiError = "OPENAI_API_KEY 가 설정되지 않아 태그 제안을 건너뜁니다.";
-  }
-
-  // 위기 표시가 된 기록은 요약도 남기지 않는다 (분석 제외)
-  if (suggestion?.risk) {
-    await supabase.from("entries").update({ risk_flag: true }).eq("id", entry.id);
-    return json({
-      entry: { ...entry, risk_flag: true, entry_tags: [] },
-      crisis: true,
-      suggestion: null,
-    });
   }
 
   if (suggestion || summary) {
@@ -136,7 +118,6 @@ export const POST = handler(async (req) => {
   const saved = await fetchEntry(supabase, entry.id);
   return json({
     entry: saved ?? { ...entry, ai_reply: suggestion?.reply ?? null, summary, entry_tags: [] },
-    crisis: false,
     suggestion,
     ai_error: aiError,
   });

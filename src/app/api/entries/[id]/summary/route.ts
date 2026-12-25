@@ -13,11 +13,10 @@ export const POST = handler(async (_req, { params }) => {
 
   const { data: entry } = await supabase
     .from("entries")
-    .select("id, content, mode, risk_flag")
+    .select("id, content, mode")
     .eq("id", id)
-    .maybeSingle<Pick<EntryRow, "id" | "content" | "mode" | "risk_flag">>();
+    .maybeSingle<Pick<EntryRow, "id" | "content" | "mode">>();
   if (!entry) return fail("기록을 찾을 수 없습니다.", 404);
-  if (entry.risk_flag) return fail("분석에서 뺀 기록은 요약하지 않아요.", 400);
 
   const summary = await saveEntrySummary(supabase, entry);
   if (!summary) return fail("요약을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.", 502);

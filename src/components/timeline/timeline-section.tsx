@@ -189,7 +189,6 @@ function RecordFlow({ entries: latestFirst, changePoints }: { entries: EntryWith
     () =>
       [...latestFirst]
         .reverse()
-        .filter((e) => !e.risk_flag)
         .map((e) => {
           const tags = e.entry_tags;
           const intensity = tags.find((t) => t.kind === "intensity")?.value;

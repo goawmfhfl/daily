@@ -83,11 +83,10 @@ function side(days: string[], byDate: Map<string, EntryWithTags[]>): MoodSide {
   };
 }
 
-/** 기록을 날짜별로 (위기 표시 기록은 뺀다) */
+/** 기록을 날짜별로 */
 export function entriesByDate(entries: EntryWithTags[]) {
   const m = new Map<string, EntryWithTags[]>();
   for (const e of entries) {
-    if (e.risk_flag) continue;
     const list = m.get(e.entry_date);
     if (list) list.push(e);
     else m.set(e.entry_date, [e]);

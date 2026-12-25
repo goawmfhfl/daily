@@ -17,24 +17,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * "오늘의 나" (docs/today-message.md)
  * - 하루에 한 번 만들어 저장해 두고, 같은 날 다시 열면 저장본을 돌려준다
- * - 가장 최근에 기록한 날에 위기 표시가 있으면 분석하지 않고 안부만 (어제의 나와 같은 원칙)
  * - 최근 8주 기록이 적으면 패턴을 말하지 않는다
  */
 async function todayMessage(supabase: SupabaseClient, userId: string, today: string, force: boolean): Promise<TodayResponse> {
-  const { data: last, error: lastErr } = await supabase
-    .from("entries")
-    .select("entry_date")
-    .lt("entry_date", today)
-    .order("entry_date", { ascending: false })
-    .limit(1)
-    .maybeSingle<{ entry_date: string }>();
-  if (lastErr) throw lastErr;
-  if (last) {
-    const lastDay = await fetchEntries(supabase, { from: last.entry_date, to: last.entry_date });
-    const risk = lastDay.find((e) => e.risk_flag);
-    if (risk) return { status: "care", entry_id: risk.id };
-  }
-
   if (!force) {
     const { data: cached } = await supabase
       .from("today_messages")
@@ -46,7 +31,7 @@ async function todayMessage(supabase: SupabaseClient, userId: string, today: str
 
   const from = format(subDays(parseISO(today), TODAY_WINDOW_DAYS), "yyyy-MM-dd");
   const yesterday = format(subDays(parseISO(today), 1), "yyyy-MM-dd");
-  const entries = (await fetchEntries(supabase, { from, to: yesterday, ascending: true })).filter((e) => !e.risk_flag);
+  const entries = await fetchEntries(supabase, { from, to: yesterday, ascending: true });
   if (entries.length < TODAY_MIN_ENTRIES) return { status: "few", count: entries.length, min: TODAY_MIN_ENTRIES };
   if (!hasOpenAI()) return { status: "no_ai" };
 

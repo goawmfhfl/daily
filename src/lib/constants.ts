@@ -133,28 +133,6 @@ export type PeriodKey = (typeof PERIODS)[number]["key"];
 export const MIN_ENTRIES_FOR_REPORT = 7;
 
 
-/**
- * 위기 대응 연락처.
- * 출시 시점에 최신 정보로 다시 확인해야 합니다. (2026-11 기준)
- */
-export const CRISIS_RESOURCES = [
-  {
-    name: "자살예방상담전화",
-    number: "109",
-    note: "24시간, 전국 공통",
-  },
-  {
-    name: "정신건강위기상담전화",
-    number: "1577-0199",
-    note: "24시간",
-  },
-  {
-    name: "응급 상황",
-    number: "112 / 119",
-    note: "지금 바로 위험하다면",
-  },
-] as const;
-
 export type UserSettings = {
   /** 저장 직후 AI 공감 말투 1(부드럽게) ~ 3(솔직하게) */
   comfort_directness: 1 | 2 | 3;

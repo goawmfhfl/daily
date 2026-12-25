@@ -31,11 +31,6 @@ export const GET = handler(async (req) => {
   const entries = await fetchEntries(supabase, { from: date, to: date, ascending: true });
   const entryIds = entries.map((e) => e.id);
 
-  // 위기 표시가 있던 날은 분석하지 않는다 (사람 우선 원칙)
-  if (entries.some((e) => e.risk_flag)) {
-    return json<BriefResponse>({ status: "care", target_date: date, entry_ids: entryIds });
-  }
-
   const sourceUpdatedAt = entries.reduce((m, e) => (e.updated_at > m ? e.updated_at : m), entries[0].updated_at);
   const [{ data: cached }, habits, checks] = await Promise.all([
     supabase.from("daily_briefs").select("*").eq("target_date", date).maybeSingle<DailyBriefRow>(),

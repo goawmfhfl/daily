@@ -28,7 +28,6 @@ type EntryLite = {
   entry_date: string;
   created_at: string;
   updated_at: string;
-  risk_flag: boolean;
   entry_tags: TagLite[];
 };
 type RunRow = { entry_id: string; source_sig: string; status: "done" | "empty" | "failed"; attempts: number };
@@ -44,18 +43,17 @@ export function factorSig(e: { updated_at: string; entry_tags: TagLite[] }) {
 }
 
 function needsRun(e: EntryLite, run: RunRow | undefined) {
-  if (e.risk_flag) return false;
   if (!run) return true;
   if (run.source_sig !== factorSig(e)) return true;
   return run.status === "failed" && run.attempts < MAX_ATTEMPTS;
 }
 
-/** 밀린 기록 (오래된 순) + 위기 표시가 붙었는데 요인이 남은 기록 */
+/** 밀린 기록 (오래된 순) */
 export async function pendingEntries(supabase: SupabaseClient) {
   const [entries, runs] = await Promise.all([
     supabase
       .from("entries")
-      .select("id, entry_date, created_at, updated_at, risk_flag, entry_tags(kind, value)")
+      .select("id, entry_date, created_at, updated_at, entry_tags(kind, value)")
       .order("entry_date", { ascending: true })
       .order("created_at", { ascending: true })
       .limit(5000),
@@ -70,15 +68,7 @@ export async function pendingEntries(supabase: SupabaseClient) {
   const busy = (e: EntryLite) => now - Date.parse(e.updated_at) < 120_000;
   return {
     pending: list.filter((e) => needsRun(e, runMap.get(e.id)) && !busy(e)).map((e) => e.id),
-    riskWithRun: list.filter((e) => e.risk_flag && runMap.has(e.id)).map((e) => e.id),
   };
-}
-
-/** 위기 표시 기록은 분석하지 않는다 (사람 우선 원칙). 이미 뽑은 요인이 있으면 지운다 */
-async function clearFactors(supabase: SupabaseClient, ids: string[]) {
-  if (!ids.length) return;
-  await supabase.from("entry_factors").delete().in("entry_id", ids);
-  await supabase.from("entry_factor_runs").delete().in("entry_id", ids);
 }
 
 interface Dictionary {
@@ -242,10 +232,9 @@ async function markFailed(supabase: SupabaseClient, userId: string, entries: Ent
 
 /** 기록들의 요인을 (다시) 뽑아 저장한다. 감정 태그가 없는 기록은 AI 없이 empty 로 둔다 */
 export async function extractAndSave(supabase: SupabaseClient, userId: string, entries: EntryWithTags[]) {
-  const target = entries.filter((e) => !e.risk_flag);
   const dict = await loadDictionary(supabase);
   const batches: EntryWithTags[][] = [];
-  for (let i = 0; i < target.length; i += BATCH) batches.push(target.slice(i, i + BATCH));
+  for (let i = 0; i < entries.length; i += BATCH) batches.push(entries.slice(i, i + BATCH));
   let processed = 0;
   let failed = 0;
 
@@ -289,7 +278,6 @@ export async function refreshEntryFactors(supabase: SupabaseClient, userId: stri
     if (!hasOpenAI()) return;
     const entry = await fetchEntry(supabase, entryId);
     if (!entry) return;
-    if (entry.risk_flag) return void (await clearFactors(supabase, [entryId]));
     const { data: run } = await supabase
       .from("entry_factor_runs")
       .select("entry_id, source_sig, status, attempts")
@@ -325,8 +313,7 @@ export async function touchFactorRun(supabase: SupabaseClient, entryId: string) 
 
 /** 밀린 기록을 최대 limit 개 처리하고 남은 수를 돌려준다 */
 export async function backfillFactors(supabase: SupabaseClient, userId: string, limit: number) {
-  const { pending, riskWithRun } = await pendingEntries(supabase);
-  await clearFactors(supabase, riskWithRun);
+  const { pending } = await pendingEntries(supabase);
   const ids = pending.slice(0, limit);
   if (!ids.length) return { processed: 0, failed: 0, pending: 0 };
   const entries = await fetchEntries(supabase, { ids, ascending: true });

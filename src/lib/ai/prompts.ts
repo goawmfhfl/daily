@@ -12,7 +12,6 @@ export const SAFETY_RULES = `
 - 성격을 단정하지 않는다. "당신은 원래 ~한 사람" 식의 표현을 쓰지 않는다.
 - 기록에 없는 내용을 추측하거나 지어내지 않는다. 근거가 없는 말은 하지 않는다.
 - 부정적 패턴을 말할 때는 반드시 반례(잘 지속한 것, 잘 극복한 것)를 함께 찾는다.
-- 자해·극단적 선택을 암시하는 표현이 있으면 risk=true 로 표시한다.
 `.trim();
 
 function empathyTone(level: UserSettings["comfort_directness"]) {
@@ -45,7 +44,6 @@ ${EVENT_TYPES.map((t) => `     · ${t}: ${EVENT_HINT[t]}`).join("\n")}
    - energy: 에너지 수준 1~5
    - stress_level: 스트레스 정도 1~5
    - self_view_positive / self_view_negative: 사용자가 자기 자신을 평가한 문장을 원문 그대로 인용 (각 0~3개). 없으면 빈 배열.
-   - risk: 자해·극단적 선택 암시가 있으면 true
 2) reply: 저장 직후 돌려줄 짧은 공감. 한국어, 존댓말, 1~2문장.
    - 사용자가 쓴 마음을 알아주고 받아주기만 한다. 말투: ${empathyTone(settings.comfort_directness)}
    - 질문하지 않는다. 물음표로 끝나는 문장을 쓰지 않는다.

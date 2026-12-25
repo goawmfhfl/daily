@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Folder, MessageCircle, ShieldAlert } from "lucide-react";
+import { Folder, MessageCircle } from "lucide-react";
 import type { EntryWithTags } from "@/lib/types";
 import { clockOf, cn, entryTime, formatDateKo, relativeDayLabel, truncate } from "@/lib/utils";
 import { EMOTION_META, type Emotion } from "@/lib/constants";
@@ -53,9 +53,6 @@ export function EntryCard({
           </span>
           {entry.mode === "dialogue" && (
             <MessageCircle className="size-3.5 text-subtle" aria-label="대화형" />
-          )}
-          {entry.risk_flag && (
-            <ShieldAlert className="size-3.5 text-danger" aria-label="위기 표시" />
           )}
         </div>
         {intensity && (

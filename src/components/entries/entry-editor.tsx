@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, Clock, Pencil, Trash2, MessageCircle, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, Pencil, Trash2, MessageCircle } from "lucide-react";
 import type { EntryWithTags, EntryTagRow } from "@/lib/types";
 import {
   EMOTIONS,
@@ -136,9 +136,6 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
           {entry.mode === "dialogue" && (
             <Badge><MessageCircle className="size-3" /> 대화형</Badge>
           )}
-          {entry.risk_flag && (
-            <Badge tone="danger"><ShieldAlert className="size-3" /> 분석 제외</Badge>
-          )}
         </div>
         <div className="mt-3">
           <EntryFolderButton entry={entry} />
@@ -181,7 +178,7 @@ export function EntryEditor({ entry }: { entry: EntryWithTags }) {
         </Card>
       )}
 
-      {!entry.risk_flag && <TagEditor entry={entry} />}
+      <TagEditor entry={entry} />
 
       {(get("self_view_positive").length > 0 || get("self_view_negative").length > 0) && (
         <Card>

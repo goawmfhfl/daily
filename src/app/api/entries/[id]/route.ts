@@ -52,8 +52,7 @@ export const PATCH = handler(async (req, { params }) => {
 
   if (contentChanged) {
     const [summary] = await Promise.all([
-      // 위기 표시 기록은 요약하지 않는다 (분석 제외)
-      data.risk_flag || !hasOpenAI() ? Promise.resolve(null) : saveEntrySummary(supabase, data),
+      hasOpenAI() ? saveEntrySummary(supabase, data) : Promise.resolve(null),
       embed(data.content).then(async (vector) => {
         if (vector) {
           await supabase

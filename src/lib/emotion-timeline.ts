@@ -105,7 +105,7 @@ export interface PeriodStats {
   kind: PeriodKind;
   start: string;
   end: string;
-  /** 위기 표시를 뺀 기록, 최신 순 */
+  /** 그 기간 기록, 최신 순 */
   entries: EntryWithTags[];
   prevEntryCount: number;
   /** 비교할 만큼 지난 기간 기록이 있는지 (3개 이상) */
@@ -119,7 +119,7 @@ const LOOKBACK = { week: 4, month: 3 } as const;
 export const MIN_COMPARABLE = 3;
 
 function inRange(e: EntryWithTags, from: string, to: string) {
-  return !e.risk_flag && e.entry_date >= from && e.entry_date <= to;
+  return e.entry_date >= from && e.entry_date <= to;
 }
 
 /** 기록들에서 감정 × 요인 기록 수 */
@@ -292,7 +292,7 @@ function lastHit(counts: number[]) {
 /* ───────── 요인 하나의 전체 모습 (요인 상세) ───────── */
 
 export function entityProfile(allEntries: EntryWithTags[], index: FactorIndex, entityId: string) {
-  const byId = new Map(allEntries.filter((e) => !e.risk_flag).map((e) => [e.id, e]));
+  const byId = new Map(allEntries.map((e) => [e.id, e]));
   const mentions: (FactorMention & { emotion: string })[] = [];
   for (const [entryId, list] of index.byEntry) {
     const entry = byId.get(entryId);

@@ -54,14 +54,6 @@ export function saveDraft(userId: string, d: WriteDraft) {
   }
 }
 
-export function clearDraft(userId: string) {
-  try {
-    window.localStorage.removeItem(PREFIX + userId);
-  } catch {
-    // 무시
-  }
-}
-
 /** 로그아웃 시: 이 기기에 남은 모든 계정의 초안 삭제 */
 export function clearAllDrafts() {
   try {

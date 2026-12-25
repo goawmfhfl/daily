@@ -36,7 +36,7 @@ async function load(supabase: SupabaseClient, boardId: string, month: string, to
   // 실천 칸과 이어진 감정 요인이 그달 기록에 나온 곳 → 인용 (칸마다 최근 2개, 모두 8개까지)
   const quotes: StoryQuote[] = [];
   if (data.cellFactors.length) {
-    const entries = (await fetchEntries(supabase, { from: month, to: asOf })).filter((e) => !e.risk_flag);
+    const entries = await fetchEntries(supabase, { from: month, to: asOf });
     if (entries.length) {
       const [factors, entities] = await Promise.all([
         supabase

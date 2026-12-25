@@ -54,7 +54,6 @@ export async function suggestTagsAndReply(input: {
     stress_level: clamp(out.stress_level, 1, 5),
     self_view_positive: out.self_view_positive.slice(0, 3),
     self_view_negative: out.self_view_negative.slice(0, 3),
-    risk: out.risk,
     reply: out.reply.trim(),
   };
 }

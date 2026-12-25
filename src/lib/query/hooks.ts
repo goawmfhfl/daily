@@ -513,7 +513,6 @@ function patchEntry(qc: QueryClient, id: string, patch: (e: EntryWithTags) => En
 
 export interface SaveEntryResponse {
   entry: EntryWithTags;
-  crisis: boolean;
   suggestion: TagSuggestion | null;
   ai_error?: string | null;
 }

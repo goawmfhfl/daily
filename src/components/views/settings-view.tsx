@@ -56,9 +56,6 @@ export function SettingsView() {
             <dt className="text-subtle">임베딩</dt>
             <dd>{me.data?.models.embedding ?? "…"}</dd>
           </dl>
-          <p>
-            위기 표현이 감지된 기록은 AI 분석과 태깅에서 제외되고, 리포트의 근거로도 쓰이지 않습니다.
-          </p>
         </CardBody>
       </Card>
 

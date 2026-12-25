@@ -12,12 +12,11 @@ export interface EntryRow {
   content: string;
   ai_reply: string | null;
   ai_mode: AiMode | null;
-  risk_flag: boolean;
   /** 생각이 떠오른 시각. null 이면 작성 시각(created_at)으로 본다 */
   occurred_at: string | null;
   /** 담긴 폴더 (기록 목록). null 이면 어디에도 없음 */
   folder_id: string | null;
-  /** AI 핵심 요약. 아직 없거나(지난 기록) 위기 표시 기록이면 null */
+  /** AI 핵심 요약. 아직 없으면(지난 기록) null */
   summary: EntrySummary | null;
   created_at: string;
   updated_at: string;
@@ -188,7 +187,6 @@ export interface TagSuggestion {
   stress_level: number;
   self_view_positive: string[];
   self_view_negative: string[];
-  risk: boolean;
   reply: string;
 }
 
@@ -230,8 +228,6 @@ export interface DailyBriefRow {
 /** GET /api/briefs 응답 */
 export type BriefResponse =
   | { status: "ok"; target_date: string; entry_ids: string[]; brief: DailyBriefRow }
-  /** 위기 표시가 있던 날: 분석 대신 안부만 */
-  | { status: "care"; target_date: string; entry_ids: string[] }
   /** OPENAI 키가 없어 만들 수 없음 */
   | { status: "no_ai"; target_date: string; entry_ids: string[] }
   /** 오늘 이전 기록이 없음 */
@@ -277,8 +273,6 @@ export interface TodayMessageRow {
 /** GET·POST /api/today 응답 */
 export type TodayResponse =
   | { status: "ok"; message: TodayMessageRow }
-  /** 가장 최근 기록한 날에 위기 표시: 분석 대신 안부만 */
-  | { status: "care"; entry_id: string }
   /** 기록이 적어 패턴을 말하기 어렵다 */
   | { status: "few"; count: number; min: number }
   | { status: "no_ai" };

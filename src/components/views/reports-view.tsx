@@ -20,14 +20,14 @@ export function ReportsView() {
   const reportsQuery = useReports();
   const me = useMe();
 
-  // 기간별 기록 수 (분석 제외 기록 제외) — 기록 캐시에서 계산하므로 개수 조회 요청이 따로 없다
+  // 기간별 기록 수 — 기록 캐시에서 계산하므로 개수 조회 요청이 따로 없다
   const counts = React.useMemo(() => {
     const out: Record<string, number> = {};
     if (!today || !entries.data) return out;
-    const analyzable = entries.data.filter((e) => !e.risk_flag);
+    const all = entries.data;
     for (const p of PERIODS) {
       const from = p.days ? todayKey(subDays(parseISO(today), p.days - 1)) : null;
-      out[p.key] = from ? analyzable.filter((e) => e.entry_date >= from).length : analyzable.length;
+      out[p.key] = from ? all.filter((e) => e.entry_date >= from).length : all.length;
     }
     return out;
   }, [today, entries.data]);

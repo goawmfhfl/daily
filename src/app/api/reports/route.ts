@@ -42,13 +42,11 @@ export const POST = handler(async (req) => {
   const today = parsed.data.today ?? todayKey();
   const periodEnd = today;
 
-  // 위기 표시 기록은 분석에서 제외 (사람 우선 원칙)
-  const all = await fetchEntries(supabase, {
+  const entries = await fetchEntries(supabase, {
     from: period.days ? todayKey(subDays(new Date(today), period.days - 1)) : undefined,
     to: periodEnd,
     ascending: true,
   });
-  const entries = all.filter((e) => !e.risk_flag);
   const periodStart = period.days
     ? todayKey(subDays(new Date(today), period.days - 1))
     : (entries[0]?.entry_date ?? today);

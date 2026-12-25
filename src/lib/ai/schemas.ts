@@ -16,7 +16,6 @@ export const TagSuggestionSchema = z.object({
   stress_level: z.number().int(),
   self_view_positive: z.array(z.string()),
   self_view_negative: z.array(z.string()),
-  risk: z.boolean(),
   reply: z.string(),
 });
 export type TagSuggestionOut = z.infer<typeof TagSuggestionSchema>;
