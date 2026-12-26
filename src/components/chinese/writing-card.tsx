@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Check, Copy, GraduationCap, PenLine, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Copy, GraduationCap, PenLine, Repeat2, Sparkles, Trash2 } from "lucide-react";
 import { ZH_VOCAB_MAX_INPUT } from "@/lib/constants";
 import { CORRECTION_KIND_LABEL } from "@/lib/hsk-writing";
 import { useDeleteZhWriting } from "@/lib/query/hooks";
@@ -13,6 +13,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { MarkedEssay, locate } from "@/components/hsk/hsk-writing-result";
 import { AddToVocab, PlayButtons } from "@/components/talk/talk-bits";
+import { AddAllPicks, MistakePatterns, StudyPicks } from "./writing-study";
 import { ZhSentence } from "./zh-sentence";
 
 function Block({ title, action, children }: { title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
@@ -37,7 +38,7 @@ function SentenceActions({ id, hanzi }: { id: string; hanzi: string }) {
   );
 }
 
-/** 첨삭 한 건: 내 글(고친 곳 표시) → 고친 이유 → 고친 문장 → 중국 사람이라면 → 잘 쓴 표현 · 선생님 한마디 */
+/** 첨삭 한 건: 내 글(고친 곳 표시) → 고친 이유 → 고친 문장 → 중국 사람이라면 → 자주 틀리는 패턴 → 외울 표현 → 선생님 한마디 */
 export function WritingCard({
   writing: w,
   showPinyin,
@@ -120,6 +121,18 @@ export function WritingCard({
           </p>
           {showPinyin && <p className="text-caption text-subtle">{f.natural.pinyin}</p>}
           {f.natural.note_ko && <p className="text-caption leading-relaxed text-muted">{f.natural.note_ko}</p>}
+        </Block>
+      )}
+
+      {!!f.patterns?.length && (
+        <Block title={<><Repeat2 className="size-4" /> 자주 틀리는 패턴</>}>
+          <MistakePatterns patterns={f.patterns} />
+        </Block>
+      )}
+
+      {!!f.study?.length && (
+        <Block title={<><BookOpen className="size-4" /> 외우면 도움이 될 표현</>} action={<AddAllPicks picks={f.study} />}>
+          <StudyPicks id={w.id} picks={f.study} showPinyin={showPinyin} />
         </Block>
       )}
 

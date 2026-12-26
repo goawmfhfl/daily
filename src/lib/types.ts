@@ -337,6 +337,36 @@ export interface ZhFeedback {
   natural: { hanzi: string; pinyin: string; note_ko: string } | null;
   good: Array<{ quote: string; note_ko: string }>;
   comment_ko: string;
+  /** 지난 글까지 합쳐 두 번 이상 되풀이된 실수 (2026-12-26 전 첨삭에는 없다) */
+  patterns?: ZhMistakePattern[];
+  /** 외워 두면 이 실수를 줄여 줄 문장 구조 · 숙어 · 단어 (2026-12-26 전 첨삭에는 없다) */
+  study?: ZhStudyPick[];
+}
+
+export interface ZhMistakePattern {
+  title_ko: string;
+  /** 다음에 스스로 피하는 법 */
+  tip_ko: string;
+  /** 이번 글에서 고친 곳 */
+  now: Array<{ original: string; corrected: string }>;
+  /** 지난 글들에서 고친 곳 (최근 것부터) */
+  past: Array<{ original: string; corrected: string }>;
+}
+
+export type ZhStudyKind = "structure" | "idiom" | "word";
+
+export interface ZhStudyPick {
+  kind: ZhStudyKind;
+  /** 단어장에 넣을 중국어. 문장 구조면 그 구조로 만든 짧은 문장 */
+  hanzi: string;
+  pinyin: string;
+  meaning_ko: string;
+  /** 문장 구조의 틀 (예: 把 + 목적어 + 동사 + 결과). 숙어 · 단어면 "" */
+  pattern: string;
+  /** 왜 나에게 도움이 되는지 */
+  why_ko: string;
+  /** 숙어 · 단어를 쓴 짧은 문장. 문장 구조면 null */
+  example: { hanzi: string; ko: string } | null;
 }
 
 export interface ZhWritingRow {

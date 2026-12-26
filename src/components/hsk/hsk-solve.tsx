@@ -449,7 +449,7 @@ export function AddWord({ word, context }: { word: string; context: string }) {
   const vocab = useZhVocab();
   const add = useAddZhVocab();
   const jobs = useZhVocabJobs();
-  const saved = vocab.data?.some((v) => v.hanzi === word);
+  const saved = vocab.data?.some((v) => v.hanzi === word || v.input === word);
   const pending = jobs.some((j) => j.status === "pending" && j.text === word);
   return (
     <button
