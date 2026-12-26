@@ -6,6 +6,7 @@ import type { ZhVocabRow } from "@/lib/types";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useReviewZhVocab } from "@/lib/query/hooks";
+import { useKeyboardViewport } from "@/lib/use-keyboard-viewport";
 import { nextKnowLabel, STATUS_META, vocabStatus, wrongCount, wrongOrdinal } from "@/lib/zh-review";
 import { findCloze, gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
 import { Button } from "@/components/ui/button";
@@ -220,6 +221,8 @@ export function VocabTest({
   const toast = useToast();
   const review = useReviewZhVocab();
   const mod = useModKeyLabel();
+  /** 화면 키패드가 올라와 있으면 그 위로 보이는 영역 */
+  const keyboard = useKeyboardViewport();
   const [pos, setPos] = React.useState(0);
   const [text, setText] = React.useState("");
   /** 지금 문제의 채점 결과 (아직 저장 전) */
@@ -287,6 +290,12 @@ export function VocabTest({
         e.preventDefault();
         close();
       }}
+      // 키패드가 올라오면 창을 보이는 영역에 맞춰 문제와 입력칸이 함께 보이게 한다
+      style={
+        keyboard
+          ? { top: keyboard.top, bottom: "auto", height: `min(44rem, ${keyboard.height}px)`, marginBlock: 0 }
+          : undefined
+      }
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-background p-0 text-foreground backdrop:bg-black/50 open:animate-fade-in sm:m-auto sm:h-[min(44rem,92dvh)] sm:w-[min(40rem,94vw)] sm:rounded-2xl sm:border sm:border-border sm:shadow-lg"
     >
       <div className="relative flex h-full flex-col overflow-hidden">
@@ -301,7 +310,7 @@ export function VocabTest({
             }}
           />
         )}
-        <header className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <header className={cn("flex items-center gap-3 border-b border-border px-4 sm:px-5", keyboard ? "py-1.5" : "py-3")}>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-caption font-semibold">
               단어 시험
@@ -353,7 +362,10 @@ export function VocabTest({
           />
         ) : (
           <>
-            <div key={item.id} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8 animate-fade-in">
+            <div
+              key={item.id}
+              className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-6 animate-fade-in", keyboard ? "py-3" : "py-8")}
+            >
               <Question item={item} today={today} cloze={cloze} revealed={!!current} showPinyin={showPinyin} />
               {current && <Result item={item} answer={current} tones={tones} showExample={!cloze} />}
             </div>
@@ -382,7 +394,7 @@ export function VocabTest({
                 }
               />
             ) : (
-            <footer className="border-t border-border px-4 py-4 safe-bottom sm:px-5">
+            <footer className={cn("border-t border-border px-4 sm:px-5", keyboard ? "py-2.5" : "py-4 safe-bottom")}>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -395,7 +407,7 @@ export function VocabTest({
                       check("");
                     }
                   }}
-                  className="space-y-3"
+                  className={keyboard ? "space-y-2" : "space-y-3"}
                 >
                   <input
                     ref={inputRef}
