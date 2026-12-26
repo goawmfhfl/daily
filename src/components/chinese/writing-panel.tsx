@@ -7,11 +7,43 @@ import { useCorrectZh, useZhWritings } from "@/lib/query/hooks";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { SectionTitle } from "@/components/ui/page-header";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import { WritingCard } from "./writing-card";
+
+/** 틀이 테두리를 맡으므로 입력칸 자체는 맨몸으로 */
+const PANE_FIELD =
+  "rounded-none border-0 bg-transparent px-0 py-0 leading-relaxed shadow-none focus:ring-0 disabled:opacity-100";
+
+/** 틀의 한쪽: 이름 · 글자 수 · 입력칸. 짧은 쪽의 빈 곳을 눌러도 그 칸에 쓸 수 있게 label 로 감싼다 */
+function WritingPane({
+  label,
+  length,
+  className,
+  children,
+}: {
+  label: string;
+  length: number;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={cn("block min-w-0 cursor-text space-y-2 px-4 py-3", className)}>
+      <span className="flex items-baseline justify-between gap-2 text-micro text-subtle">
+        <span className="font-medium text-muted">{label}</span>
+        {length > 0 && (
+          <span className="tabular">
+            {length}/{ZH_MAX_INPUT}자
+          </span>
+        )}
+      </span>
+      {children}
+    </label>
+  );
+}
 
 /** 내 중국어 첨삭: 자유롭게 쓰기 → AI 선생님의 첨삭 → 쌓인 글 (docs/zh-writing.md) */
 export function WritingPanel({
@@ -66,32 +98,51 @@ export function WritingPanel({
     <div className="space-y-8">
       <Card className="overflow-hidden">
         <CardBody className="space-y-4">
-          <Textarea
-            ref={inputRef}
-            autoResize
-            lang="zh-CN"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={submitOnKey}
-            maxLength={ZH_MAX_INPUT}
-            disabled={correct.isPending}
-            aria-label="내가 쓴 중국어"
-            placeholder="예: 我今天很忙，没吃午饭了。 틀려도 괜찮아요. 모르는 단어는 한국어나 병음으로 섞어 쓰세요."
-            className="min-h-[120px] text-[1.125rem] leading-relaxed"
-          />
-          <Input
-            value={intent}
-            onChange={(e) => setIntent(e.target.value)}
-            onKeyDown={submitOnKey}
-            maxLength={ZH_MAX_INPUT}
-            disabled={correct.isPending}
-            aria-label="하고 싶었던 말 (선택)"
-            placeholder="하고 싶었던 말을 한국어로 (선택)"
-          />
+          {/* 두 글을 한 틀에 나란히: 어느 쪽이든 쓰는 만큼 틀이 함께 늘어나 두 글이 늘 다 보인다.
+              좁은 화면은 한국어를 위에 두어, 중국어를 쓸 때 키보드에 가리지 않게 한다 */}
+          <div
+            className={cn(
+              "grid rounded-md border border-border bg-surface shadow-sm transition-[border-color,box-shadow] md:grid-cols-2",
+              "focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15",
+              correct.isPending && "opacity-50",
+            )}
+          >
+            <WritingPane label="내가 쓴 중국어" length={text.length}>
+              <Textarea
+                ref={inputRef}
+                autoResize
+                lang="zh-CN"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={submitOnKey}
+                maxLength={ZH_MAX_INPUT}
+                disabled={correct.isPending}
+                aria-label="내가 쓴 중국어"
+                placeholder="예: 我今天很忙，没吃午饭了。 틀려도 괜찮아요. 모르는 단어는 한국어나 병음으로 섞어 쓰세요."
+                className={cn(PANE_FIELD, "min-h-[120px] text-[1.125rem]")}
+              />
+            </WritingPane>
+            <WritingPane
+              label="하고 싶었던 말 (선택)"
+              length={intent.length}
+              className="order-first border-b border-border md:order-none md:border-b-0 md:border-l"
+            >
+              <Textarea
+                autoResize
+                value={intent}
+                onChange={(e) => setIntent(e.target.value)}
+                onKeyDown={submitOnKey}
+                maxLength={ZH_MAX_INPUT}
+                disabled={correct.isPending}
+                aria-label="하고 싶었던 말 (선택)"
+                placeholder="한국어로 먼저 써 두고, 보면서 중국어로 옮겨 보세요."
+                className={cn(PANE_FIELD, "min-h-7 md:min-h-[120px]")}
+              />
+            </WritingPane>
+          </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-micro text-subtle">
-              {text.length > 0 ? `${text.length}/${ZH_MAX_INPUT}자` : ""}
-              <span className="hidden sm:inline">{text.length > 0 ? " · " : ""}⌘/Ctrl + Enter</span>
+              <span className="hidden sm:inline">⌘/Ctrl + Enter</span>
             </span>
             <Button onClick={submit} disabled={!trimmed || !aiAvailable} loading={correct.isPending}>
               {!correct.isPending && <Sparkles className="size-4" />} {correct.isPending ? "첨삭하는 중…" : "첨삭받기"}
