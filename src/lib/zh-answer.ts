@@ -1,3 +1,6 @@
+import type { ZhVocabKind } from "@/lib/constants";
+import type { ZhExample } from "@/lib/types";
+
 /**
  * 단어 시험 채점: 한국어 뜻을 보고 중국어를 입력한다 (HSK IBT 처럼 병음으로 친다).
  *
@@ -154,7 +157,7 @@ export interface ClozePart {
 }
 
 export interface Cloze {
-  example: { hanzi: string; pinyin: string; ko: string };
+  example: ZhExample;
   /** 예문 한자를 정답 자리와 나머지로 나눈 조각 */
   hanzi: ClozePart[];
   /** 예문 병음 음절 (문장부호는 앞뒤 음절에 붙어 있음). 한자와 짝이 맞지 않으면 null */
@@ -193,23 +196,38 @@ function alignPinyin(pinyin: string, parts: ClozePart[]): ClozePart[] | null {
 }
 
 /**
- * 문제에 보여 줄 예문: 정답 단어가 들어 있는 첫 예문을 골라 그 자리를 빈칸으로 만든다.
+ * 빈칸 문제로 낼 수 있는 예문 모두: 정답 단어가 들어 있는 예문마다 그 자리를 빈칸으로 만든다.
  * 단어가 예문을 거의 다 차지하면(문장 카드) 빈칸 문제가 되지 않으므로 다른 글자가 2자 이상 남는 예문만 쓴다.
  * 自然而然地 처럼 끝의 地·的 가 예문에서 빠지기도 해서, 못 찾으면 그것을 떼고 한 번 더 찾는다.
  */
-export function findCloze(hanzi: string, examples: { hanzi: string; pinyin: string; ko: string }[]): Cloze | null {
+export function listClozes(hanzi: string, examples: ZhExample[]): Cloze[] {
   const word = [...hanzi].filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
   const variants = [word];
   if (hanCount(word) >= 3 && /[地的得]$/.test(word)) variants.push(word.slice(0, -1));
 
-  for (const w of variants) {
-    for (const ex of examples) {
-      const parts = splitOn(ex.hanzi, w);
+  return examples.flatMap((example) => {
+    for (const w of variants) {
+      const parts = splitOn(example.hanzi, w);
       if (!parts) continue;
       const others = parts.filter((p) => !p.answer).reduce((n, p) => n + hanCount(p.text), 0);
-      if (others < 2) continue;
-      return { example: ex, hanzi: parts, pinyin: alignPinyin(ex.pinyin, parts) };
+      if (others >= 2) return [{ example, hanzi: parts, pinyin: alignPinyin(example.pinyin, parts) }];
     }
-  }
-  return null;
+    return [];
+  });
+}
+
+/** 볼 때마다 다음 것으로 돌아가며 하나 고른다. turn 은 지금까지 본 횟수 */
+export function rotate<T>(list: T[], turn: number): T | null {
+  return list.length ? list[turn % list.length] : null;
+}
+
+/**
+ * 단어마다 모아 둘 빈칸 예문 수. 모자라면 시험을 시작할 때 AI가 더 만든다.
+ * 틀리고(1) 외우는 중으로 옮기면(1) 본 횟수가 둘씩 늘기도 해서, 그래도 모두 돌아가며 나오게 홀수(소수)로 둔다.
+ */
+export const CLOZE_TARGET = 7;
+
+/** 예문을 더 만들어야 하는 단어인지. 문장 카드의 예문은 '다르게 말하기'라 늘리지 않는다 */
+export function needsMoreClozes(v: { kind: ZhVocabKind; hanzi: string; examples: ZhExample[] }) {
+  return v.kind !== "sentence" && listClozes(v.hanzi, v.examples).length < CLOZE_TARGET;
 }

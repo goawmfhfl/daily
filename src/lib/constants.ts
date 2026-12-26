@@ -181,6 +181,8 @@ export const ZH_VOCAB_KIND_LABEL: Record<ZhVocabKind, string> = {
 };
 /** 단어장에 직접 입력할 수 있는 최대 길이 */
 export const ZH_VOCAB_MAX_INPUT = 120;
+/** 시험용 예문을 한 번에 더 만드는 단어 수. 적게 묶어야 시험 앞쪽 문제부터 새 예문을 쓸 수 있다 */
+export const ZH_EXAMPLES_BATCH = 3;
 
 /* ───────── 활동 요일 ───────── */
 

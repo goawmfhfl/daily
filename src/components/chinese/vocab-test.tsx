@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { ArrowRight, Check, CircleHelp, Lightbulb, RotateCcw, Trophy, X, type LucideIcon } from "lucide-react";
-import type { ZhVocabRow } from "@/lib/types";
+import type { ZhExample, ZhVocabRow } from "@/lib/types";
 import { ZH_VOCAB_KIND_LABEL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useReviewZhVocab } from "@/lib/query/hooks";
 import { useKeyboardViewport } from "@/lib/use-keyboard-viewport";
 import { nextKnowLabel, STATUS_META, vocabStatus, wrongCount, wrongOrdinal } from "@/lib/zh-review";
-import { findCloze, gradeAnswer, hanCount, maskAnswer, numberedPinyin, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
+import { gradeAnswer, hanCount, listClozes, maskAnswer, numberedPinyin, rotate, type Cloze, type ClozePart, type Grade } from "@/lib/zh-answer";
 import { Button } from "@/components/ui/button";
 import { useModKeyLabel } from "@/components/layout/space-nav";
 import { useToast } from "@/components/ui/toast";
@@ -101,6 +101,7 @@ function Verdict({
   item,
   answer,
   wasWrong,
+  practice,
   onOverride,
   nextButton,
 }: {
@@ -108,14 +109,21 @@ function Verdict({
   answer: Answer;
   /** 틀린 단어 묶음에서 나온 문제 */
   wasWrong: boolean;
+  /** 틀린 문제 연습하기: 상태가 바뀌지 않는다 */
+  practice: boolean;
   onOverride: () => void;
   nextButton: React.ReactNode;
 }) {
   const outcome = outcomeOf(answer);
   const ui = OUTCOME_UI[outcome];
   const Icon = ui.icon;
-  const sub =
-    outcome === "correct"
+  const sub = practice
+    ? outcome === "correct"
+      ? "연습이라 상태는 그대로예요 · 시험 시작에서 맞히면 외움으로 넘어가요"
+      : answer.text
+        ? `내 답 ${answer.text} · 연습이라 틀린 횟수는 늘지 않아요`
+        : "연습이라 틀린 횟수는 늘지 않아요"
+    : outcome === "correct"
       ? `${answer.overridden ? "맞은 걸로 했어요 · " : ""}${wasWrong ? "틀린 단어에서 빼서 " : ""}${nextKnowLabel(item.stage)} 다시 나와요`
       : outcome === "giveup"
         ? wasWrong
@@ -140,7 +148,7 @@ function Verdict({
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={cn("text-[1.1875rem] font-bold leading-tight", ui.text)}>{ui.title}</span>
-            {outcome !== "correct" && (
+            {outcome !== "correct" && !practice && (
               // 이번 결과가 저장되면 몇 번째로 틀린 건지
               <span className="rounded-full bg-danger px-2 py-0.5 text-micro font-bold text-background tabular">
                 {wrongOrdinal(wrongCount(item) + 1)}
@@ -190,8 +198,9 @@ function Gloss({ text }: { text: string }) {
 
 /**
  * 단어 시험: 한국어 뜻을 보고 중국어를 입력한다 (HSK IBT 처럼 병음으로 친다).
- * 맞으면 다음 복습 단계로, 틀리면 외우는 중으로 돌아간다. 결과는 다음 문제로 넘어갈 때 저장한다
+ * 맞으면 다음 복습 단계로, 틀리면 '틀린 단어'로 간다. 결과는 다음 문제로 넘어갈 때 저장한다
  * (그 전까지는 "맞은 걸로 할게요"로 바꿀 수 있다).
+ * 끝나고 "틀린 문제 연습하기"는 연습이다. 방금 본 답을 옮겨 적고 외움으로 넘어가지 않게 결과를 저장하지 않는다.
  */
 export function VocabTest({
   queue,
@@ -199,6 +208,7 @@ export function VocabTest({
   today,
   tones,
   showPinyin,
+  retry,
   onClose,
   onRetry,
 }: {
@@ -211,6 +221,8 @@ export function VocabTest({
   tones: boolean;
   /** 문제 예문에 병음을 보일지 (단어장의 병음 보기 설정) */
   showPinyin: boolean;
+  /** 틀린 문제 연습하기가 몇 번째인지. 0이면 시험 시작으로 연 진짜 시험 */
+  retry: number;
   onClose: () => void;
   /** 틀린 문제만 다시 */
   onRetry: (ids: string[]) => void;
@@ -234,8 +246,9 @@ export function VocabTest({
   const questions = React.useMemo(() => queue.map((id) => snapshot.get(id)).filter((v): v is ZhVocabRow => !!v), [queue, snapshot]);
   const item = questions[pos];
   const done = pos >= questions.length;
-  /** 정답 단어를 빈칸으로 만든 예문 (없으면 null) */
-  const cloze = React.useMemo(() => (item ? findCloze(item.hanzi, item.examples) : null), [item]);
+  const practice = retry > 0;
+  /** 지금 문제의 예문. 문제가 뜰 때 정해 두고, 푸는 동안 예문이 더 들어와도 바꾸지 않는다 */
+  const [shown, setShown] = React.useState(() => pickExample(item, item?.examples ?? [], retry));
 
   React.useEffect(() => {
     const el = ref.current;
@@ -250,13 +263,14 @@ export function VocabTest({
 
   const commit = React.useCallback(
     (v: ZhVocabRow, a: Answer) => {
+      if (practice) return;
       review.mutate(
         // 맞히면 다음 복습 단계로, 틀리면 '틀린 단어'로 옮기고 틀린 횟수를 하나 올린다
         { id: v.id, action: passed(a) ? "know" : "miss" },
         { onError: (e) => toast.push({ tone: "error", title: "결과를 저장하지 못했습니다", description: e.message }) },
       );
     },
-    [review, toast],
+    [review, toast, practice],
   );
 
   function check(answer: string) {
@@ -271,7 +285,10 @@ export function VocabTest({
     setAnswers((m) => new Map(m).set(item.id, current));
     setCurrent(null);
     setText("");
-    setPos((p) => p + 1);
+    setPos(pos + 1);
+    // 시험을 시작할 때 만들기 시작한 예문이 그사이 들어왔으면 그것까지 넣고 고른다
+    const upcoming = questions[pos + 1];
+    setShown(pickExample(upcoming, items.find((v) => v.id === upcoming?.id)?.examples ?? upcoming?.examples ?? [], retry));
   }
 
   function close() {
@@ -313,7 +330,7 @@ export function VocabTest({
         <header className={cn("flex items-center gap-3 border-b border-border px-4 sm:px-5", keyboard ? "py-1.5" : "py-3")}>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-caption font-semibold">
-              단어 시험
+              {practice ? "틀린 문제 연습" : "단어 시험"}
               <span className="rounded-full bg-surface-2 px-2 py-0.5 text-micro font-medium text-muted">
                 {tones ? "병음 + 성조" : "병음 · 한자"}
               </span>
@@ -357,6 +374,7 @@ export function VocabTest({
           <Finished
             questions={questions}
             answers={answers}
+            practice={practice}
             onClose={close}
             onRetry={() => onRetry(questions.filter((q) => !passedOf(answers.get(q.id))).map((q) => q.id))}
           />
@@ -366,8 +384,8 @@ export function VocabTest({
               key={item.id}
               className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-6 animate-fade-in", keyboard ? "py-3" : "py-8")}
             >
-              <Question item={item} today={today} cloze={cloze} revealed={!!current} showPinyin={showPinyin} />
-              {current && <Result item={item} answer={current} tones={tones} showExample={!cloze} />}
+              <Question item={item} today={today} cloze={shown.cloze} revealed={!!current} showPinyin={showPinyin} />
+              {current && <Result item={item} answer={current} tones={tones} practice={practice} example={shown.cloze ? null : shown.example} />}
             </div>
 
             {current ? (
@@ -376,6 +394,7 @@ export function VocabTest({
                 item={item}
                 answer={current}
                 wasWrong={vocabStatus(item, today) === "wrong"}
+                practice={practice}
                 onOverride={() => {
                   setCurrent({ ...current, overridden: true });
                   nextRef.current?.focus();
@@ -443,6 +462,22 @@ export function VocabTest({
       </div>
     </dialog>
   );
+}
+
+/**
+ * 문제에 보여 줄 예문: 볼 때마다 다음 예문으로 돌아간다. 시험에서 답할 때마다 review_count 가 늘어
+ * 기기가 달라도 이어진다. 연습은 늘지 않으므로 두 번째부터 그 회차만큼 더 넘긴다.
+ * 빈칸을 만들 수 있는 예문이 없으면 채점 뒤에 보여 줄 예문만 고른다.
+ */
+function pickExample(
+  item: ZhVocabRow | undefined,
+  examples: ZhExample[],
+  retry: number,
+): { cloze: Cloze | null; example: ZhExample | null } {
+  if (!item) return { cloze: null, example: null };
+  const turn = item.review_count + Math.max(0, retry - 1);
+  const cloze = rotate(listClozes(item.hanzi, examples), turn);
+  return { cloze, example: cloze?.example ?? rotate(examples, turn) };
 }
 
 const passedOf = (a: Answer | undefined) => !!a && passed(a);
@@ -610,7 +645,19 @@ function ClozeExample({ cloze, revealed, showPinyin }: { cloze: Cloze; revealed:
 }
 
 /** 채점 결과(본문): 정답 한자와 병음. 맞았는지는 아래 막대가 크게 알려 준다. 빈칸 예문이 없던 문제만 예문을 여기서 보여 준다 */
-function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer: Answer; tones: boolean; showExample: boolean }) {
+function Result({
+  item,
+  answer,
+  tones,
+  practice,
+  example,
+}: {
+  item: ZhVocabRow;
+  answer: Answer;
+  tones: boolean;
+  practice: boolean;
+  example: ZhExample | null;
+}) {
   const outcome = outcomeOf(answer);
   const miss = new Set(answer.grade.toneMiss);
   // 공백으로 나눈 병음 조각마다 번호를 매겨 성조가 다른 음절을 칠한다 (채점과 같은 번호)
@@ -648,17 +695,19 @@ function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer
         {tones && <p className="mt-0.5 text-micro tabular text-subtle">{numberedPinyin(item.pinyin)}</p>}
       </div>
 
-      {showExample && item.examples[0] && (
+      {example && (
         <div className="mt-5 rounded-lg bg-surface-2 px-4 py-3 text-left">
-          <p lang="zh-CN" className="text-body font-medium">{item.examples[0].hanzi}</p>
-          <p className="mt-0.5 text-micro text-subtle">{item.examples[0].pinyin}</p>
-          <p className="mt-1 text-caption text-muted">{item.examples[0].ko}</p>
+          <p lang="zh-CN" className="text-body font-medium">{example.hanzi}</p>
+          <p className="mt-0.5 text-micro text-subtle">{example.pinyin}</p>
+          <p className="mt-1 text-caption text-muted">{example.ko}</p>
         </div>
       )}
 
-      <p className="mt-4 flex items-center justify-center gap-2 text-micro text-subtle">
-        <StageDots stage={outcome === "correct" ? Math.min(item.stage + 1, 7) : 0} />
-      </p>
+      {!practice && (
+        <p className="mt-4 flex items-center justify-center gap-2 text-micro text-subtle">
+          <StageDots stage={outcome === "correct" ? Math.min(item.stage + 1, 7) : 0} />
+        </p>
+      )}
     </div>
   );
 }
@@ -666,11 +715,13 @@ function Result({ item, answer, tones, showExample }: { item: ZhVocabRow; answer
 function Finished({
   questions,
   answers,
+  practice,
   onClose,
   onRetry,
 }: {
   questions: ZhVocabRow[];
   answers: Map<string, Answer>;
+  practice: boolean;
   onClose: () => void;
   onRetry: () => void;
 }) {
@@ -692,7 +743,9 @@ function Finished({
           정답률 {rate}%{toneOnly > 0 && ` · 성조만 틀린 문제 ${toneOnly}개`}
         </p>
         <p className="mx-auto mt-2 max-w-xs text-caption text-subtle">
-          맞은 단어는 다음 복습 날짜로 넘기고, 틀린 단어는 ‘틀린 단어’에 따로 모았어요.
+          {practice
+            ? "연습이라 상태는 그대로예요. 충분히 외운 뒤 ‘시험 시작’에서 맞히면 외움으로 넘어가요."
+            : "맞은 단어는 다음 복습 날짜로 넘기고, 틀린 단어는 ‘틀린 단어’에 따로 모았어요."}
         </p>
       </div>
 
@@ -713,9 +766,11 @@ function Finished({
                     <span className={cn("text-micro", a.grade.verdict === "tone" ? "text-warning" : "text-danger")}>
                       {a.text ? (a.grade.verdict === "tone" ? "성조" : a.text) : "모름"}
                     </span>
-                    <span className="rounded-full bg-danger-soft px-1.5 text-[0.625rem] font-semibold text-danger tabular">
-                      {wrongOrdinal(wrongCount(q) + 1)}
-                    </span>
+                    {!practice && (
+                      <span className="rounded-full bg-danger-soft px-1.5 text-[0.625rem] font-semibold text-danger tabular">
+                        {wrongOrdinal(wrongCount(q) + 1)}
+                      </span>
+                    )}
                   </span>
                 </li>
               );
@@ -727,7 +782,7 @@ function Finished({
       <div className="mx-auto mt-6 flex w-full max-w-md flex-col gap-2 sm:flex-row">
         {missed.length > 0 && (
           <Button variant="accent" className="flex-1" onClick={onRetry}>
-            <RotateCcw className="size-4" /> 틀린 문제 다시 풀기 · {missed.length}
+            <RotateCcw className="size-4" /> 틀린 문제 연습하기 · {missed.length}
           </Button>
         )}
         <Button variant={missed.length ? "secondary" : "accent"} className="flex-1" onClick={onClose}>

@@ -12,6 +12,7 @@ import type { ZhVocabRow } from "@/lib/types";
 import {
   useAddZhVocab,
   useDismissZhVocabJob,
+  useMoreZhExamples,
   useToday,
   useRegenerateZhVocab,
   useRegeneratingIds,
@@ -71,9 +72,10 @@ export function VocabPanel({
   /** 외우지 않음을 볼 때: 외우기 시작할 단어 고르기 */
   const [picked, setPicked] = React.useState<Set<string>>(() => new Set());
   const start = useStartZhVocab();
+  const moreExamples = useMoreZhExamples();
   const sectionRef = React.useRef<HTMLElement>(null);
   /** 진행 중인 단어 시험 (시작할 때 문제 순서를 고정) */
-  const [session, setSession] = React.useState<{ key: number; queue: string[]; tones: boolean } | null>(null);
+  const [session, setSession] = React.useState<{ key: number; queue: string[]; tones: boolean; retry: number } | null>(null);
   const today = useToday() ?? todayKey();
   /** 중복 입력으로 찾아간 카드 (언제 찾아갔는지와 함께) */
   const [jump, setJump] = React.useState<{ id: string; at: number } | null>(null);
@@ -282,7 +284,11 @@ export function VocabPanel({
         <VocabTestSetup
           items={items}
           today={today}
-          onStart={(queue, tones) => setSession({ key: Date.now(), queue, tones })}
+          onStart={(queue, tones) => {
+            setSession({ key: Date.now(), queue, tones, retry: 0 });
+            // 늘 같은 예문으로 답을 외우지 않게, 예문이 모자란 단어는 시험 보는 동안 더 만들어 둔다
+            if (aiAvailable) void moreExamples(queue);
+          }}
           onPickNew={pickNew}
         />
       )}
@@ -294,8 +300,9 @@ export function VocabPanel({
           today={today}
           tones={session.tones}
           showPinyin={showPinyin}
+          retry={session.retry}
           onClose={() => setSession(null)}
-          onRetry={(ids) => setSession((s) => s && { key: Date.now(), queue: shuffle(ids), tones: s.tones })}
+          onRetry={(ids) => setSession((s) => s && { key: Date.now(), queue: shuffle(ids), tones: s.tones, retry: s.retry + 1 })}
         />
       )}
 
@@ -351,7 +358,7 @@ export function VocabPanel({
         ) : filtered.length === 0 && items.length > 0 ? (
           <p className="rounded-lg border border-dashed border-border-strong/70 px-4 py-8 text-center text-caption text-muted">
             {status === "wrong" && statusCounts.wrong === 0
-              ? "틀린 단어가 없어요. 단어 시험에서 틀리면 여기 따로 모이고, 시험에서 맞히면 복습으로 넘어가요."
+              ? "틀린 단어가 없어요. 단어 시험에서 틀리면 여기 따로 모이고, ‘다시 외우기’를 누르면 외우는 중으로 옮겨져요."
               : "조건에 맞는 항목이 없습니다."}
           </p>
         ) : (

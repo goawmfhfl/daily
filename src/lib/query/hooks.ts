@@ -59,7 +59,8 @@ import type {
   TalkSessionSummary,
   ZhLookup,
 } from "@/lib/types";
-import type { ZhLevel } from "@/lib/constants";
+import { ZH_EXAMPLES_BATCH, type ZhLevel } from "@/lib/constants";
+import { needsMoreClozes } from "@/lib/zh-answer";
 import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
 import type { WeatherNow } from "@/lib/weather";
 import type { ConfirmedTag } from "@/components/write/tag-confirm";
@@ -1383,6 +1384,52 @@ export function useReviewZhVocab() {
       if (ctx?.before) patch(id, () => ctx.before!);
     },
   });
+}
+
+/** 예문을 만드는 중인 단어 (시험을 연달아 시작해도 같은 단어를 두 번 부탁하지 않게) */
+const makingExamples = new Set<string>();
+/** 시험 한 번에 예문을 더 만들 최대 단어 수. 나머지는 다음 시험 때 */
+const MORE_EXAMPLES_PER_TEST = 60;
+
+/**
+ * 시험에 나올 단어 중 빈칸 예문이 모자란 것만 골라, 나올 차례대로 예문을 더 만들어 둔다.
+ * 뒤에서 조용히 돌고, 실패해도 있던 예문으로 시험을 볼 수 있으니 알리지 않는다 (다음 시험 때 다시 만든다).
+ */
+export function useMoreZhExamples() {
+  const qc = useQueryClient();
+  return React.useCallback(
+    async (queue: string[]) => {
+      const byId = new Map(qc.getQueryData<ZhVocabRow[]>(qk.zhVocab)?.map((v) => [v.id, v]));
+      const ids = queue
+        .filter((id) => {
+          const v = byId.get(id);
+          return !!v && !makingExamples.has(id) && needsMoreClozes(v);
+        })
+        .slice(0, MORE_EXAMPLES_PER_TEST);
+      ids.forEach((id) => makingExamples.add(id));
+      const worker = async () => {
+        for (let part = ids.splice(0, ZH_EXAMPLES_BATCH); part.length; part = ids.splice(0, ZH_EXAMPLES_BATCH)) {
+          try {
+            const { items } = await api<{ items: Pick<ZhVocabRow, "id" | "examples">[] }>("/api/zh-vocab/examples", {
+              method: "POST",
+              body: { ids: part },
+            });
+            // 그사이 시험 결과로 바뀐 상태를 덮지 않게 예문만 갈아 끼운다
+            const got = new Map(items.map((v) => [v.id, v.examples]));
+            qc.setQueryData<ZhVocabRow[]>(qk.zhVocab, (list) =>
+              list?.map((v) => (got.has(v.id) ? { ...v, examples: got.get(v.id)! } : v)),
+            );
+          } catch (e) {
+            console.warn("[zh-vocab] 예문 더 만들기 실패", e);
+          } finally {
+            part.forEach((id) => makingExamples.delete(id));
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    },
+    [qc],
+  );
 }
 
 /** 외우지 않음 단어 여러 개를 한 번에 외우는 중으로 (외우기 시작) */

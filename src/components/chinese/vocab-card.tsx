@@ -8,7 +8,7 @@ import { cn, relativeDayLabel, todayKey } from "@/lib/utils";
 import { useDeleteZhVocab, useRegenerateZhVocab, useRegeneratingIds, useReviewZhVocab } from "@/lib/query/hooks";
 import { nonKoreanFields } from "@/lib/zh-lang";
 import { Spinner } from "@/components/ui/spinner";
-import { dueLabel, isStudyToday, nextKnowLabel, STATUS_META, vocabStatus, wrongCount, type ReviewAction } from "@/lib/zh-review";
+import { dueLabel, STATUS_META, vocabStatus, wrongCount } from "@/lib/zh-review";
 import { StageDots } from "./stage-dots";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { ZhSentence } from "./zh-sentence";
 import { CardHideToggle, SelfCover, useCardHide } from "./zh-study";
+
+/** 카드에 먼저 보여 줄 예문 수. 시험용으로 더 만든 예문은 눌러서 본다 */
+const EXAMPLES_SHOWN = 3;
 
 const KIND_TONE = { word: "accent", idiom: "warning", sentence: "neutral" } as const;
 
@@ -46,11 +49,12 @@ export const VocabCard = React.forwardRef<
   const meta = STATUS_META[status];
   const wrong = wrongCount(item);
 
-  function mark(action: ReviewAction, done?: string) {
+  /** 외우는 중으로. 외움으로 바꾸는 건 단어 시험에서만 한다 */
+  function study() {
     review.mutate(
-      { id: item.id, action },
+      { id: item.id, action: "again" },
       {
-        onSuccess: () => done && toast.push({ tone: "success", title: done }),
+        onSuccess: () => toast.push({ tone: "success", title: "외우는 중으로 옮겼어요", description: "단어 시험에서 맞히면 외움으로 넘어가요." }),
         onError: (e) => toast.push({ tone: "error", title: "저장하지 못했습니다", description: e.message }),
       },
     );
@@ -63,6 +67,7 @@ export const VocabCard = React.forwardRef<
   }
 
   const [open, setOpen] = React.useState(!!highlight);
+  const [allExamples, setAllExamples] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
 
   // 새로 추가했거나 중복으로 찾아간 카드는 펼쳐서 보여 준다
@@ -189,7 +194,7 @@ export const VocabCard = React.forwardRef<
         </div>
       </div>
 
-      {/* 암기 체크: 시험 없이 스스로. 외우면 내일 → 3일 → 1주 → 2주 → 1달 → 3달 뒤 다시 나온다 */}
+      {/* 외운 정도. 외움은 단어 시험에서 맞혀야만 되고(내일 → 3일 → 1주 → 2주 → 1달 → 3달), 카드에서는 외우는 중으로만 옮긴다 */}
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border px-5 py-2.5">
         <StageDots stage={item.stage} />
         <span className="text-micro text-subtle">
@@ -198,47 +203,26 @@ export const VocabCard = React.forwardRef<
             : status === "mastered"
               ? "더 이상 복습하지 않아요"
               : status === "wrong"
-                ? "시험에서 맞히면 복습으로 넘어가요"
+                ? "다시 외운 뒤 시험을 보세요"
                 : status === "learning"
-                  ? "오늘 다시 외워 보세요"
+                  ? "시험에서 맞히면 외움으로 넘어가요"
                   : status === "due"
-                    ? "복습할 때가 됐어요"
+                    ? "복습할 때가 됐어요 · 시험에 나와요"
                     : "외우기 시작하면 시험에 나와요"}
         </span>
-        <div className="ml-auto flex items-center gap-1">
-          {status === "new" ? (
-            // 외우지 않은 단어는 외우는 중으로만 옮긴다. 옮겨야 시험에 나온다
-            <Button
-              variant="soft"
-              size="sm"
-              onClick={() => mark("again", "외우는 중으로 옮겼어요 · 이제 시험에 나와요")}
-              title="외우는 중으로 옮겨 시험에 나오게"
-            >
-              <Play className="size-3.5" /> 외우기 시작
-            </Button>
-          ) : isStudyToday(status) ? (
-            <>
-              {/* 틀린 단어는 '아직'으로 외우는 중에 섞지 않는다 */}
-              {status !== "wrong" && (
-                <Button variant="ghost" size="sm" onClick={() => mark("again")} title="외우는 중으로">
-                  <RotateCcw className="size-3.5" /> 아직
-                </Button>
-              )}
-              <Button
-                variant="soft"
-                size="sm"
-                onClick={() => mark("know", `외웠어요 · ${nextKnowLabel(item.stage)} 다시 나와요`)}
-                title={`${nextKnowLabel(item.stage)} 다시 복습`}
-              >
-                <Check className="size-3.5" /> 외웠어요
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => mark("again", "외우는 중으로 옮겼어요")}>
-              <RotateCcw className="size-3.5" /> 다시 외우기
-            </Button>
-          )}
-        </div>
+        {/* 외우는 중이면 옮길 곳이 없다. 다음은 시험에서 */}
+        {status !== "learning" && (
+          <Button
+            variant={status === "new" || status === "wrong" ? "soft" : "ghost"}
+            size="sm"
+            className="ml-auto"
+            onClick={study}
+            title="외우는 중으로 옮기기"
+          >
+            {status === "new" ? <Play className="size-3.5" /> : <RotateCcw className="size-3.5" />}
+            {status === "new" ? "외우기 시작" : "다시 외우기"}
+          </Button>
+        )}
       </div>
 
       {hasDetail && (
@@ -263,7 +247,7 @@ export const VocabCard = React.forwardRef<
               )}
               {item.examples.length > 0 && (
                 <ol className="space-y-3">
-                  {item.examples.map((ex, i) => (
+                  {(allExamples ? item.examples : item.examples.slice(0, EXAMPLES_SHOWN)).map((ex, i) => (
                     <li key={i} className="flex gap-3">
                       <span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-micro font-semibold text-subtle tabular">
                         {i + 1}
@@ -280,6 +264,16 @@ export const VocabCard = React.forwardRef<
                     </li>
                   ))}
                 </ol>
+              )}
+              {item.examples.length > EXAMPLES_SHOWN && (
+                <button
+                  type="button"
+                  onClick={() => setAllExamples((v) => !v)}
+                  aria-expanded={allExamples}
+                  className="ml-8 text-caption font-medium text-muted underline-offset-2 transition-colors hover:text-foreground hover:underline"
+                >
+                  {allExamples ? "예문 접기" : `예문 ${item.examples.length - EXAMPLES_SHOWN}개 더 보기`}
+                </button>
               )}
             </div>
           )}

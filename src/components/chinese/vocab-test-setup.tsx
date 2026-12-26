@@ -246,7 +246,7 @@ export function VocabTestSetup({
             ) : (
               "고른 묶음에 시험 볼 단어가 없어요."
             )}
-            <span className="mt-0.5 block text-micro">틀린 단어는 외우는 중과 따로 모이고, 시험에서 맞히면 복습으로 넘어가요.</span>
+            <span className="mt-0.5 block text-micro">틀린 단어는 외우는 중과 따로 모여요. 카드의 ‘다시 외우기’를 누르면 외우는 중으로 옮겨져요.</span>
             {rest.fresh > 0 && (
               <span className="mt-0.5 block text-micro">
                 외우지 않음 {rest.fresh}개는 ‘외우기 시작’을 누르면 외우는 중으로 들어와요.

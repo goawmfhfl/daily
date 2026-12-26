@@ -4,7 +4,7 @@ import { addDaysKey } from "@/lib/utils";
  * 단어장 복습 규칙 (서버·클라이언트가 같은 함수로 계산해 낙관적 업데이트와 결과가 같다).
  * 단어 시험에서 맞히면(know) 다음 복습 날짜로, 틀리면(miss) '틀린 단어'로 가고 틀린 횟수가 하나 는다.
  * 틀린 단어는 외우는 중과 따로 모여 있다가, 시험에서 맞히면 다음 복습 단계(내일)로 넘어간다.
- * 카드에서 직접 "외웠어요 / 아직 · 다시 외우기(again)"를 눌러도 같은 규칙을 쓰지만, 스스로 고른 거라 틀린 횟수는 세지 않는다.
+ * '외움'으로 가는 길은 시험뿐이다. 카드에서는 외우는 중으로만 옮길 수 있고(again), 이때 틀린 횟수는 세지 않는다.
  */
 
 /** 외움 단계별 다음 복습까지의 일수. stage 1 → 1일 … stage 6 → 90일 */
@@ -119,7 +119,7 @@ export function intervalLabel(days: number) {
   return `${Math.round(days / 30)}달 뒤`;
 }
 
-/** "외웠어요"를 누르면 언제 다시 나오는지 */
+/** 시험에서 맞히면 언제 다시 나오는지 */
 export function nextKnowLabel(stage: number) {
   const next = Math.min(stage + 1, MASTERED_STAGE);
   return next >= MASTERED_STAGE ? "완전히 외움" : intervalLabel(REVIEW_INTERVALS[next - 1]);
