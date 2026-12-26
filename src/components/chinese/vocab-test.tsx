@@ -155,7 +155,7 @@ function Verdict({
               </span>
             )}
           </p>
-          <p className="mt-0.5 truncate text-caption text-foreground/75">{sub}</p>
+          <p className="mt-0.5 line-clamp-3 break-words text-caption text-foreground/75">{sub}</p>
         </div>
       </div>
       <div className={cn("grid gap-2", outcome !== "correct" ? "grid-cols-[auto_1fr]" : "grid-cols-1")}>
@@ -756,22 +756,23 @@ function Finished({
             {missed.map((q) => {
               const a = answers.get(q.id)!;
               return (
-                <li key={q.id} className="flex items-baseline gap-3 px-3.5 py-2.5">
-                  <span lang="zh-CN" className="shrink-0 text-body font-medium">{q.hanzi}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-caption text-muted">{q.pinyin}</span>
-                    <span className="block truncate text-micro text-subtle">{q.meaning}</span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5 self-center">
-                    <span className={cn("text-micro", a.grade.verdict === "tone" ? "text-warning" : "text-danger")}>
-                      {a.text ? (a.grade.verdict === "tone" ? "성조" : a.text) : "모름"}
+                <li key={q.id} className="flex items-start gap-3 px-3.5 py-3">
+                  <div className="min-w-0 flex-1 space-y-0.5 break-words">
+                    {/* 짧은 단어는 병음이 옆에, 긴 문장은 병음이 다음 줄로 넘어간다 */}
+                    <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <span lang="zh-CN" className="min-w-0 text-body font-medium">{q.hanzi}</span>
+                      <span className="min-w-0 text-caption text-muted">{q.pinyin}</span>
+                    </p>
+                    <p className="line-clamp-2 text-micro text-subtle">{q.meaning}</p>
+                    <p className={cn("text-caption", a.grade.verdict === "tone" ? "text-warning" : "text-danger")}>
+                      {a.text ? `${a.grade.verdict === "tone" ? "성조가 달라요 · " : ""}내 답 ${a.text}` : "모르겠어요"}
+                    </p>
+                  </div>
+                  {!practice && (
+                    <span className="mt-0.5 shrink-0 whitespace-nowrap rounded-full bg-danger-soft px-1.5 py-0.5 text-[0.625rem] font-semibold text-danger tabular">
+                      {wrongOrdinal(wrongCount(q) + 1)}
                     </span>
-                    {!practice && (
-                      <span className="rounded-full bg-danger-soft px-1.5 text-[0.625rem] font-semibold text-danger tabular">
-                        {wrongOrdinal(wrongCount(q) + 1)}
-                      </span>
-                    )}
-                  </span>
+                  )}
                 </li>
               );
             })}
