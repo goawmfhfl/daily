@@ -316,6 +316,13 @@ export interface KoPolish {
   notes: string[];
 }
 
+/** 셀프 대화 다듬기: 보낸 마디와 같은 순서 · 같은 개수 */
+export interface DialoguePolish {
+  lines: string[];
+  changed: boolean;
+  notes: string[];
+}
+
 /** 내가 쓴 중국어 첨삭 결과 */
 export interface ZhFeedback {
   /** 선생님이 이해한 뜻 */

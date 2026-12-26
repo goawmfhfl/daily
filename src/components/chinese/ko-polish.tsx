@@ -18,7 +18,7 @@ export function PolishResult({
   disabled = false,
 }: {
   original: string;
-  result: KoPolish;
+  result: Pick<KoPolish, "changed" | "notes">;
   onUndo: () => void;
   /** 글이 길 수 있으면 원래 글을 접어 둔다 */
   foldOriginal?: boolean;

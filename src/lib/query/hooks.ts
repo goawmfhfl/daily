@@ -26,6 +26,7 @@ import type {
   BriefResponse,
   TodayResponse,
   KoPolish,
+  DialoguePolish,
   ZhPhraseWithTranslations,
   ZhPair,
   HskAttemptRow,
@@ -539,6 +540,14 @@ export function useCreateEntry() {
 export function usePolishEntry() {
   return useMutation({
     mutationFn: (text: string) => api<KoPolish>("/api/entries/polish", { method: "POST", body: { text } }),
+  });
+}
+
+/** 쓰는 중인 셀프 대화를 화자와 순서는 그대로 두고 각 마디만 더 좋은 말로 (저장하지 않는다) */
+export function usePolishDialogue() {
+  return useMutation({
+    mutationFn: (lines: { speaker: string; text: string }[]) =>
+      api<DialoguePolish>("/api/entries/polish", { method: "POST", body: { lines } }),
   });
 }
 

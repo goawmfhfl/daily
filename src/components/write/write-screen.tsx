@@ -8,6 +8,7 @@ import { WeatherLine } from "./weather-line";
 import {
   useCreateEntry,
   useDailyBrief,
+  usePolishDialogue,
   usePolishEntry,
   useSaveTags,
   useSetEntryTime,
@@ -25,7 +26,7 @@ import { SummaryView } from "@/components/entries/entry-summary";
 import { HabitChecklist } from "./habit-checklist";
 import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
-import { loadDraft, saveDraft, type DraftPolish } from "@/lib/write-draft";
+import { loadDraft, saveDraft, type DialogueUpgrade, type DraftPolish } from "@/lib/write-draft";
 import { PolishButton, PolishResult } from "@/components/chinese/ko-polish";
 import { DailyBriefDialog } from "./daily-brief-dialog";
 import { TodayDialog } from "./today-dialog";
@@ -71,6 +72,7 @@ export function WriteScreen({
   const saveTags = useSaveTags();
   const setTime = useSetEntryTime();
   const polish = usePolishEntry();
+  const dialoguePolish = usePolishDialogue();
   // 이전에 쓰다 만 초안이 있으면 그대로 이어서 (다른 탭·새로고침 후에도)
   const [initial] = React.useState(() => loadDraft(userId));
   const [mode, setMode] = React.useState<"free" | "dialogue">(initial?.mode ?? settings.default_mode);
@@ -79,11 +81,12 @@ export function WriteScreen({
   const [dialogue, setDialogue] = React.useState<DialogueDraft>(initial?.dialogue ?? EMPTY_DIALOGUE);
   // 다듬기는 입력칸의 글을 업그레이드한 글로 바로 바꾼다. 그 뒤에 직접 고쳐도 저장하기 전까지는 원래 글로 되돌릴 수 있다
   const [upgrade, setUpgrade] = React.useState<DraftPolish | null>(initial?.polish ?? null);
+  const [dialogueUpgrade, setDialogueUpgrade] = React.useState<DialogueUpgrade | null>(initial?.dialoguePolish ?? null);
 
   // 입력할 때마다 이 브라우저에 보관 (내용이 비면 지운다)
   React.useEffect(() => {
-    saveDraft(userId, { mode, content, dialogue, polish: upgrade });
-  }, [userId, mode, content, dialogue, upgrade]);
+    saveDraft(userId, { mode, content, dialogue, polish: upgrade, dialoguePolish: dialogueUpgrade });
+  }, [userId, mode, content, dialogue, upgrade, dialogueUpgrade]);
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [saved, setSaved] = React.useState<SaveResponse | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -126,7 +129,7 @@ export function WriteScreen({
 
   /** 저장에 성공하면 true */
   async function save(text: string, entryMode: "free" | "dialogue"): Promise<boolean> {
-    if (!text.trim() || polish.isPending) return false;
+    if (!text.trim() || polish.isPending || dialoguePolish.isPending) return false;
     setPhase("saving");
     try {
       // 저장 결과(태그 포함)는 기록 캐시에 바로 들어가므로 다른 화면을 다시 불러올 필요가 없다
@@ -136,8 +139,11 @@ export function WriteScreen({
         entry_date: dateKey,
       });
       setSaved(res);
-      setContent("");
-      setUpgrade(null);
+      // 대화를 저장할 때는 자유 메모에 쓰던 글을 건드리지 않는다 (대화는 DialogueComposer 가 비운다)
+      if (entryMode === "free") {
+        setContent("");
+        setUpgrade(null);
+      }
       if (res.suggestion) {
         setPhase("confirm");
       } else {
@@ -231,7 +237,7 @@ export function WriteScreen({
     }
   }
 
-  const composerDisabled = phase !== "idle" || polish.isPending;
+  const composerDisabled = phase !== "idle" || polish.isPending || dialoguePolish.isPending;
   const tooLongToPolish = content.trim().length > ENTRY_POLISH_MAX;
 
   return (
@@ -331,6 +337,10 @@ export function WriteScreen({
             <DialogueComposer
               draft={dialogue}
               onDraftChange={setDialogue}
+              upgrade={dialogueUpgrade}
+              onUpgradeChange={setDialogueUpgrade}
+              polish={dialoguePolish}
+              aiAvailable={aiAvailable}
               saving={phase === "saving"}
               onSave={(text) => save(text, "dialogue")}
             />

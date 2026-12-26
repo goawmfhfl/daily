@@ -8,6 +8,13 @@ export interface DraftPolish {
   prev: DraftPolish | null;
 }
 
+/** 셀프 대화 다듬기 한 번: 바뀐 마디마다 원래 말과 다듬은 말. 되돌리면 그 마디만 원래 말로 */
+export interface DialogueUpgrade {
+  changes: { id: number; original: string; polished: string }[];
+  notes: string[];
+  prev: DialogueUpgrade | null;
+}
+
 /**
  * 기록 화면의 작성 중 초안을 이 브라우저(localStorage)에 보관한다.
  * 다른 탭에 다녀오거나 새로고침·창을 닫아도 쓰던 글이 남는다.
@@ -21,6 +28,8 @@ export interface WriteDraft {
   dialogue: DialogueDraft;
   /** 자유 메모를 다듬었으면 원래 글 (새로고침해도 되돌릴 수 있게 함께 보관) */
   polish: DraftPolish | null;
+  /** 셀프 대화를 다듬었으면 마디마다 원래 말 */
+  dialoguePolish: DialogueUpgrade | null;
 }
 
 const PREFIX = "daily:write-draft:";
@@ -44,6 +53,16 @@ function isPolish(p: unknown): p is DraftPolish {
   );
 }
 
+function isDialogueUpgrade(p: unknown): p is DialogueUpgrade {
+  const v = p as Partial<DialogueUpgrade> | null | undefined;
+  return (
+    Array.isArray(v?.changes) &&
+    v.changes.every((c) => typeof c?.id === "number" && typeof c.original === "string" && typeof c.polished === "string") &&
+    Array.isArray(v.notes) &&
+    (v.prev === null || isDialogueUpgrade(v.prev))
+  );
+}
+
 export function loadDraft(userId: string): WriteDraft | null {
   try {
     const raw = window.localStorage.getItem(PREFIX + userId);
@@ -59,7 +78,13 @@ export function loadDraft(userId: string): WriteDraft | null {
     ) {
       return null;
     }
-    return { mode: d.mode, content: d.content, dialogue: d.dialogue as WriteDraft["dialogue"], polish: isPolish(d.polish) ? d.polish : null };
+    return {
+      mode: d.mode,
+      content: d.content,
+      dialogue: d.dialogue as WriteDraft["dialogue"],
+      polish: isPolish(d.polish) ? d.polish : null,
+      dialoguePolish: isDialogueUpgrade(d.dialoguePolish) ? d.dialoguePolish : null,
+    };
   } catch {
     return null;
   }
