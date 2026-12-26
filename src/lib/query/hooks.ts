@@ -535,6 +535,13 @@ export function useCreateEntry() {
   });
 }
 
+/** 쓰는 중인 기록을 문맥과 말투는 그대로 두고 더 좋은 글로 (저장하지 않는다) */
+export function usePolishEntry() {
+  return useMutation({
+    mutationFn: (text: string) => api<KoPolish>("/api/entries/polish", { method: "POST", body: { text } }),
+  });
+}
+
 export function useUpdateEntry(id: string) {
   const qc = useQueryClient();
   return useMutation({

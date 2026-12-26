@@ -166,6 +166,9 @@ export const ZH_LEVEL_META: Record<ZhLevel, { label: string; description: string
   native: { label: "원어민 버전", description: "관용 표현과 요즘 말투까지" },
 };
 
+/** 쓰기 화면에서 한 번에 다듬을 수 있는 기록 최대 길이 (저장은 더 길어도 된다) */
+export const ENTRY_POLISH_MAX = 5000;
+
 /** 한 번에 번역할 수 있는 한국어 최대 길이 */
 export const ZH_MAX_INPUT = 500;
 

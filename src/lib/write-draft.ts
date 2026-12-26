@@ -1,4 +1,12 @@
 import type { DialogueDraft } from "@/components/write/dialogue-composer";
+import type { KoPolish } from "@/lib/types";
+
+/** 다듬기 한 번: 다듬기 전 글과 결과. 여러 번 다듬으면 prev 로 이어져 한 번씩 되돌린다 */
+export interface DraftPolish {
+  original: string;
+  result: KoPolish;
+  prev: DraftPolish | null;
+}
 
 /**
  * 기록 화면의 작성 중 초안을 이 브라우저(localStorage)에 보관한다.
@@ -11,6 +19,8 @@ export interface WriteDraft {
   mode: "free" | "dialogue";
   content: string;
   dialogue: DialogueDraft;
+  /** 자유 메모를 다듬었으면 원래 글 (새로고침해도 되돌릴 수 있게 함께 보관) */
+  polish: DraftPolish | null;
 }
 
 const PREFIX = "daily:write-draft:";
@@ -21,6 +31,16 @@ export function isDraftEmpty(d: WriteDraft) {
     d.dialogue.lines.length === 0 &&
     !d.dialogue.drafts.a.trim() &&
     !d.dialogue.drafts.b.trim()
+  );
+}
+
+function isPolish(p: unknown): p is DraftPolish {
+  const v = p as Partial<DraftPolish> | null | undefined;
+  return (
+    typeof v?.original === "string" &&
+    typeof v.result?.polished === "string" &&
+    Array.isArray(v.result.notes) &&
+    (v.prev === null || isPolish(v.prev))
   );
 }
 
@@ -39,7 +59,7 @@ export function loadDraft(userId: string): WriteDraft | null {
     ) {
       return null;
     }
-    return { mode: d.mode, content: d.content, dialogue: d.dialogue as WriteDraft["dialogue"] };
+    return { mode: d.mode, content: d.content, dialogue: d.dialogue as WriteDraft["dialogue"], polish: isPolish(d.polish) ? d.polish : null };
   } catch {
     return null;
   }

@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { MessageCircle, PenLine, Sparkles, Sun, Sunrise } from "lucide-react";
-import type { UserSettings } from "@/lib/constants";
+import { ENTRY_POLISH_MAX, type UserSettings } from "@/lib/constants";
 import { formatDateKo } from "@/lib/utils";
 import { WeatherLine } from "./weather-line";
 import {
   useCreateEntry,
   useDailyBrief,
+  usePolishEntry,
   useSaveTags,
   useSetEntryTime,
   useTodayMessage,
@@ -24,7 +25,8 @@ import { SummaryView } from "@/components/entries/entry-summary";
 import { HabitChecklist } from "./habit-checklist";
 import { HabitGoals } from "./habit-goals";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
-import { loadDraft, saveDraft } from "@/lib/write-draft";
+import { loadDraft, saveDraft, type DraftPolish } from "@/lib/write-draft";
+import { PolishButton, PolishResult } from "@/components/chinese/ko-polish";
 import { DailyBriefDialog } from "./daily-brief-dialog";
 import { TodayDialog } from "./today-dialog";
 
@@ -68,17 +70,20 @@ export function WriteScreen({
   const createEntry = useCreateEntry();
   const saveTags = useSaveTags();
   const setTime = useSetEntryTime();
+  const polish = usePolishEntry();
   // 이전에 쓰다 만 초안이 있으면 그대로 이어서 (다른 탭·새로고침 후에도)
   const [initial] = React.useState(() => loadDraft(userId));
   const [mode, setMode] = React.useState<"free" | "dialogue">(initial?.mode ?? settings.default_mode);
   const [content, setContent] = React.useState(initial?.content ?? "");
   // 자유 메모·셀프 대화 모두 여기서 들고 있어 모드를 오가도 작성 중인 내용이 유지된다
   const [dialogue, setDialogue] = React.useState<DialogueDraft>(initial?.dialogue ?? EMPTY_DIALOGUE);
+  // 다듬기는 입력칸의 글을 업그레이드한 글로 바로 바꾼다. 그 뒤에 직접 고쳐도 저장하기 전까지는 원래 글로 되돌릴 수 있다
+  const [upgrade, setUpgrade] = React.useState<DraftPolish | null>(initial?.polish ?? null);
 
   // 입력할 때마다 이 브라우저에 보관 (내용이 비면 지운다)
   React.useEffect(() => {
-    saveDraft(userId, { mode, content, dialogue });
-  }, [userId, mode, content, dialogue]);
+    saveDraft(userId, { mode, content, dialogue, polish: upgrade });
+  }, [userId, mode, content, dialogue, upgrade]);
   const [phase, setPhase] = React.useState<Phase>("idle");
   const [saved, setSaved] = React.useState<SaveResponse | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -121,7 +126,7 @@ export function WriteScreen({
 
   /** 저장에 성공하면 true */
   async function save(text: string, entryMode: "free" | "dialogue"): Promise<boolean> {
-    if (!text.trim()) return false;
+    if (!text.trim() || polish.isPending) return false;
     setPhase("saving");
     try {
       // 저장 결과(태그 포함)는 기록 캐시에 바로 들어가므로 다른 화면을 다시 불러올 필요가 없다
@@ -132,6 +137,7 @@ export function WriteScreen({
       });
       setSaved(res);
       setContent("");
+      setUpgrade(null);
       if (res.suggestion) {
         setPhase("confirm");
       } else {
@@ -152,6 +158,36 @@ export function WriteScreen({
       });
       return false;
     }
+  }
+
+  function changeContent(next: string) {
+    setContent(next);
+    // 다 지우고 새로 쓰기 시작하면 이전 글의 되돌리기는 필요 없다
+    if (!next.trim()) setUpgrade(null);
+  }
+
+  function runPolish() {
+    if (!content.trim() || phase !== "idle" || polish.isPending) return;
+    const original = content;
+    polish.mutate(original.trim(), {
+      onSuccess: (result) => {
+        if (!result.changed) {
+          toast.push({ tone: "success", title: "이미 좋은 글이라 그대로 두었어요" });
+          return;
+        }
+        setContent(result.polished);
+        setUpgrade((prev) => ({ original, result, prev }));
+      },
+      onError: (e) => toast.push({ tone: "error", title: "글을 다듬지 못했습니다", description: e.message }),
+    });
+  }
+
+  function undoPolish() {
+    if (!upgrade) return;
+    const edited = content !== upgrade.result.polished;
+    if (edited && !window.confirm("다듬은 뒤에 직접 고친 내용은 사라져요. 다듬기 전 글로 되돌릴까요?")) return;
+    setContent(upgrade.original);
+    setUpgrade(upgrade.prev);
   }
 
   /** 떠오른 시각을 골랐으면 저장 (실패해도 기록·태그는 그대로) */
@@ -195,7 +231,8 @@ export function WriteScreen({
     }
   }
 
-  const composerDisabled = phase !== "idle";
+  const composerDisabled = phase !== "idle" || polish.isPending;
+  const tooLongToPolish = content.trim().length > ENTRY_POLISH_MAX;
 
   return (
     // 한 줄로: 입력 → 저장 후 확인 → 지속 활동 (넓은 화면에서도 가로로 벌리지 않는다)
@@ -232,7 +269,7 @@ export function WriteScreen({
           <Segmented<"free" | "dialogue">
             value={mode}
             onChange={(v) => {
-              if (phase !== "idle") return;
+              if (composerDisabled) return;
               setMode(v);
             }}
             options={[
@@ -248,7 +285,7 @@ export function WriteScreen({
               <Textarea
                 ref={textareaRef}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => changeContent(e.target.value)}
                 onKeyDown={onKeyDown}
                 disabled={composerDisabled}
                 autoResize
@@ -256,11 +293,30 @@ export function WriteScreen({
                 className="min-h-[220px] rounded-none border-0 bg-transparent px-5 py-5 text-[1.0625rem] leading-[1.75] shadow-none focus:ring-0 sm:min-h-[280px]"
                 autoFocus
               />
-              <div className="flex justify-end border-t border-border bg-surface-2/50 px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-micro text-subtle">
-                    {content.length > 0 ? `${content.length}자 · ` : ""}⌘/Ctrl + Enter
-                  </span>
+              {upgrade && (
+                <div className="px-4 pb-4">
+                  <PolishResult
+                    original={upgrade.original}
+                    result={upgrade.result}
+                    onUndo={undoPolish}
+                    foldOriginal
+                    disabled={composerDisabled}
+                  />
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-2/50 px-4 py-3 sm:justify-end">
+                <span className="text-micro text-subtle">
+                  {content.length > 0 ? `${content.length}자` : ""}
+                  {tooLongToPolish && ` · 다듬기는 ${ENTRY_POLISH_MAX.toLocaleString("ko-KR")}자까지`}
+                  {/* 좁은 화면은 버튼이 둘이라 단축키 안내는 넓은 화면에서만 */}
+                  <span className="hidden sm:inline">{content.length > 0 ? " · " : ""}⌘/Ctrl + Enter</span>
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <PolishButton
+                    onClick={runPolish}
+                    loading={polish.isPending}
+                    disabled={!content.trim() || !aiAvailable || tooLongToPolish || phase !== "idle"}
+                  />
                   <Button
                     onClick={() => save(content, "free")}
                     disabled={!content.trim() || composerDisabled}
