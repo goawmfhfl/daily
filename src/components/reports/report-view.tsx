@@ -24,9 +24,13 @@ import {
   AlertTriangle,
   Minus,
   ListChecks,
+  ListTodo,
 } from "lucide-react";
 import { FlowChart, TimeOfDayBars, WeekdayHeatmap } from "@/components/reports/report-charts";
-import type { ReportRow, ReportSection, Evidence, ReportAction } from "@/lib/types";
+import type { ReportRow, ReportSection, Evidence, ReportAction, ReportTodoReview } from "@/lib/types";
+import { percent, type TodoStats } from "@/lib/todo-stats";
+import { MeterList } from "@/components/charts/meter-list";
+import { Stat } from "@/components/charts/mood-box";
 import type { GuidelineReviewItem } from "@/lib/guidelines";
 import { PERIODS } from "@/lib/constants";
 import { useDeleteReport } from "@/lib/query/hooks";
@@ -170,6 +174,8 @@ export function ReportView({
         )}
       </Section>
 
+      {c.metrics?.todos && <TodoSection stats={c.metrics.todos} review={c.todo_review ?? null} />}
+
       <Card className="border-primary/20 bg-primary text-primary-foreground">
         <CardBody className="space-y-3">
           <div className="flex items-center gap-2 text-caption font-semibold opacity-80">
@@ -257,6 +263,63 @@ function Section({
       )}
       {children}
       <EvidenceList items={section.evidence} />
+    </section>
+  );
+}
+
+/** 할 일 (docs/todo.md): 숫자는 생성 시점에 센 것, 글은 AI */
+function TodoSection({ stats, review }: { stats: TodoStats; review: ReportTodoReview | null }) {
+  const rows = stats.categories.filter((x) => x.total > 0);
+  return (
+    <section className="surface-card px-5 py-5 sm:px-6">
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-md bg-surface-2 text-muted">
+          <ListTodo className="size-4" />
+        </span>
+        <h2 className="text-heading font-semibold">할 일</h2>
+        <span className="hidden text-caption text-subtle sm:inline">· 하기로 한 일을 어떻게 다뤘나</span>
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-3">
+        <Stat label="그날 끝낸 비율" value={stats.kept.total ? `${percent(stats.kept)}%` : "-"} hint={`${stats.kept.done}/${stats.kept.total}번`} />
+        <Stat label="끝낸 일" value={`${stats.completed}개`} hint={stats.perDay != null ? `하루 평균 ${stats.perDay}개 계획` : undefined} />
+        <Stat label="미룬 횟수" value={`${stats.postponed}번`} hint={stats.reasons[0] ? `주로 ${stats.reasons[0].name}` : undefined} />
+      </dl>
+      {review && (
+        <>
+          <p className="mt-4 text-body leading-relaxed">{review.summary}</p>
+          {review.bullets.length > 0 && (
+            <ul className="mt-3 space-y-1.5">
+              {review.bullets.map((b, i) => (
+                <li key={i} className="flex gap-2 text-body text-foreground/85">
+                  <span className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-border-strong" />
+                  {b}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <NamedList title="잘 해낸 것" tone="positive" items={review.went_well} />
+            <NamedList title="자꾸 남은 것" tone="negative" items={review.stuck} />
+          </div>
+        </>
+      )}
+      {rows.length > 1 && (
+        <div className="mt-5">
+          <p className="mb-2 text-caption font-semibold text-muted">분야별로 그날 끝낸 비율</p>
+          <MeterList
+            className="sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-3 sm:space-y-0"
+            rows={rows.map((x) => ({
+              name: x.name,
+              value: x.done / x.total,
+              figure: `${x.done}/${x.total}번`,
+              hint: x.postponed ? `${x.postponed}번 미룸` : undefined,
+            }))}
+          />
+        </div>
+      )}
+      <Link href="/habits?tab=todo" className="mt-4 inline-block text-caption text-muted hover:text-foreground">
+        할 일 인사이트 보기
+      </Link>
     </section>
   );
 }

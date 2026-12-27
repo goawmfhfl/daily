@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarRange, MessageSquareQuote, Pencil, RefreshCw, Repeat, Scale, Search, Sparkles } from "lucide-react";
+import { CalendarRange, ListTodo, MessageSquareQuote, Pencil, RefreshCw, Repeat, Scale, Search, Sparkles } from "lucide-react";
 import { subDays, parseISO } from "date-fns";
 import type { EntryWithTags, HabitCheckRow, HabitRow, NoteEvidence } from "@/lib/types";
 import { isVisibleNote, noteInsightMin } from "@/lib/habit-note";
@@ -18,7 +18,6 @@ import {
   missedDates,
   moodDiff,
   type HabitMood,
-  type MoodSide,
 } from "@/lib/habit-stats";
 import {
   useEntries,
@@ -40,6 +39,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageSkeleton, QueryError } from "@/components/ui/query-state";
 import { useToast } from "@/components/ui/toast";
 import { MeterList } from "@/components/charts/meter-list";
+import { MoodBox, Stat } from "@/components/charts/mood-box";
+import { TodoInsights } from "@/components/views/todo-insights";
+import { Segmented } from "@/components/ui/segmented";
 import { NoteComposer } from "@/components/write/check-note";
 
 type Note = HabitCheckRow & { note: string };
@@ -55,6 +57,17 @@ const RATE_DAYS = 30;
  * 위에서 활동을 고르면(전체 · 활동 하나) 아래 모든 카드가 그 활동으로 바뀐다.
  */
 export function HabitsView() {
+  const tab = useSearchParams().get("tab");
+  if (tab !== "todo") return <HabitsTab />;
+  return (
+    <div className="space-y-6">
+      <Header tab="todo" />
+      <TodoInsights />
+    </div>
+  );
+}
+
+function HabitsTab() {
   const today = useToday();
   const habits = useHabits();
   const notes = useHabitNotes();
@@ -226,17 +239,32 @@ function Habits({
   );
 }
 
-function Header() {
+function Header({ tab = "habits" }: { tab?: "habits" | "todo" }) {
+  const router = useRouter();
   return (
-    <PageHeader
-      title="지속 활동"
-      description="체크율, 한 날과 안 한 날의 기분 차이, 체크하며 남긴 메모를 함께 보며 이 활동이 나에게 무엇을 주는지 돌아봐요."
-      action={
-        <Link href="/settings#habits" className="text-caption text-muted hover:text-foreground">
-          활동 관리
-        </Link>
-      }
-    />
+    <div className="space-y-4">
+      <PageHeader
+        title="지속 활동"
+        description={
+          tab === "todo"
+            ? "하기로 한 일을 얼마나 끝냈고 무엇을 자꾸 미루는지, 그날의 기분과 함께 돌아봐요."
+            : "체크율, 한 날과 안 한 날의 기분 차이, 체크하며 남긴 메모를 함께 보며 이 활동이 나에게 무엇을 주는지 돌아봐요."
+        }
+        action={
+          <Link href={tab === "todo" ? "/" : "/settings#habits"} className="text-caption text-muted hover:text-foreground">
+            {tab === "todo" ? "쓰기로 가기" : "활동 관리"}
+          </Link>
+        }
+      />
+      <Segmented<"habits" | "todo">
+        value={tab}
+        onChange={(v) => router.replace(v === "todo" ? "/habits?tab=todo" : "/habits", { scroll: false })}
+        options={[
+          { value: "habits", label: "활동", icon: <Repeat className="size-4" /> },
+          { value: "todo", label: "할 일", icon: <ListTodo className="size-4" /> },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -492,16 +520,6 @@ function HabitDetail({
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-lg bg-surface-2/60 px-3 py-2.5">
-      <dt className="text-micro text-subtle">{label}</dt>
-      <dd className="mt-0.5 text-heading font-semibold tabular">{value}</dd>
-      {hint && <dd className="text-micro text-muted">{hint}</dd>}
-    </div>
-  );
-}
-
 /** "한 날 에너지가 0.4 높고 스트레스가 0.6 낮았어요." (차이가 작으면 "비슷했어요") */
 function moodSentence(m: HabitMood) {
   const e = moodDiff(m, "energy");
@@ -511,25 +529,6 @@ function moodSentence(m: HabitMood) {
   const parts = [part("에너지가", e), part("스트레스가", s)].filter(Boolean) as string[];
   if (!parts.length) return "한 날과 안 한 날의 에너지·스트레스가 비슷했어요.";
   return `한 날 ${parts.join("고 ")}았어요.`;
-}
-
-function MoodBox({ title, side, tone }: { title: string; side: MoodSide; tone: "accent" | "muted" }) {
-  return (
-    <div className={cn("rounded-lg border px-3.5 py-3", tone === "accent" ? "border-accent/30 bg-accent-soft/30" : "border-border")}>
-      <p className="text-micro font-semibold text-muted">
-        {title} <span className="font-normal tabular">{side.days}일</span>
-      </p>
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-2 text-caption">
-        <dt className="text-subtle">에너지</dt>
-        <dd className="text-right font-medium tabular">{side.energy ?? "-"}</dd>
-        <dt className="text-subtle">스트레스</dt>
-        <dd className="text-right font-medium tabular">{side.stress ?? "-"}</dd>
-      </dl>
-      {side.emotions.length > 0 && (
-        <p className="mt-1.5 truncate text-micro text-muted">주로 {side.emotions.map(([k]) => k).join(" · ")}</p>
-      )}
-    </div>
-  );
 }
 
 const DOW = ["월", "화", "수", "목", "금", "토", "일"];

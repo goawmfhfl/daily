@@ -25,6 +25,7 @@ import { TagConfirm, type ConfirmedTag } from "./tag-confirm";
 import { SummaryView } from "@/components/entries/entry-summary";
 import { HabitChecklist } from "./habit-checklist";
 import { HabitGoals } from "./habit-goals";
+import { TodoList } from "./todo-list";
 import { DialogueComposer, EMPTY_DIALOGUE, type DialogueDraft } from "./dialogue-composer";
 import { loadDraft, saveDraft, type DialogueUpgrade, type DraftPolish } from "@/lib/write-draft";
 import { PolishButton, PolishResult } from "@/components/chinese/ko-polish";
@@ -356,6 +357,7 @@ export function WriteScreen({
       </section>
 
       <AfterSave saved={saved} phase={phase} onConfirm={confirmTags} onSkip={skipTags} />
+      <TodoList today={dateKey} />
       <HabitChecklist dateKey={dateKey} />
       <HabitGoals dateKey={dateKey} />
     </div>

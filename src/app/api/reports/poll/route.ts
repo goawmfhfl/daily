@@ -19,6 +19,7 @@ const Body = z.object({
       flow: z.array(z.record(z.string(), z.unknown())).max(400),
       weekday: z.array(z.record(z.string(), z.unknown())).length(7),
       time_of_day: z.array(z.record(z.string(), z.unknown())).max(10),
+      todos: z.record(z.string(), z.unknown()).optional(),
     }),
     // 리포트 입력에 넣은 [G번호] → 지침. 지침은 RLS 로 본인 것만 고칠 수 있다
     guideline_refs: z

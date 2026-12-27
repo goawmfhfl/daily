@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfWeek } from "date-fns";
 import { EMOTION_META, type Emotion } from "@/lib/constants";
 import type { EntryWithTags } from "@/lib/types";
+import type { TodoStats } from "@/lib/todo-stats";
 
 /**
  * 리포트 생성 시점에 기록 태그로 계산해 리포트에 함께 저장하는 지표.
@@ -40,6 +41,8 @@ export interface ReportMetrics {
   weekday: (Agg & { day: number })[];
   /** 기록을 쓴 시간대 (한국 시간) */
   time_of_day: (Agg & { slot: TimeSlot })[];
+  /** 그 기간의 할 일 셈 (할 일을 쓰지 않았으면 없음) */
+  todos?: TodoStats;
 }
 
 function tagNums(e: EntryWithTags, kind: string) {

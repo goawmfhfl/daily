@@ -71,7 +71,8 @@ export interface HabitMood {
   enough: boolean;
 }
 
-function side(days: string[], byDate: Map<string, EntryWithTags[]>): MoodSide {
+/** 그 날들의 기록에서 본 기분 (할 일 인사이트도 쓴다) */
+export function moodSide(days: string[], byDate: Map<string, EntryWithTags[]>): MoodSide {
   const list = days.flatMap((d) => byDate.get(d) ?? []);
   const count = new Map<string, number>();
   for (const e of list) for (const t of e.entry_tags) if (t.kind === "emotion") count.set(t.value, (count.get(t.value) ?? 0) + 1);
@@ -112,8 +113,8 @@ export function habitMood(
   const did = due.filter((d) => done.has(d));
   const skipped = due.filter((d) => !done.has(d));
   return {
-    did: side(did, byDate),
-    skipped: side(skipped, byDate),
+    did: moodSide(did, byDate),
+    skipped: moodSide(skipped, byDate),
     enough: did.length >= MOOD_MIN_DAYS && skipped.length >= MOOD_MIN_DAYS,
   };
 }

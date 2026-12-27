@@ -6,6 +6,7 @@ import type {
   HabitCheckRow,
   ReportRow,
 } from "@/lib/types";
+import type { TodoRow } from "@/lib/todo";
 
 export async function getSettings(
   supabase: SupabaseClient,
@@ -91,6 +92,18 @@ export async function fetchHabitChecks(
   const { data, error } = await q.limit(20000);
   if (error) throw error;
   return (data ?? []) as HabitCheckRow[];
+}
+
+/** 할 일: 아직 안 끝낸 것 전부 + from 뒤에 걸친 것 (하려던 날이나 끝낸 날이 from 이후) */
+export async function fetchTodos(
+  supabase: SupabaseClient,
+  opts: { from?: string } = {},
+): Promise<TodoRow[]> {
+  let q = supabase.from("todos").select("*").order("sort_order").order("created_at");
+  if (opts.from) q = q.or(`status.eq.open,due_date.gte.${opts.from},done_date.gte.${opts.from}`);
+  const { data, error } = await q.limit(20000);
+  if (error) throw error;
+  return (data ?? []) as TodoRow[];
 }
 
 export async function fetchReports(

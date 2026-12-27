@@ -25,6 +25,8 @@ export const DELETE = handler(async () => {
     // 활동 메모는 체크와 함께 cascade, 메모 돌아보기는 "전체" 정리가 활동에 묶이지 않아 따로
     supabase.from("habit_note_insights").delete().eq("user_id", user.id),
     supabase.from("habits").delete().eq("user_id", user.id),
+    supabase.from("todos").delete().eq("user_id", user.id),
+    supabase.from("todo_insights").delete().eq("user_id", user.id),
     supabase.from("experiences").delete().eq("user_id", user.id),
     supabase.from("zh_vocab").delete().eq("user_id", user.id),
     supabase.from("talk_sessions").delete().eq("user_id", user.id),

@@ -87,6 +87,15 @@ export const ReportSchema = z.object({
       note: z.string(),
     }),
   ),
+  // 입력에 할 일이 없으면 null
+  todo_review: z
+    .object({
+      summary: z.string(),
+      bullets: z.array(z.string()),
+      went_well: z.array(z.object({ name: z.string(), note: z.string() })),
+      stuck: z.array(z.object({ name: z.string(), note: z.string() })),
+    })
+    .nullable(),
   change_points: z.array(
     z.object({ date: z.string(), description: z.string() }),
   ),

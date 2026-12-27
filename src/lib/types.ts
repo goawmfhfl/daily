@@ -170,11 +170,44 @@ export interface ReportContent {
   time_patterns?: ReportSection & {
     items: { when: string; pattern: string; tone: "good" | "bad" | "neutral" }[];
   };
+  /** 할 일 돌아보기 (그 기간에 할 일을 쓴 리포트에만, docs/todo.md) */
+  todo_review?: ReportTodoReview | null;
   change_points: { date: string; description: string }[];
   comparison_with_previous: string | null;
   /** 생성 시점에 태그로 계산한 흐름·요일·시간대 지표 (이전 리포트에는 없음) */
   metrics?: ReportMetrics;
 }
+
+export interface ReportTodoReview {
+  summary: string;
+  bullets: string[];
+  went_well: { name: string; note: string }[];
+  stuck: { name: string; note: string }[];
+}
+
+/* ───────── 할 일 돌아보기 (AI) ───────── */
+
+export interface TodoInsightContent {
+  headline: string;
+  /** todos: 근거가 된 할 일 제목 */
+  patterns: { text: string; todos: string[] }[];
+  try_next: string;
+}
+
+export interface TodoInsightRow {
+  user_id: string;
+  content_json: TodoInsightContent;
+  model: string;
+  todo_count: number;
+  source_sig: string;
+  created_at: string;
+}
+
+export type TodoInsightResponse =
+  | { status: "ok"; insight: TodoInsightRow; stale: boolean }
+  | { status: "few"; min: number; count: number }
+  | { status: "none"; count: number }
+  | { status: "no_ai" };
 
 /* ───────── 태깅 결과 ───────── */
 

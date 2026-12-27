@@ -22,6 +22,10 @@ export const qk = {
   habitNotes: ["habit-notes"] as const,
   /** 메모 돌아보기 (AI): "all" 또는 활동 id 별 */
   habitNoteInsight: (scope: string) => ["habit-note-insight", scope] as const,
+  /** 오늘 할 일: 안 끝낸 것 + 최근 8주 (쓰기 화면 · 지속 활동의 "할 일") */
+  todos: ["todos"] as const,
+  /** 할 일 돌아보기 (AI) */
+  todoInsight: ["todo-insight"] as const,
   reports: ["reports"] as const,
   report: (id: string) => ["reports", "detail", id] as const,
   /** 쌓이는 행동 지침: 지침 · 리포트별 판단 · 반영한 리포트 (리포트를 만들거나 지우면 다시 받는다) */

@@ -8,6 +8,7 @@ import {
   fetchHabits,
   fetchHabitChecks,
   fetchReports,
+  fetchTodos,
 } from "@/lib/data";
 import { startReport } from "@/lib/ai/report";
 import { hasOpenAI } from "@/lib/openai";
@@ -15,6 +16,7 @@ import { todayKey } from "@/lib/utils";
 import type { ReportJob } from "@/lib/report-store";
 import { computeReportMetrics } from "@/lib/report-metrics";
 import { deriveGuidelines } from "@/lib/guidelines";
+import { todoReportInput } from "@/lib/todo-stats";
 import { loadGuidelines } from "@/lib/guidelines-server";
 
 const Body = z.object({
@@ -63,7 +65,7 @@ export const POST = handler(async (req) => {
     );
   }
 
-  const [settings, habits, checks, prevList, guidelines] = await Promise.all([
+  const [settings, habits, checks, prevList, guidelines, todos] = await Promise.all([
     getSettings(supabase, user.id),
     fetchHabits(supabase),
     fetchHabitChecks(supabase, { from: periodStart, to: periodEnd }),
@@ -75,10 +77,15 @@ export const POST = handler(async (req) => {
         console.error("[guidelines] load failed", e);
         return [];
       }),
+    fetchTodos(supabase, { from: periodStart }),
   ]);
 
   // 흐름·요일·시간대 차트용 지표는 생성 시점의 기록으로 계산해 리포트에 함께 저장한다
-  const metrics = computeReportMetrics(entries, periodStart, periodEnd);
+  const todoInput = todoReportInput(todos, periodStart, periodEnd);
+  const metrics = {
+    ...computeReportMetrics(entries, periodStart, periodEnd),
+    ...(todoInput ? { todos: todoInput.stats } : {}),
+  };
 
   // 생성은 수 분 걸릴 수 있어 백그라운드로 맡기고, 클라이언트가 /api/reports/poll 로 결과를 받는다
   const { responseId, refs, guidelineRefs, model } = await startReport({
@@ -91,6 +98,7 @@ export const POST = handler(async (req) => {
     periodLabel: period.label,
     settings,
     metrics,
+    todos: todoInput?.text ?? null,
     guidelines,
   });
 

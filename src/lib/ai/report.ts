@@ -107,6 +107,7 @@ function previousSummary(prev: ReportRow | null) {
     `스트레스 지도: ${c.stress_map.summary}`,
     `대처: ${c.coping.summary}`,
     `지속력: ${c.persistence.summary}`,
+    ...(c.todo_review ? [`할 일: ${c.todo_review.summary}`] : []),
     `다음 한 걸음: ${c.next_step.experiment}`,
   ].join("\n");
 }
@@ -170,6 +171,7 @@ export function toReportContent(out: ReportOut, refs: RefMap, grefs: GuidelineRe
       avoid: mapActions(out.next_step.avoid, "avoid", grefs),
     },
     ...(Object.keys(grefs).length ? { guideline_review: mapReview(out.guideline_review, grefs) } : {}),
+    todo_review: out.todo_review,
     time_patterns: { ...sec(out.time_patterns), items: out.time_patterns.items },
     change_points: out.change_points.filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date)),
     comparison_with_previous: out.comparison_with_previous,
@@ -195,6 +197,8 @@ export async function startReport(input: {
   periodLabel: string;
   settings: UserSettings;
   metrics: ReportMetrics;
+  /** 이번 기간 할 일 (todoReportInput). 쓰지 않았으면 null */
+  todos: string | null;
   /** 지금까지 쌓인 행동 지침 (docs/behavior-guidelines.md) */
   guidelines: GuidelineView[];
 }): Promise<{ responseId: string; refs: ReportRefs; guidelineRefs: GuidelineRefs; model: string }> {
@@ -211,6 +215,7 @@ export async function startReport(input: {
     "===== 지속 활동 체크율 (이번 기간) =====",
     habitSummary(input.habits, input.checks, input.periodStart, input.periodEnd),
     "",
+    input.todos ? `===== 할 일 (이번 기간) =====\n${input.todos}\n` : "",
     "===== 요일·시간대별 지표 (태그 기준) =====",
     metricsSummary(input.metrics),
     "",

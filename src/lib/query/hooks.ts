@@ -65,6 +65,7 @@ import { applyReview, startFields, type ReviewAction } from "@/lib/zh-review";
 import type { WeatherNow } from "@/lib/weather";
 import type { ConfirmedTag } from "@/components/write/tag-confirm";
 import { qk } from "./keys";
+import { fetchTodos } from "./todos";
 import { useToast } from "@/components/ui/toast";
 
 /* ───────────────────────── 오늘 날짜 ───────────────────────── */
@@ -433,6 +434,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.settings, fetchers.settings);
     p(qk.habits, fetchers.habits);
     p(qk.habitChecks(w.from, w.to), () => fetchers.habitChecks(w.from, w.to));
+    p(qk.todos, fetchTodos);
     p(qk.entries, fetchers.entries);
     p(qk.me, fetchers.me);
   } else if (under("/dashboard")) {
@@ -442,6 +444,7 @@ export function prefetchRoute(qc: QueryClient, href: string) {
     p(qk.entryFactors, fetchers.entryFactors);
   } else if (under("/habits")) {
     p(qk.habitNotes, fetchers.habitNotes);
+    p(qk.todos, fetchTodos);
     p(qk.habits, fetchers.habits);
     p(qk.entries, fetchers.entries);
   } else if (under("/reports")) {
