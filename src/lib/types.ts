@@ -362,11 +362,11 @@ export interface ZhFeedback {
   meaning_ko: string;
   /** 내 글에 그대로 있는 구절만 (화면에서 그 자리를 칠한다) */
   corrections: HskEssayCorrection[];
-  /** 내 문장을 살려 최소한으로 고친 글 */
+  /** 중국 사람이라면 이렇게 썼을 글 (2026-12-27 전 첨삭은 최소한으로 고친 글) */
   corrected: string;
   pinyin: string;
   segments: ZhSegment[];
-  /** 같은 뜻을 중국 사람이 말한다면. corrected 로 충분하면 null */
+  /** 2026-12-27 전 첨삭에만 있다. 이제는 corrected 가 그 역할을 하므로 늘 null */
   natural: { hanzi: string; pinyin: string; note_ko: string } | null;
   good: Array<{ quote: string; note_ko: string }>;
   comment_ko: string;

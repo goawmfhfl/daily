@@ -38,7 +38,10 @@ function SentenceActions({ id, hanzi }: { id: string; hanzi: string }) {
   );
 }
 
-/** 첨삭 한 건: 내 글(고친 곳 표시) → 고친 이유 → 고친 문장 → 중국 사람이라면 → 자주 틀리는 패턴 → 외울 표현 → 선생님 한마디 */
+/** 틀린 것과, 틀리지는 않지만 중국 사람은 그렇게 말하지 않는 것을 나눠 보여 준다 */
+const KIND_LABEL = { ...CORRECTION_KIND_LABEL, expression: "더 자연스럽게" };
+
+/** 첨삭 한 건: 내 글(고친 곳 표시) → 고친 이유 → 중국 사람이 쓴 것처럼 고친 문장 → 자주 틀리는 패턴 → 외울 표현 → 선생님 한마디 */
 export function WritingCard({
   writing: w,
   showPinyin,
@@ -80,7 +83,7 @@ export function WritingCard({
         <p className="whitespace-pre-line text-caption text-muted">{w.intent_ko ?? f.meaning_ko}</p>
         {perfect && (
           <p className="flex items-center gap-2 rounded-lg bg-success-soft/60 px-3.5 py-2.5 text-caption text-success">
-            <Check className="size-3.5" /> 고칠 곳이 없어요. 그대로 써도 되는 문장이에요.
+            <Check className="size-3.5" /> 고칠 곳이 없어요. 중국 사람도 이렇게 써요.
           </p>
         )}
         {marks.length > 0 && (
@@ -97,7 +100,7 @@ export function WritingCard({
                       <ArrowRight className="size-3.5 self-center text-subtle" />
                       <span className="font-semibold text-success">{m.c.corrected || "(빼기)"}</span>
                     </p>
-                    <Badge className="shrink-0">{CORRECTION_KIND_LABEL[m.c.kind]}</Badge>
+                    <Badge className="shrink-0">{KIND_LABEL[m.c.kind]}</Badge>
                   </div>
                   <p className="text-caption leading-relaxed text-muted">{m.c.reason_ko}</p>
                 </div>
@@ -107,10 +110,11 @@ export function WritingCard({
         )}
       </div>
 
-      <Block title={perfect ? "내 문장" : "고친 문장"} action={<SentenceActions id={`${w.id}:fix`} hanzi={f.corrected} />}>
+      <Block title={perfect ? "내 문장" : f.natural ? "고친 문장" : <><Sparkles className="size-3.5 text-accent" /> 중국 사람이라면 이렇게</>} action={<SentenceActions id={`${w.id}:fix`} hanzi={f.corrected} />}>
         <ZhSentence segments={f.segments} showPinyin={showPinyin} context={f.corrected} size="md" />
       </Block>
 
+      {/* 2026-12-27 전 첨삭에만 있다 */}
       {f.natural && (
         <Block
           title={<><Sparkles className="size-3.5 text-accent" /> 중국 사람이라면</>}

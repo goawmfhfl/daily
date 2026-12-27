@@ -6,7 +6,7 @@ import { joinSegmentsPinyin, verifyPinyin, verifySegments } from "./zh-pinyin";
 
 /**
  * 내가 쓴 중국어 첨삭: 자유롭게 쓴 중국어를 선생님처럼 고쳐 준다 (docs/zh-writing.md).
- * 고친 문장은 내 문장을 최대한 살린 것, natural 은 같은 뜻을 중국 사람이 말하는 방식이다.
+ * 문법이 맞는지가 아니라 '중국 사람이라면 이 말을 어떻게 썼을까'를 기준으로 고친다.
  * 지난 글에서 고친 곳도 함께 보고, 되풀이되는 실수와 외워 두면 좋을 표현을 뽑는다.
  */
 
@@ -18,6 +18,7 @@ export interface ZhWritingHistory {
 
 const STUDY_KINDS = ["structure", "idiom", "word"] as const;
 const MAX_STUDY = 5;
+const MAX_CORRECTIONS = 20;
 
 const KINDS = ["grammar", "word", "expression", "punctuation", "typo"] as const;
 
@@ -28,9 +29,6 @@ const Schema = z.object({
   ),
   corrected: z.string(),
   segments: z.array(z.object({ hanzi: z.string(), pinyin: z.string(), ko: z.string() })),
-  natural: z.string(),
-  natural_pinyin: z.string(),
-  natural_note_ko: z.string(),
   good: z.array(z.object({ quote: z.string(), note_ko: z.string() })),
   comment_ko: z.string(),
   patterns: z.array(
@@ -57,7 +55,7 @@ const Schema = z.object({
 
 const SYSTEM_PROMPT = `
 당신은 한국어 화자를 가르치는 다정하고 정확한 중국어 선생님입니다. 학습자가 머릿속 생각을 중국어로 자유롭게 쓴 글을 첨삭합니다.
-학습자는 번역기 없이 스스로 문장을 만드는 연습을 하고 있습니다. 학습자의 문장을 살려서 고쳐야 배울 수 있습니다.
+학습자는 번역기 없이 스스로 문장을 만드는 연습을 하고 있습니다. 무엇을 중국 사람처럼 말하지 못했는지 자기 문장 위에서 보아야 배울 수 있습니다.
 
 [입력]
 - 학습자의 글: 서툰 중국어. 모르는 단어 자리에 한국어나 병음을 섞어 쓰기도 한다. 번체자를 쓰기도 한다.
@@ -67,20 +65,22 @@ const SYSTEM_PROMPT = `
 
 [meaning_ko] 학습자가 하려던 말을 자연스러운 한국어로. 뜻이 모호하면 가장 그럴듯한 뜻으로 읽는다.
 
-[corrections] 틀리거나 어색한 곳을 글 순서대로 모두 (최대 15개). 고칠 곳이 없으면 빈 배열.
-- original: 학습자 글에 있는 그대로의 연속된 글자 (한 글자도 바꾸지 말고 복사). 고칠 곳을 포함한 짧은 구절. 어순이 틀렸으면 자리가 바뀌는 구절 전체. 같은 구절이 여러 번 나오면 앞뒤 글자를 더 넣어 한 곳만 가리키게. 서로 겹치지 않게.
-- corrected: 그 구절을 고친 것. original 자리에 넣으면 corrected 전체 글이 되어야 한다.
-- kind: grammar(어순 · 조사 · 보어 · 了 · 양사 등) / word(단어 선택 · 호응, 한국어나 병음으로 쓴 단어) / expression(뜻은 통하나 중국 사람은 그렇게 말하지 않는 표현) / punctuation(문장부호) / typo(틀린 한자)
-- reason_ko: 왜 틀렸고 어떤 규칙인지 한국어 1~2문장. 한국어식 표현을 그대로 옮긴 것이면 그 점을 짚는다. 다음에 스스로 고칠 수 있게 구체적으로.
-- 맞는 문장을 취향으로 바꾸지 않는다. 번체자는 간체자로 바꾸되 틀렸다고 하지 않는다. 빠진 마침표 하나까지 따로 지적하지 않는다.
+[기준] 이 뜻을 같은 상황의 중국 사람이 직접 썼다면 어떻게 썼을까. 문법이 맞는지만 보지 않는다. 뜻이 통해도 번역한 티가 나거나 중국 사람이 그렇게 말하지 않는 곳은 모두 고친다.
+- 문장마다 먼저 중국 사람이 쓸 문장을 떠올리고 학습자의 문장과 견준다. 특히 볼 것: 단어의 짝(호응), 한국어 어순과 조사를 옮긴 문장, 끊기거나 겹치는 주어 · 접속사(因为 · 所以 · 但是 · 我), 딱딱한 문어체, 말끝의 了 · 吧 · 呢, 문장 사이의 흐름.
+- 고친 글을 끝으로 처음부터 소리 내어 읽듯 다시 본다. 문법만 맞고 한국어를 옮긴 티가 나는 문장이 남았으면(뻔한 인과에 붙인 因为 … 所以 …, 같은 말의 되풀이, 짧은 말을 늘여 쓴 것 등) 그것도 고친다.
+- 중국 사람도 그대로 쓸 말은 건드리지 않는다. 같은 정도로 자연스러운 다른 말로 바꾸는 것은 첨삭이 아니다. 잘 쓴 문장은 한 글자도 고치지 않고 남겨 두어야 학습자가 무엇을 잘했는지 안다.
+- 학습자가 한 말과 감정, 이야기 순서, 글의 말투(일기면 편한 일기, 격식 있는 글이면 격식 있게)는 지킨다. 하지 않은 말 · 비유 · 과장을 더하지 않고, 유행어나 심한 사투리는 쓰지 않는다. 하고 싶었던 말에만 있는 내용은 넣는다.
 
-[corrected] corrections 를 모두 반영한 글 전체. 간체자. 학습자가 고른 단어와 문장 구조를 최대한 살리고, 내용 · 말투 · 줄바꿈은 그대로 둔다. 한국어나 병음이 남아 있으면 안 된다 (이름 · 브랜드 같은 영문은 그대로).
+[corrections] 고친 곳을 글 순서대로 모두 (최대 ${MAX_CORRECTIONS}개). 고칠 곳이 없으면 빈 배열.
+- original: 학습자 글에 있는 그대로의 연속된 글자 (한 글자도 바꾸지 말고 복사). 고칠 곳을 포함한 짧은 구절. 어순이나 문장 짜임이 바뀌면 그 절이나 문장 전체. 같은 구절이 여러 번 나오면 앞뒤 글자를 더 넣어 한 곳만 가리키게. 서로 겹치지 않게. 여러 문장을 한데 묶지 않는다.
+- corrected: 그 구절을 고친 것. original 자리에 넣으면 corrected 전체 글이 되어야 한다. 전체 글에서 달라진 곳은 빠짐없이 corrections 에 있어야 한다.
+- kind: grammar(어순 · 조사 · 보어 · 了 · 양사 등 문법이 틀림) / word(단어를 잘못 골랐거나 호응이 틀림, 한국어나 병음으로 쓴 단어) / expression(틀리지는 않지만 중국 사람은 그렇게 말하지 않음) / punctuation(문장부호) / typo(틀린 한자)
+- reason_ko: 한국어 1~2문장. 틀린 것이면 어떤 규칙인지, expression 이면 원래 말이 중국 사람에게 어떻게 들리고 고친 말은 어떤 느낌이며 언제 쓰는지. 틀리지 않은 것을 틀렸다고 하지 않는다. 한국어식 표현을 그대로 옮긴 것이면 그 점을 짚는다. 다음에 스스로 쓸 수 있게 구체적으로. "더 자연스럽다"로만 끝내지 않는다.
+- 번체자는 간체자로 바꾸되 틀렸다고 하지 않는다. 빠진 마침표 하나까지 따로 지적하지 않는다.
+
+[corrected] corrections 를 모두 반영한 글 전체. 중국 사람이 처음부터 직접 쓴 글처럼 읽혀야 한다. 간체자. 줄바꿈은 그대로 둔다. 한국어나 병음이 남아 있으면 안 된다 (이름 · 브랜드 같은 영문은 그대로).
 [segments] corrected 를 사전에 실리는 단어(词) 단위로 처음부터 끝까지 순서대로 나눈다. 이어 붙이면 corrected 와 글자 하나까지 같아야 한다. 문장부호도 별도 segment.
 - 두 글자 이상인 단어는 한 덩어리로. pinyin 은 성조 기호를 쓰고 글자마다 한 음절씩 공백으로 구분. ko 는 문맥에 맞는 짧은 한국어 뜻, 문장부호는 빈 문자열.
-
-[natural] 같은 뜻을 중국 사람이 일상에서 말한다면. 학습자의 말투와 감정을 살린 구어. 내용을 더하지 않는다. corrected 가 이미 충분히 자연스러우면 corrected 와 똑같이 쓴다.
-[natural_pinyin] natural 의 병음. 글자마다 한 음절씩 공백으로, 성조 기호.
-[natural_note_ko] natural 에서 배워 둘 표현과 그 느낌을 한국어 1~2문장. natural 이 corrected 와 같으면 빈 문자열.
 
 [good] 학습자가 잘 쓴 표현 0~3개. quote 는 학습자 글 그대로 복사, note_ko 는 왜 좋은지 한 문장. 억지로 만들지 않는다.
 [comment_ko] 선생님의 한마디 1~2문장: 이번 글에서 가장 먼저 익힐 것 하나. 고칠 곳이 없으면 다음에 도전해 볼 것 하나. 빈 칭찬이나 과장은 하지 않는다.
@@ -101,7 +101,7 @@ const SYSTEM_PROMPT = `
 - example_hanzi · example_ko: idiom · word 를 쓴 짧은 문장과 해석. structure 면 둘 다 빈 문자열.
 - 학습자가 이미 제대로 쓴 말, 너무 쉬운 말(我, 今天, 喜欢 등)은 넣지 않는다. [이미 추천한 것]은 이번에 또 틀렸을 때만 다시 넣는다. 고칠 곳이 없는 글이면 한 단계 나은 표현으로 고른다.
 
-[언어] corrected · natural · hanzi · 인용한 중국어 표현 말고는 모두 한국어로 쓴다. 중국어 표현을 언급할 때는 따옴표로 인용한다.
+[언어] corrected · hanzi · 인용한 중국어 표현 말고는 모두 한국어로 쓴다. 중국어 표현을 언급할 때는 따옴표로 인용한다.
 `.trim();
 
 const NONE: ZhWritingHistory = { corrections: [], suggested: [] };
@@ -150,7 +150,7 @@ export async function correctChinese(
       seen.add(c.original);
       return true;
     })
-    .slice(0, 15);
+    .slice(0, MAX_CORRECTIONS);
 
   // 횟수는 AI 가 말한 숫자가 아니라 실제로 고친 곳을 짚은 번호로 센다. 두 곳이 안 되면 패턴이 아니다
   const patterns: ZhMistakePattern[] = out.patterns
@@ -197,8 +197,6 @@ export async function correctChinese(
     .slice(0, MAX_STUDY);
 
   const segments = verifySegments(corrected, out.segments);
-  const natural = out.natural.trim();
-  const same = !natural || natural === corrected;
 
   return {
     feedback: {
@@ -207,9 +205,7 @@ export async function correctChinese(
       corrected,
       pinyin: joinSegmentsPinyin(segments),
       segments,
-      natural: same
-        ? null
-        : { hanzi: natural, pinyin: verifyPinyin(natural, out.natural_pinyin), note_ko: out.natural_note_ko.trim() },
+      natural: null,
       good: out.good
         .map((g) => ({ quote: g.quote.trim(), note_ko: g.note_ko.trim() }))
         .filter((g) => g.quote && body.includes(g.quote))

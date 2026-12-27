@@ -5,8 +5,8 @@ import { correctChinese, type ZhWritingHistory } from "@/lib/ai/zh-writing";
 import { hasOpenAI } from "@/lib/openai";
 import type { ZhFeedback, ZhWritingRow } from "@/lib/types";
 
-/** 긴 글은 첨삭과 단어 분절까지 수십 초 걸릴 수 있다 */
-export const maxDuration = 120;
+/** 긴 글(400자쯤)은 첨삭과 단어 분절까지 1분 30초쯤 걸린다 */
+export const maxDuration = 300;
 
 /** GET /api/zh-writings — 내가 쓴 중국어와 첨삭 목록, 최신순 */
 export const GET = handler(async () => {
